@@ -63,8 +63,9 @@ var _belt_was_down: Array[bool] = [false, false, false, false]
 func _ready() -> void:
 	_build_environment(PRESETS[PRESET_ACTIVE])
 	_build_ground()
-	_build_road()
-	_build_street_lamps()
+	_build_world()
+	# Street lamps still sit on the old ring road, so they're off until they're placed on the town map.
+	# _build_street_lamps()
 	_build_reflection_probe()
 	_build_car()
 	_build_crew()
@@ -178,7 +179,7 @@ func _build_ground() -> void:
 	var body := StaticBody3D.new()
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(400.0, 0.5, 400.0)
+	box.size = Vector3(520.0, 0.5, 520.0)  # bigger than the town map, so nothing drives off the edge
 	mesh.mesh = box
 	mesh.material_override = _make_material(Color("7A7A3A"), 0.95)
 	var shape := CollisionShape3D.new()
@@ -191,6 +192,14 @@ func _build_ground() -> void:
 	add_child(body)
 
 
+func _build_world() -> void:
+	# The town map (downtown, mixed blocks, countryside, corner store). See world_map.gd.
+	var world := WorldMap.new()
+	add_child(world)
+	world.build()
+
+
+# Old ring road, kept for reference. The town map replaced it.
 func _build_road() -> void:
 	# Ring of road segments. Each segment is a box aligned to the circle's tangent.
 	# Slightly glossy so lamps and headlights reflect in the road.
@@ -222,7 +231,7 @@ func _build_road() -> void:
 func _build_car() -> void:
 	car = CarController.new()
 	car.mass = 1200.0
-	car.position = Vector3(ROAD_RADIUS, 1.0, 0.0)
+	car.position = WorldMap.START_POS
 	car.rotation.y = PI  # faces +Z, which is the road's direction at angle 0
 
 	var mesh := MeshInstance3D.new()
