@@ -30,6 +30,7 @@ Not built yet: police AI, heat system, roadblocks, spike strips, helicopter, aud
 | Steer | Left / Right arrows |
 | Handbrake (drift) | Enter or Space |
 | Grab a standing crew member | G |
+| Buckle or unbuckle a seat (driver, mechanic, lookout, gunner) | 1, 2, 3, 4 |
 
 ## Tuning
 

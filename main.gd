@@ -55,6 +55,11 @@ var _skid_mat: StandardMaterial3D
 var _skids: Array[MeshInstance3D] = []
 var _grab_was_down := false
 
+# Seatbelts: keys 1 to 4 buckle or unbuckle each seat (driver, mechanic, lookout, gunner)
+const BELT_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4]
+var _belt_was_down: Array[bool] = [false, false, false, false]
+var _belt_labels: Array[Label3D] = []
+
 
 func _ready() -> void:
 	_build_environment(PRESETS[PRESET_ACTIVE])
@@ -80,6 +85,14 @@ func _process(delta: float) -> void:
 	if grab_down and not _grab_was_down:
 		_try_grab()
 	_grab_was_down = grab_down
+
+	# Buckle and unbuckle the seats with keys 1 to 4
+	for i in crew.size():
+		var belt_down := Input.is_physical_key_pressed(BELT_KEYS[i])
+		if belt_down and not _belt_was_down[i]:
+			crew[i].set_belted(not crew[i].belted)
+		_belt_was_down[i] = belt_down
+		_update_belt_label(i)
 
 
 func _physics_process(delta: float) -> void:
@@ -243,12 +256,38 @@ func _build_crew() -> void:
 		add_child(r)
 		r.build(car, s["shirt"], s["seat"])
 		crew.append(r)
+		_build_belt_label(s["seat"])
+
+
+func _build_belt_label(seat: Vector3) -> void:
+	# Floating status above the car roof, so you can see who's buckled.
+	var label := Label3D.new()
+	label.font_size = 40
+	label.pixel_size = 0.01
+	label.position = Vector3(seat.x, 1.2, seat.z)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	car.add_child(label)
+	_belt_labels.append(label)
+
+
+func _update_belt_label(i: int) -> void:
+	var r := crew[i]
+	var initial: String = ["D", "M", "L", "G"][i]
+	var label := _belt_labels[i]
+	if r.belted:
+		label.text = "%s: belt on" % initial
+		label.modulate = Color("F5EBDD")
+	else:
+		label.text = "%s: NO BELT" % initial
+		label.modulate = Color("E53935")
 
 
 func _crash() -> void:
 	# Everyone in the car goes out the windows.
 	var carry := car.linear_velocity * 0.4
 	for r in crew:
+		if r.belted:
+			continue  # buckled in: they stay put
 		var side := signf(r.seat_offset.x)
 		var impulse := carry + Vector3(side * randf_range(4.0, 8.0), randf_range(6.0, 10.0), randf_range(-3.0, 3.0))
 		r.place_at(car.global_transform * Transform3D(Basis(), r.seat_offset))

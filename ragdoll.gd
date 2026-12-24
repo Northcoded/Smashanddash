@@ -18,6 +18,8 @@ var parts: Dictionary = {}       # name -> RigidBody3D
 var stand_pose: Dictionary = {}  # name -> local position when standing
 var timer := 0.0
 var dazed_label: Label3D
+var belted := true
+var strap: MeshInstance3D
 
 
 func build(car_ref: CarController, shirt: Color, seat: Vector3) -> void:
@@ -25,6 +27,7 @@ func build(car_ref: CarController, shirt: Color, seat: Vector3) -> void:
 	seat_offset = seat
 
 	_add_part("torso", Vector3(0.5, 0.7, 0.3), Vector3(0.0, 1.0, 0.0), 4.0, shirt)
+	_add_seatbelt_strap()
 	_add_part("head", Vector3(0.3, 0.3, 0.3), Vector3(0.0, 1.55, 0.0), 2.0, Color("E8B98F"))
 	_add_part("arm_l", Vector3(0.16, 0.6, 0.16), Vector3(-0.34, 1.0, 0.0), 1.0, shirt)
 	_add_part("arm_r", Vector3(0.16, 0.6, 0.16), Vector3(0.34, 1.0, 0.0), 1.0, shirt)
@@ -91,6 +94,27 @@ func launch(impulse: Vector3) -> void:
 	for p in parts.values():
 		p.apply_central_impulse(impulse + Vector3(randf_range(-1.0, 1.0), randf_range(0.0, 2.0), randf_range(-1.0, 1.0)))
 		p.apply_torque_impulse(Vector3(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0), randf_range(-3.0, 3.0)))
+
+
+## Buckles or unbuckles. A buckled crew member stays in the car in a crash.
+func set_belted(on: bool) -> void:
+	belted = on
+	strap.visible = on
+
+
+func _add_seatbelt_strap() -> void:
+	# A dark diagonal strap across the chest, shown only when buckled.
+	strap = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.56, 0.07, 0.34)
+	strap.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("2A2A2A")
+	mat.roughness = 0.9
+	strap.material_override = mat
+	strap.rotation = Vector3(0.0, 0.0, deg_to_rad(35.0))
+	strap.position = Vector3(0.0, 0.05, 0.0)
+	parts["torso"].add_child(strap)
 
 
 func can_grab(from: Vector3) -> bool:
