@@ -5,7 +5,7 @@ Police pursuit, handbrake drifts, and a heat system that shifts the light toward
 
 ## Status
 
-Prototype scaffold (Godot 4.3+):
+Prototype scaffold (Godot 4.8+):
 
 - Dusk lighting preset (Preset A from the style guide), with two more presets ready to try
 - Ring road with a rust-red surface on an olive ground
@@ -17,7 +17,7 @@ Not built yet: police AI, heat system, roadblocks, spike strips, helicopter, aud
 
 ## Run it
 
-1. Install Godot 4.3 or newer (Forward+ renderer).
+1. Install Godot 4.8 or newer (Forward+ renderer).
 2. Open the `autumn-pursuit` folder in Godot (Import, then select `project.godot`).
 3. Press F5.
 
