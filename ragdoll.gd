@@ -18,7 +18,7 @@ var parts: Dictionary = {}       # name -> RigidBody3D
 var stand_pose: Dictionary = {}  # name -> local position when standing
 var timer := 0.0
 var dazed_label: Label3D
-var belted := true
+var belted := false
 var strap: MeshInstance3D
 
 
@@ -114,6 +114,7 @@ func _add_seatbelt_strap() -> void:
 	strap.material_override = mat
 	strap.rotation = Vector3(0.0, 0.0, deg_to_rad(35.0))
 	strap.position = Vector3(0.0, 0.05, 0.0)
+	strap.visible = false  # starts unbuckled
 	parts["torso"].add_child(strap)
 
 
