@@ -58,7 +58,6 @@ var _grab_was_down := false
 # Seatbelts: keys 1 to 4 buckle or unbuckle each seat (driver, mechanic, lookout, gunner)
 const BELT_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4]
 var _belt_was_down: Array[bool] = [false, false, false, false]
-var _belt_labels: Array[Label3D] = []
 
 
 func _ready() -> void:
@@ -92,7 +91,6 @@ func _process(delta: float) -> void:
 		if belt_down and not _belt_was_down[i]:
 			crew[i].set_belted(not crew[i].belted)
 		_belt_was_down[i] = belt_down
-		_update_belt_label(i)
 
 
 func _physics_process(delta: float) -> void:
@@ -256,30 +254,6 @@ func _build_crew() -> void:
 		add_child(r)
 		r.build(car, s["shirt"], s["seat"])
 		crew.append(r)
-		_build_belt_label(s["seat"])
-
-
-func _build_belt_label(seat: Vector3) -> void:
-	# Floating status above the car roof, so you can see who's buckled.
-	var label := Label3D.new()
-	label.font_size = 40
-	label.pixel_size = 0.01
-	label.position = Vector3(seat.x, 1.2, seat.z)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	car.add_child(label)
-	_belt_labels.append(label)
-
-
-func _update_belt_label(i: int) -> void:
-	var r := crew[i]
-	var initial: String = ["D", "M", "L", "G"][i]
-	var label := _belt_labels[i]
-	if r.belted:
-		label.text = "%s: belt on" % initial
-		label.modulate = Color("F5EBDD")
-	else:
-		label.text = "%s: NO BELT" % initial
-		label.modulate = Color("E53935")
 
 
 func _crash() -> void:
