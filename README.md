@@ -29,6 +29,7 @@ Not built yet: police AI, heat system, roadblocks, spike strips, helicopter, aud
 | Brake / reverse | Down arrow |
 | Steer | Left / Right arrows |
 | Handbrake (drift) | Enter or Space |
+| Grab a standing crew member | G |
 
 ## Tuning
 

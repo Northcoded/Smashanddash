@@ -42,6 +42,19 @@ var PRESET_ACTIVE := "dusk_clear"
 var car: CarController
 var camera: Camera3D
 
+# Crash comedy
+const CRASH_SPEED_DROP := 9.0      # m/s lost in one physics step counts as a crash
+const CRASH_COOLDOWN := 3.0
+const SKID_INTERVAL := 0.08
+const SKID_MAX := 240
+var crew: Array[Ragdoll] = []
+var _prev_speed := 0.0
+var _crash_cooldown := 0.0
+var _skid_timer := 0.0
+var _skid_mat: StandardMaterial3D
+var _skids: Array[MeshInstance3D] = []
+var _grab_was_down := false
+
 
 func _ready() -> void:
 	_build_environment(PRESETS[PRESET_ACTIVE])
@@ -50,6 +63,8 @@ func _ready() -> void:
 	_build_street_lamps()
 	_build_reflection_probe()
 	_build_car()
+	_build_crew()
+	_build_skid_material()
 	_build_camera()
 
 
@@ -59,6 +74,22 @@ func _process(delta: float) -> void:
 	var target := car.global_position + Vector3.UP * 18.0 - forward * 14.0
 	camera.global_position = camera.global_position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
 	camera.look_at(car.global_position, Vector3.UP)
+
+	# Grab a standing crew member with G (edge-triggered)
+	var grab_down := Input.is_physical_key_pressed(KEY_G)
+	if grab_down and not _grab_was_down:
+		_try_grab()
+	_grab_was_down = grab_down
+
+
+func _physics_process(delta: float) -> void:
+	var speed := car.linear_velocity.length()
+	_crash_cooldown = maxf(0.0, _crash_cooldown - delta)
+	if _prev_speed - speed > CRASH_SPEED_DROP and _crash_cooldown <= 0.0:
+		_crash()
+		_crash_cooldown = CRASH_COOLDOWN
+	_prev_speed = speed
+	_update_skids(delta)
 
 
 func _build_environment(p: Dictionary) -> void:
@@ -197,6 +228,70 @@ func _build_car() -> void:
 	car.add_child(_build_leaves())
 	_build_car_lights(car)
 	add_child(car)
+
+
+func _build_crew() -> void:
+	# Four crew, one per seat, in their accent colours.
+	var seats := [
+		{"shirt": Color("E0701F"), "seat": Vector3(-0.5, -0.25, -0.5)},  # driver
+		{"shirt": Color("7A7A3A"), "seat": Vector3(0.5, -0.25, -0.5)},   # mechanic
+		{"shirt": Color("D9A441"), "seat": Vector3(-0.5, -0.25, 0.7)},   # lookout
+		{"shirt": Color("7B4F6E"), "seat": Vector3(0.5, -0.25, 0.7)},    # gunner
+	]
+	for s in seats:
+		var r := Ragdoll.new()
+		add_child(r)
+		r.build(car, s["shirt"], s["seat"])
+		crew.append(r)
+
+
+func _crash() -> void:
+	# Everyone in the car goes out the windows.
+	var carry := car.linear_velocity * 0.4
+	for r in crew:
+		var side := signf(r.seat_offset.x)
+		var impulse := carry + Vector3(side * randf_range(4.0, 8.0), randf_range(6.0, 10.0), randf_range(-3.0, 3.0))
+		r.place_at(car.global_transform * Transform3D(Basis(), r.seat_offset))
+		r.launch(impulse)
+
+
+func _try_grab() -> void:
+	for r in crew:
+		if r.can_grab(car.global_position):
+			r.grab()
+			return
+
+
+func _build_skid_material() -> void:
+	_skid_mat = StandardMaterial3D.new()
+	_skid_mat.albedo_color = Color(0.1, 0.07, 0.05, 0.7)
+	_skid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_skid_mat.roughness = 1.0
+
+
+func _update_skids(delta: float) -> void:
+	# Tyre marks from the rear wheels while the car is drifting.
+	if not car.is_drifting:
+		return
+	_skid_timer -= delta
+	if _skid_timer > 0.0:
+		return
+	_skid_timer = SKID_INTERVAL
+	var length := maxf(0.6, car.linear_velocity.length() * 0.1)
+	for local in [Vector3(-0.9, 0.0, 1.4), Vector3(0.9, 0.0, 1.4)]:
+		var p := car.to_global(local)
+		var mark := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(0.28, length)
+		mark.mesh = plane
+		mark.material_override = _skid_mat
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mark.position = Vector3(p.x, 0.03, p.z)
+		mark.rotation = Vector3(0.0, car.global_rotation.y, 0.0)
+		add_child(mark)
+		_skids.append(mark)
+		if _skids.size() > SKID_MAX:
+			_skids.pop_front().queue_free()
 
 
 func _build_car_lights(parent: Node3D) -> void:
