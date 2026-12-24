@@ -1,0 +1,80 @@
+{
+	"perks": [
+		{
+			"id": "wide_handbrake",
+			"name": "Wide Handbrake",
+			"desc": "Drift grip +20%",
+			"max_level": 3,
+			"tags": ["drift"]
+		},
+		{
+			"id": "nitro",
+			"name": "Nitro Burst",
+			"desc": "Short speed boost after a clean drift",
+			"max_level": 3,
+			"tags": ["speed"]
+		},
+		{
+			"id": "big_bag",
+			"name": "Bigger Bag",
+			"desc": "Bag limit +15%",
+			"max_level": 3,
+			"tags": ["loot"]
+		},
+		{
+			"id": "cash_magnet",
+			"name": "Cash Magnet",
+			"desc": "Cash pulls toward you from farther away",
+			"max_level": 3,
+			"tags": ["loot"]
+		},
+		{
+			"id": "decoy",
+			"name": "Decoy Cash",
+			"desc": "Drop a decoy bag that pulls one cruiser for 5 seconds",
+			"max_level": 2,
+			"tags": ["escape"]
+		},
+		{
+			"id": "spike_strip",
+			"name": "Spike Strip",
+			"desc": "Drop spikes behind you",
+			"max_level": 2,
+			"tags": ["escape"]
+		},
+		{
+			"id": "tow_winch",
+			"name": "Heavy Winch",
+			"desc": "Winch clears obstacles 30% faster",
+			"max_level": 3,
+			"tags": ["garage"]
+		},
+		{
+			"id": "quiet_getaway",
+			"name": "Quiet Getaway",
+			"desc": "Heat rises 20% slower",
+			"max_level": 2,
+			"tags": ["heat"]
+		}
+	],
+	"combos": [
+		{
+			"id": "scorch_trail",
+			"name": "Scorch Trail",
+			"requires": ["nitro", "wide_handbrake"],
+			"effect": "Drift leaves a fire trail that damages roadblocks"
+		},
+		{
+			"id": "barricade_drag",
+			"name": "Barricade Drag",
+			"requires": ["tow_winch", "spike_strip"],
+			"effect": "Winch drags a barricade into the pursuit"
+		},
+		{
+			"id": "ghost_run",
+			"name": "Ghost Run",
+			"requires": ["quiet_getaway", "decoy"],
+			"effect": "Cruisers lose track of you after a decoy"
+		}
+	]
+}

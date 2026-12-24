@@ -1,0 +1,317 @@
+{
+  "jobs": [
+    {
+      "id": "corner_store",
+      "name": "Corner Store",
+      "district": "main_street",
+      "type": "smash_and_grab",
+      "goal": "Empty the till and get back to the car",
+      "timer_seconds": 60,
+      "bag_limit": 400,
+      "base_payout": 600,
+      "police": {
+        "initial_units": 2,
+        "response_seconds": 25,
+        "roadblocks": 0
+      },
+      "stations_emphasis": [
+        "driver"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "no_alarm",
+          "text": "Finish without tripping the alarm",
+          "bonus_cash": 200
+        },
+        {
+          "id": "fast_exit",
+          "text": "Leave in under 45 seconds",
+          "bonus_cash": 150
+        }
+      ],
+      "unlock_requires": []
+    },
+    {
+      "id": "gas_station",
+      "name": "Gas Station",
+      "district": "main_street",
+      "type": "smash_and_grab",
+      "goal": "Empty the register and grab a fuel canister",
+      "timer_seconds": 75,
+      "bag_limit": 500,
+      "base_payout": 800,
+      "police": {
+        "initial_units": 2,
+        "response_seconds": 22,
+        "roadblocks": 1
+      },
+      "stations_emphasis": [
+        "driver",
+        "gunner"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "canister",
+          "text": "Grab the fuel canister for bonus cash",
+          "bonus_cash": 250
+        },
+        {
+          "id": "spike_kill",
+          "text": "Stop a cruiser with spike strips",
+          "bonus_cash": 150
+        }
+      ],
+      "unlock_requires": [
+        "corner_store"
+      ]
+    },
+    {
+      "id": "pawn_shop",
+      "name": "Pawn Shop",
+      "district": "old_quarter",
+      "type": "timed_hit",
+      "goal": "Crack the back-room safe before the third camera sweep",
+      "timer_seconds": 90,
+      "bag_limit": 700,
+      "base_payout": 1100,
+      "police": {
+        "initial_units": 3,
+        "response_seconds": 20,
+        "roadblocks": 1
+      },
+      "stations_emphasis": [
+        "lookout"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "camera_blind",
+          "text": "Blind all cameras with the decoy",
+          "bonus_cash": 300
+        },
+        {
+          "id": "safe_fast",
+          "text": "Open the safe in under 40 seconds",
+          "bonus_cash": 200
+        }
+      ],
+      "unlock_requires": [
+        "gas_station"
+      ]
+    },
+    {
+      "id": "harvest_festival",
+      "name": "Harvest Festival",
+      "district": "town_square",
+      "type": "timed_hit",
+      "goal": "Grab the cash box from the stage before the crowd notices",
+      "timer_seconds": 80,
+      "bag_limit": 800,
+      "base_payout": 1000,
+      "police": {
+        "initial_units": 3,
+        "response_seconds": 18,
+        "roadblocks": 2
+      },
+      "stations_emphasis": [
+        "winch",
+        "lookout"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "no_crowd_hit",
+          "text": "Hurt no bystanders",
+          "bonus_cash": 250
+        },
+        {
+          "id": "booth_clear",
+          "text": "Winch the booth barricade out of the way",
+          "bonus_cash": 200
+        }
+      ],
+      "unlock_requires": [
+        "gas_station"
+      ]
+    },
+    {
+      "id": "payroll_van",
+      "name": "Payroll Van",
+      "district": "mill_road",
+      "type": "interception",
+      "goal": "Hook the payroll van with the winch and take the bag",
+      "timer_seconds": 70,
+      "bag_limit": 1000,
+      "base_payout": 1600,
+      "police": {
+        "initial_units": 4,
+        "response_seconds": 15,
+        "roadblocks": 1
+      },
+      "stations_emphasis": [
+        "winch",
+        "gunner"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "clean_hook",
+          "text": "Hook the van on the first try",
+          "bonus_cash": 300
+        },
+        {
+          "id": "van_intact",
+          "text": "Take the bag without wrecking the van",
+          "bonus_cash": 250
+        }
+      ],
+      "unlock_requires": [
+        "pawn_shop",
+        "harvest_festival"
+      ]
+    },
+    {
+      "id": "orchard_stand",
+      "name": "Orchard Farm Stand",
+      "district": "orchard_lane",
+      "type": "smash_and_grab",
+      "goal": "Take the cash tin from the stand",
+      "timer_seconds": 50,
+      "bag_limit": 250,
+      "base_payout": 400,
+      "police": {
+        "initial_units": 1,
+        "response_seconds": 35,
+        "roadblocks": 0
+      },
+      "stations_emphasis": [
+        "driver"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "quiet",
+          "text": "Finish with no alarm and no sirens",
+          "bonus_cash": 300
+        }
+      ],
+      "unlock_requires": [
+        "corner_store"
+      ]
+    },
+    {
+      "id": "jeweller",
+      "name": "Jeweller",
+      "district": "hilltop",
+      "type": "timed_hit",
+      "goal": "Open the vault through three camera sweeps",
+      "timer_seconds": 100,
+      "bag_limit": 900,
+      "base_payout": 1800,
+      "police": {
+        "initial_units": 4,
+        "response_seconds": 14,
+        "roadblocks": 2
+      },
+      "stations_emphasis": [
+        "lookout",
+        "driver"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "sweeps_dodged",
+          "text": "Dodge every camera sweep",
+          "bonus_cash": 350
+        },
+        {
+          "id": "vault_fast",
+          "text": "Open the vault in under 60 seconds",
+          "bonus_cash": 250
+        }
+      ],
+      "unlock_requires": [
+        "pawn_shop"
+      ]
+    },
+    {
+      "id": "armoured_convoy",
+      "name": "Armoured Convoy",
+      "district": "lake_road",
+      "type": "interception",
+      "goal": "Stop the lead truck and take the cash from the second",
+      "timer_seconds": 90,
+      "bag_limit": 1200,
+      "base_payout": 2400,
+      "police": {
+        "initial_units": 5,
+        "response_seconds": 12,
+        "roadblocks": 2
+      },
+      "stations_emphasis": [
+        "driver",
+        "winch",
+        "gunner",
+        "lookout"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "both_trucks",
+          "text": "Take cash from both trucks",
+          "bonus_cash": 500
+        },
+        {
+          "id": "no_wreck",
+          "text": "Keep the car in one piece",
+          "bonus_cash": 300
+        }
+      ],
+      "unlock_requires": [
+        "payroll_van",
+        "jeweller"
+      ]
+    },
+    {
+      "id": "hilltop_bank",
+      "name": "Hilltop Bank",
+      "district": "hilltop_square",
+      "type": "boss_heist",
+      "goal": "Open the vault, get out through the roadblock, and survive the helicopter",
+      "timer_seconds": 150,
+      "bag_limit": 2000,
+      "base_payout": 5000,
+      "phases": [
+        "vault",
+        "roadblock_escape",
+        "helicopter"
+      ],
+      "police": {
+        "initial_units": 6,
+        "response_seconds": 10,
+        "roadblocks": 3,
+        "helicopter": true
+      },
+      "stations_emphasis": [
+        "driver",
+        "winch",
+        "gunner",
+        "lookout"
+      ],
+      "bonus_objectives": [
+        {
+          "id": "helicopter_down",
+          "text": "Bring down the helicopter",
+          "bonus_cash": 1000
+        },
+        {
+          "id": "vault_no_alarm",
+          "text": "Open the vault without an alarm",
+          "bonus_cash": 750
+        }
+      ],
+      "unlock_requires": [
+        "armoured_convoy"
+      ]
+    }
+  ],
+  "star_rules": {
+    "1_star": "Escape with the bag",
+    "2_stars": "Escape plus one bonus objective",
+    "3_stars": "Escape plus all bonus objectives"
+  }
+}

@@ -1,0 +1,20 @@
+; Engine configuration file.
+; Autumn Pursuit - Godot 4.3+ (Forward+). Open this folder in Godot and press F5.
+
+config_version=5
+
+[application]
+
+config/name="Autumn Pursuit"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0

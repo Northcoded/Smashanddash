@@ -1,0 +1,23 @@
+{
+  "modes": [
+    {
+      "id": "solo_run",
+      "name": "Solo run",
+      "players": "1",
+      "permadeath": true,
+      "progress": "Roguelike map, perk choices, garage upgrades",
+      "bust": "Run ends. Banked cash and unlocks are kept.",
+      "notes": "Map and perks change each run"
+    },
+    {
+      "id": "crew_run",
+      "name": "Crew run",
+      "players": "2 to 4 (couch or LAN)",
+      "permadeath": false,
+      "lives": 3,
+      "progress": "Shared bank and unlocks saved on the host, with the same jobs and map",
+      "bust": "Lose a life. The crew restarts at the garage with half the bag.",
+      "notes": "Perks chosen by vote. Stars count for the whole crew."
+    }
+  ]
+}

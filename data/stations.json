@@ -1,0 +1,43 @@
+{
+  "stations": [
+    {
+      "id": "driver",
+      "name": "Driver",
+      "stick": "Steer and throttle",
+      "button": "Drift (hold)",
+      "release": "Burst if the drift was clean",
+      "job_role": "Drift and getaway line"
+    },
+    {
+      "id": "winch",
+      "name": "Mechanic",
+      "stick": "Aim the hook",
+      "button": "Hook or winch",
+      "context": "Hook a target near the car, winch an obstacle in range",
+      "job_role": "Clears obstacles and hooks targets"
+    },
+    {
+      "id": "lookout",
+      "name": "Lookout",
+      "stick": "Move the map cursor",
+      "button": "Scan",
+      "context": "Reveals the next camera sweep or roadblock",
+      "job_role": "Reads camera sweeps and routes the crew"
+    },
+    {
+      "id": "gunner",
+      "name": "Gunner",
+      "stick": "Aim the rear",
+      "button": "Drop",
+      "context": "Drops a decoy first, then spikes, in that order",
+      "job_role": "Covers the rear and slows pursuers"
+    }
+  ],
+  "shared_rules": {
+    "car_health": 100,
+    "fall_off_grace_seconds": 5,
+    "slow_factor_while_off": 0.6,
+    "regroup_radius": 3.0,
+    "one_button_per_station": true
+  }
+}
