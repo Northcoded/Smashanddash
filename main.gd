@@ -47,6 +47,8 @@ func _ready() -> void:
 	_build_environment(PRESETS[PRESET_ACTIVE])
 	_build_ground()
 	_build_road()
+	_build_street_lamps()
+	_build_reflection_probe()
 	_build_car()
 	_build_camera()
 
@@ -72,16 +74,48 @@ func _build_environment(p: Dictionary) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+
+	# Ambient fill and tonemapping
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = p["fill"]
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.1
+
+	# Bounce light: SDFGI spreads light from lamps, headlights and the sun
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_bounce_feedback = 0.5
+
+	# Contact shadows and indirect light from what's on screen
+	env.ssao_enabled = true
+	env.ssao_radius = 1.5
+	env.ssao_intensity = 1.5
+	env.ssil_enabled = true
+
+	# Reflections: wet road, car paint, lamp glass
+	env.ssr_enabled = true
+	env.ssr_max_steps = 64
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+
+	# Bloom on lamps, headlights and strobes
 	env.glow_enabled = true
-	env.glow_bloom = 0.1
+	env.glow_intensity = 0.8
+	env.glow_bloom = 0.15
 	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+
+	# Fog with light shafts through it
 	env.fog_enabled = true
 	env.fog_light_color = p["fog"]
 	env.fog_density = p["fog_density"]
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.02
+	env.volumetric_fog_albedo = p["fog"]
+	env.volumetric_fog_emission = p["fog"] * 0.15
 
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -89,8 +123,10 @@ func _build_environment(p: Dictionary) -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.light_color = p["key"]
-	sun.light_energy = 1.4
+	sun.light_energy = 1.2
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 120.0
+	sun.light_volumetric_fog_energy = 1.0
 	sun.rotation_degrees = Vector3(-p["sun_elevation"], 35.0, 0.0)
 	add_child(sun)
 
@@ -115,7 +151,9 @@ func _build_ground() -> void:
 
 func _build_road() -> void:
 	# Ring of road segments. Each segment is a box aligned to the circle's tangent.
-	var mat := _make_material(Color("8C3B2A"), 0.9)
+	# Slightly glossy so lamps and headlights reflect in the road.
+	var mat := _make_material(Color("8C3B2A"), 0.55)
+	mat.metallic_specular = 0.6
 	var seg_len := TAU * ROAD_RADIUS / ROAD_SEGMENTS * 1.15
 	for i in ROAD_SEGMENTS:
 		var a := TAU * float(i) / ROAD_SEGMENTS
@@ -157,7 +195,98 @@ func _build_car() -> void:
 	car.add_child(mesh)
 	car.add_child(shape)
 	car.add_child(_build_leaves())
+	_build_car_lights(car)
 	add_child(car)
+
+
+func _build_car_lights(parent: Node3D) -> void:
+	# Headlights: two warm spotlights with a light shaft through the fog.
+	for x in [-0.6, 0.6]:
+		var head := SpotLight3D.new()
+		head.position = Vector3(x, 0.1, -2.05)
+		head.light_color = Color("F2D6A0")
+		head.light_energy = 6.0
+		head.spot_range = 30.0
+		head.spot_angle = 28.0
+		head.spot_attenuation = 0.8
+		head.shadow_enabled = true
+		head.light_volumetric_fog_energy = 2.0
+		parent.add_child(head)
+
+		var bulb := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.14
+		sphere.height = 0.28
+		bulb.mesh = sphere
+		bulb.position = head.position
+		var bulb_mat := StandardMaterial3D.new()
+		bulb_mat.albedo_color = Color("F2D6A0")
+		bulb_mat.emission_enabled = true
+		bulb_mat.emission = Color("F2D6A0")
+		bulb_mat.emission_energy_multiplier = 4.0
+		bulb.material_override = bulb_mat
+		parent.add_child(bulb)
+
+	# Tail lights: small red glow at the back.
+	for x in [-0.6, 0.6]:
+		var tail := OmniLight3D.new()
+		tail.position = Vector3(x, 0.1, 2.05)
+		tail.light_color = Color("E53935")
+		tail.light_energy = 0.8
+		tail.omni_range = 3.0
+		tail.shadow_enabled = false
+		parent.add_child(tail)
+
+
+func _build_street_lamps() -> void:
+	# Lamp posts on the outer shoulder, every fourth segment.
+	var lamp_radius := ROAD_RADIUS + ROAD_WIDTH * 0.5 + 1.5
+	var pole_mat := _make_material(Color("2A2A2A"), 0.7)
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color("F5C27A")
+	glass_mat.emission_enabled = true
+	glass_mat.emission = Color("F5C27A")
+	glass_mat.emission_energy_multiplier = 3.0
+
+	for i in range(0, ROAD_SEGMENTS, 4):
+		var a := TAU * float(i) / ROAD_SEGMENTS
+		var base := Vector3(cos(a) * lamp_radius, -0.2, sin(a) * lamp_radius)
+
+		var pole := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.08
+		cyl.bottom_radius = 0.1
+		cyl.height = 4.0
+		pole.mesh = cyl
+		pole.material_override = pole_mat
+		pole.position = base + Vector3.UP * 2.0
+		add_child(pole)
+
+		var head := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.25
+		sphere.height = 0.5
+		head.mesh = sphere
+		head.material_override = glass_mat
+		head.position = base + Vector3.UP * 4.1
+		add_child(head)
+
+		var light := OmniLight3D.new()
+		light.position = head.position
+		light.light_color = Color("F2B36B")
+		light.light_energy = 3.0
+		light.omni_range = 16.0
+		light.shadow_enabled = false
+		add_child(light)
+
+
+func _build_reflection_probe() -> void:
+	# Captures the sky and lamps once so the wet road and car paint reflect them.
+	var probe := ReflectionProbe.new()
+	probe.position = Vector3(0.0, 10.0, 0.0)
+	probe.size = Vector3(260.0, 40.0, 260.0)
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(probe)
 
 
 func _build_leaves() -> GPUParticles3D:
