@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RAPIER } from './physics.js';
 import { GROUP, ALL, interactionGroups } from './groups.js';
 import { townMaterial, grassMaterial, squashShadow } from './materials.js';
+import { bakeContact, bakeGlow, buildHills } from './ground.js';
 
 const KIT = '../assets/kenney/';
 export const TILE = 6;                 // metres per grid cell. A road piece fills one cell.
@@ -172,6 +173,8 @@ function planTown(rand) {
 					else put(pick(SHOPS), bx, bz, yaw, [4.1, 4.4 + rand(), 4.1], { solid: true });
 				} else if (rand() < 0.62) {
 					put(rand() < 0.8 ? pick(HOUSES) : pick(SHOPS), bx, bz, yaw, 3.5, { solid: true });
+					// Planting against the front wall, clear of the door
+					for (const o of [-1.7, 1.7]) if (rand() < 0.75) put(pick(BUSHES), bx + Math.sin(yaw) * 2.1 + Math.cos(yaw) * o, bz + Math.cos(yaw) * 2.1 - Math.sin(yaw) * o, rand() * 6, 2.4 + rand() * 0.8, { cover: true });
 				} else if (rand() < 0.62) {
 					// Somebody's drive
 					put(pick(PARKED), bx, bz, yaw + (rand() < 0.5 ? Math.PI : 0) + rand() * 0.16 - 0.08, 1.4);
@@ -441,6 +444,9 @@ function buildFarm(scene, wreck, bales, barns, town) {
 	}
 }
 
+// The light each sign in life.js gives off
+const SIGN_GLOW = [0x3fd6c4, 0xffb703, 0x9b5cff, 0x3f7bff, 0xff5d8f, 0x4fd68a, 0x20d0d0, 0xff8fab, 0xff8a2a, 0xff4fd8, 0x8fe08c, 0x4a96ff, 0xff3d8f, 0xffd60a, 0xa050ff, 0x4aa8ff];
+
 export async function buildTown(scene, world, wreck) {
 	const town = {};
 	const plan = planTown(mulberry32(7));
@@ -450,7 +456,7 @@ export async function buildTown(scene, world, wreck) {
 	// Gather every copy of a mesh in the same chunk, and draw them together.
 	const depth = squashShadow();
 	const brokenOf = (src, opts, solid) => { const m = townMaterial(src, { ...opts, broken: solid }); m.userData.squash = depth; return m; };
-	const signs = [];
+	const signs = [], paths = [], drives = [], lights = [];
 	const batches = new Map(), heights = new Map(), at = new THREE.Object3D();
 	for (const p of plan.out) {
 		const model = models.get(p.name);
@@ -487,12 +493,15 @@ export async function buildTown(scene, world, wreck) {
 			if (p.lamp !== undefined) town.onLamp?.(p.lamp, on);
 		};
 		const mine = [];
+		if (p.solid && Math.max(Math.abs(p.x), Math.abs(p.z)) > 51) paths.push([p.x, p.z, p.x + Math.sin(p.yaw) * 4.4, p.z + Math.cos(p.yaw) * 4.4]);
+		if (/car-kit/.test(p.name)) drives.push([p.x - Math.sin(p.yaw) * 4.2, p.z - Math.cos(p.yaw) * 4.2, p.x + Math.sin(p.yaw) * 4.2, p.z + Math.cos(p.yaw) * 4.2]);
+		if (p.solid) lights.push({ x: p.x + Math.sin(p.yaw) * 2.6, z: p.z + Math.cos(p.yaw) * 2.6, r: 5, color: 0xffb060, power: 0.42 });
 		const hide = () => { swap(false); for (const k of mine) town.signOn?.(k, false); }, show = () => { swap(true); for (const k of mine) town.signOn?.(k, true); };
 		if (p.solid && /commercial/.test(p.name)) {
 			// Shop signs over the door, blade signs up the towers, billboards on some roofs
 			const f = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), side = new THREE.Vector3(f.z, 0, -f.x), c = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(new THREE.Vector3());
 			const deep = (Math.abs(f.x) > 0.5 ? size.x : size.z) / 2, wide = (Math.abs(f.x) > 0.5 ? size.z : size.x), h = size.y, n = Math.floor(Math.abs(Math.sin(p.x * 3.1 + p.z * 7.7)) * 997);
-			const sign = (pos, yaw, w, t, k) => { mine.push(signs.length); signs.push({ pos, yaw, w, h: t, pick: k % 16, base: c.clone(), tall: h }); };
+			const sign = (pos, yaw, w, t, k) => { mine.push(signs.length); lights.push({ x: pos.x + Math.sin(yaw) * 1.6, z: pos.z + Math.cos(yaw) * 1.6, r: pos.y < h ? 6.5 : 9, color: SIGN_GLOW[k % 16], power: pos.y < 4 ? 0.75 : 0.4 }); signs.push({ pos, yaw, w, h: t, pick: k % 16, base: c.clone(), tall: h }); };
 			if (n % 5 < 4) sign(c.clone().addScaledVector(f, deep + 0.2).setY(Math.min(h * 0.62, 3.15)), p.yaw, Math.min(wide * 0.72, 3), 1.25, n);
 			if (h > 7 && n % 3 < 2) for (const q of [0, Math.PI]) sign(c.clone().addScaledVector(f, deep + 1).addScaledVector(side, wide * 0.36 + (q ? 0.17 : -0.17) * -1).setY(h * 0.5), p.yaw + Math.PI / 2 + q, 1.7, 1.7 + (n % 3) * 0.9, n + 3);
 			if (n % 4 === 1) for (const q of [0, Math.PI]) sign(c.clone().addScaledVector(f, deep * 0.5 + (q ? -0.17 : 0.17)).setY(h + 1.3), p.yaw + q, Math.min(wide * 1.05, 4.6), 2.5, 12 + Math.abs(Math.round(c.x / 6) * 3 + Math.round(c.z / 6)) % 4);
@@ -556,7 +565,7 @@ export async function buildTown(scene, world, wreck) {
 
 	// Ground: one big collider under the whole map, top at y = 0.
 	const ground = grassMaterial();
-	const plane = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), ground);
+	const plane = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), ground);
 	plane.position.y = -0.06;
 	plane.receiveShadow = true;
 	scene.add(plane);
@@ -564,5 +573,19 @@ export async function buildTown(scene, world, wreck) {
 
 	const { onNight, layout } = await buildStation(scene, wreck, plan.asphalt);
 	buildFarm(scene, wreck, plan.bales, plan.barns, town);
+	// Now everything's placed, tie it to the ground and light it.
+	const at2 = { tree: [2.3, 0.85], bush: [1.3, 0.6], lamp: [0.8, 0.8], bale: [1.5, 0.8], fence: [0.7, 0.35] };
+	bakeContact({
+		boxes: [...wreck.buildings.map((b) => b.bounds), ...wreck.props.filter((p) => p.kind === 'car').map((p) => p.collider)],
+		trunks: wreck.props.filter((p) => at2[p.kind]).map((p) => [p.pos.x, p.pos.z, ...at2[p.kind]]),
+		paths, drives, roads: plan.asphalt,
+	});
+	plan.lamps.forEach((h, i) => lights.push({ x: h.x, z: h.z, r: 9.5, color: 0xffa040, power: 0.95, lamp: i }));
+	for (const [x, z, rr, c, pw] of [[10.5, STATION_Z - 3, 9, 0xffc070, 1], [7, STATION_Z + 4.6, 10, 0xfff0c0, 1], [9, STATION_Z - 3, 7, 0xff5a4a, 0.4]]) lights.push({ x, z, r: rr, color: c, power: pw });
+	town.repaint = bakeGlow(lights);
+	town.repaint();
+	town.lampGlow = (i, on) => { const l = lights.find((q) => q.lamp === i); if (l) l.on = on; town.stale = true; };
+	town.hills = buildHills(scene, riverZ);
+
 	return Object.assign(town, { signs, cover, ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout });
 }

@@ -32,7 +32,7 @@ Then open the address it prints, with `/threejs/` on the end (usually http://loc
 
 Seatbelt status isn't shown on screen, on purpose.
 
-If it runs slowly, add `?q=low` to the address. That turns off road reflections, contact shadows and the edge blur.
+If it runs slowly, add `?q=low` to the address. That turns off road reflections, contact shadows, soft shadows, sun shafts, grass blades and the edge blur.
 
 ## The corner store job
 
@@ -51,6 +51,9 @@ Everyone gets back in unbuckled.
 - **Chase camera:** behind and above the car, looking well up the road.
 - **Pull-back:** when anyone is out of the car, thrown out or robbing, the camera pulls back and up to fit the car and everyone outside. It returns when they're all in.
 - **Weather and wear:** wind in the trees and crops, drifting cloud shadows by day, cracked asphalt, and puddles that catch the lights.
+- **Grounded:** `ground.js` bakes two maps of the whole town from above. One holds shade, worn earth and paths, so everything sits in the ground. The other holds the light that lamps, signs and shop windows throw on the street and walls.
+- **Light:** low sun from ahead, shadows that soften with distance, sun shafts through the haze, and reflections of the actual sky.
+- **Windows:** each one shows a room with depth, worked out in the shader with no extra models.
 - **Colour rule:** red is you, blue is cops, green is cash, yellow is where to go. Scenery stays off those reds and blues.
 - **Life:** a river with arched bridges, signs, string lights, parked cars, people who leap out of the way, and rain with lightning on night jobs.
 - **Slow motion:** big crashes and explosions slow down for a moment.
@@ -85,6 +88,9 @@ Everyone gets back in unbuckled.
 - `xray.js`: silhouettes for hidden crew and cars
 - `materials.js`: town materials, lit windows and the squashing buildings
 - `destruct.js`: breakable buildings, loose props and explosions
+- `ground.js`: the baked shade and light maps, and the hills
+- `grass.js`: blades of grass around the action
+- `soft-shadows.js`, `finish.js`: shadow softening, sun shafts and edge finishing
 - `life.js`: river, bridges, signs, string lights, people, rain
 - `map.js`: streets, gas station, farms and countryside
 - `car.js`, `crew.js`, `effects.js`: the car, the ragdolls, sparks and tyre smoke

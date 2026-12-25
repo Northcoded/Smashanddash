@@ -14,6 +14,7 @@ import { Hud } from './hud.js';
 import { Save } from './save.js';
 import { Gadgets } from './gadgets.js';
 import { Guide } from './guide.js';
+import { buildGrass } from './grass.js';
 import { buildSigns, buildStringLights, buildRiver, buildBridges, Townsfolk, Air } from './life.js';
 import { Wreckage } from './destruct.js';
 import { ROOFS, shared } from './materials.js';
@@ -37,7 +38,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 1, 450);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 1, 900);
 camera.layers.enable(1);
 const look = new Look(renderer, scene, camera, { low });
 
@@ -88,11 +89,13 @@ const [town, carModel, copModel, jobs, shop] = await Promise.all([
 	fetch('../data/gadgets.json').then((r) => r.json()),
 ]);
 look.ground = town.ground;
+look.hills = town.hills;
 look.onNight = town.onNight;
 // Use the sign lettering if it arrives quickly, and carry on without it if not.
 await Promise.race([document.fonts?.load('700 60px Fredoka').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
 town.signOn = buildSigns(scene, town.signs);
 buildRiver(scene);
+if (!low) buildGrass(scene);
 town.onNight.push(buildBridges(scene));
 town.onNight.push(buildStringLights(scene));
 const folk = new Townsfolk(scene), air = new Air(scene);
@@ -117,7 +120,7 @@ const hud = new Hud(), save = new Save();
 const gadgets = new Gadgets({ scene, wreck, effects, car, cops, hud, save, defs: shop.gadgets });
 const job = new Job({ scene, def, station: town.station, car, crew, cops, hud, save, gadgets, wreck });
 hud.onBuy = (i) => job.buy(i);
-town.onLamp = (i, on) => look.lampOn(i, on);
+town.onLamp = (i, on) => { look.lampOn(i, on); town.lampGlow(i, on); };
 const cars = () => [car, ...(cops.active ? cops.units.filter((u) => u.alive).map((u) => u.car) : [])];
 let slow = 0;   // seconds of slow motion left
 wreck.onExplode = (at, radius) => { slow = Math.max(slow, 0.55); wreck.explode(at, radius, cars(), crew); };
@@ -333,6 +336,8 @@ function draw(dt) {
 	// Barns squash out of the way like the rest of the town.
 	for (const b of town.barns) b.scale.y = THREE.MathUtils.lerp(0.3, 1, THREE.MathUtils.smoothstep(b.position.clone().sub(chase.focus).dot(chase.dir), -10, 6));
 	for (const m of town.cover) m.visible = m.boundingSphere.center.distanceTo(chase.focus) < 105 + m.boundingSphere.radius * 0.5;
+	shared.uCar.value.copy(car.group.position);
+	if (town.stale) { town.stale = false; town.repaint(); }
 	folk.update(dt, shared.uTime.value, cars(), chase.focus);
 	air.update(chase.focus, renderer.domElement.height, look.t.rain);
 	const rush = Math.max(0, (car.horizontalSpeed() - 14) / 9) * (1 - chase.wide);

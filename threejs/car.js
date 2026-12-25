@@ -55,7 +55,7 @@ export class Car {
 		model.traverse((o) => {
 			if (o.isMesh && !o.userData.xray) {
 				o.castShadow = o.receiveShadow = true;
-				o.material = new THREE.MeshPhysicalMaterial({ map: o.material.map ?? null, roughness: 0.42, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.08 });
+				o.material = new THREE.MeshPhysicalMaterial({ map: o.material.map ?? null, roughness: 0.42, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: 0.08 });
 			}
 			if (o.name.startsWith('wheel')) {
 				o.rotation.order = 'YXZ';
@@ -63,6 +63,15 @@ export class Car {
 			}
 		});
 		addXray(model, police ? 0x3f7bff : 0xff5a3c);
+		// Shade gathered under the car, so it sits on the road
+		const c = document.createElement('canvas');
+		c.width = c.height = 64;
+		const g = c.getContext('2d'), G = g.createRadialGradient(32, 32, 8, 32, 32, 32);
+		G.addColorStop(0, 'rgba(0,0,0,.85)'); G.addColorStop(0.55, 'rgba(0,0,0,.5)'); G.addColorStop(1, 'rgba(0,0,0,0)');
+		g.fillStyle = G; g.fillRect(0, 0, 64, 64);
+		const under = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 5.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+		under.position.y = -0.24;
+		this.group.add(under);
 		this._addLights();
 
 		// Physics. A yaw of PI makes the car face +Z, as in the Godot version.

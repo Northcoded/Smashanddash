@@ -6,22 +6,24 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TIMES } from './presets.js';
 import { shared } from './materials.js';
+import { softenShadows } from './soft-shadows.js';
+import { FinishPass } from './finish.js';
 
 const LAMP_LIGHTS = 6;   // real lights, handed to the lamps nearest the action
 
 export class Look {
 	constructor(renderer, scene, camera, { low = false } = {}) {
 		Object.assign(this, { renderer, scene, camera, low });
+		if (!low) softenShadows();
 		renderer.toneMapping = THREE.NeutralToneMapping;
-		scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+		this.baker = new THREE.PMREMGenerator(renderer);
 		scene.fog = new THREE.FogExp2(0xffffff, 0.005);
 
 		this.skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, uTime: shared.uTime, uNight: shared.uNight };
-		this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
+		this.sky = new THREE.Mesh(new THREE.SphereGeometry(760, 24, 16), new THREE.ShaderMaterial({
 			uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
 			vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 			fragmentShader: `uniform vec3 top,mid,low,sunCol,sunDir;uniform float uTime,uNight;varying vec3 d;
@@ -67,28 +69,35 @@ export class Look {
 			// Contact shadows. Reads the main pass's depth, so the scene isn't drawn twice.
 			const ao = this.ao = new GTAOPass(scene, camera, size.x, size.y);
 			ao.setGBuffer(c.readBuffer.depthTexture);
-			ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.2, thickness: 1, scale: 1.3, samples: 12 });
-			ao.blendIntensity = 0.85;
+			ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.1, thickness: 1.6, scale: 1.45, samples: 14 });
+			ao.blendIntensity = 1;
 			c.addPass(ao);
 		}
+		if (!low) c.addPass(this.finish = new FinishPass(camera, this.sun, size.x, size.y));
 		this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.55, 1);
 		c.addPass(this.bloom);
 		c.addPass(new OutputPass());
 		// Final grade: cool shadows, warm highlights, a little contrast, and a soft miniature blur top and bottom.
 		c.addPass(this.grade = new ShaderPass({
-			uniforms: { tDiffuse: { value: null }, rush: { value: 0 }, blur: { value: low ? 0 : 0.0036 } },
+			uniforms: { tDiffuse: { value: null }, rush: { value: 0 }, rushSeed: { value: 0 }, sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() }, blur: { value: low ? 0 : 0.0036 } },
 			vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-			fragmentShader: `uniform sampler2D tDiffuse;uniform float blur;uniform float rush;varying vec2 v;void main(){
+			fragmentShader: `uniform sampler2D tDiffuse;uniform float blur;uniform float rush;uniform float rushSeed;uniform vec3 sunCol;uniform vec3 sunAt;varying vec2 v;void main(){
 				float b=smoothstep(.34,.58,abs(v.y-.5))*blur;vec3 c=vec3(0.);
 				// Streaks rushing outward at speed, only toward the edges
 				vec2 away=v-vec2(.5,.62);float edge=smoothstep(.5,.85,length(away*vec2(1.15,.9)))*rush;
 				for(int i=0;i<16;i++){float a=float(i)*2.39996,r=sqrt(float(i)/16.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b-away*edge*.03*float(i)/16.).rgb;}
 				c/=16.;
+				// Warm haze washing in from the sun's side of the frame
+				float wash=pow(max(0.,1.-length((v-sunAt.xy)*vec2(1.,.75))*.78),2.)*sunAt.z;
+				c=1.-(1.-c)*(1.-sunCol*wash*.42);
+				// Lens colour fringe, only out at the edges
+				vec2 fr=(v-.5)*dot(v-.5,v-.5)*.006;c.r+=(texture2D(tDiffuse,v+fr).r-texture2D(tDiffuse,v).r)*.8;c.b+=(texture2D(tDiffuse,v-fr).b-texture2D(tDiffuse,v).b)*.8;
 				float l=dot(c,vec3(.3,.59,.11));
-				c=mix(vec3(l),c,1.05);
+				c=mix(vec3(l),c,1.07);
 				c=mix(c,c*c*(3.-2.*c),.32);
 				c+=mix(vec3(-.012,.0,.03),vec3(.022,.008,-.022),smoothstep(.1,.8,l));
 				c*=1.-.32*pow(length((v-.5)*vec2(1.1,.9))*1.2,3.);
+				c+=(fract(sin(dot(gl_FragCoord.xy+rushSeed,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
 				gl_FragColor=vec4(c,1.);}`,
 		}));
 	}
@@ -165,6 +174,25 @@ export class Look {
 		this.scene.add(bulbs, pools);
 	}
 
+	// What shiny things reflect: the actual sky, ground and lights of this time of day.
+	_bakeSurroundings(t) {
+		const world = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), this.sky.material);
+		const floor = new THREE.Mesh(new THREE.CircleGeometry(39, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(t.grass).lerp(new THREE.Color(0x6a6470), 0.6).multiplyScalar(0.55 - 0.35 * t.night) }));
+		floor.position.y = -1.5;
+		world.add(ball, floor);
+		// Dark building shapes on the skyline, lit up after dark
+		for (let i = 0; i < 14; i++) {
+			const a = i * 0.449 + 0.2, h = 5 + (i * 7 % 5) * 2.4;
+			const b = new THREE.Mesh(new THREE.BoxGeometry(6, h, 4), new THREE.MeshBasicMaterial({ color: i % 2 && t.night ? new THREE.Color(i % 4 === 1 ? 0xffb45e : 0xff6fae).multiplyScalar(1.6 * t.night) : new THREE.Color(t.fog).multiplyScalar(0.4) }));
+			b.position.set(Math.cos(a) * 26, h / 2 - 1.5, Math.sin(a) * 26);
+			b.lookAt(0, b.position.y, 0);
+			world.add(b);
+		}
+		this.surroundings?.dispose();
+		this.surroundings = this.baker.fromScene(world, 0.02, 0.1, 60);
+		this.scene.environment = this.surroundings.texture;
+	}
+
 	// A lamp knocked over goes dark.
 	lampOn(i, on) {
 		const m = new THREE.Matrix4(), h = this.lamps[i];
@@ -192,16 +220,25 @@ export class Look {
 		this.hemi.groundColor.setHex(t.groundLight);
 		this.hemi.intensity = t.fill;
 		this.scene.environmentIntensity = t.env;
+		this._bakeSurroundings(t);
 		this.renderer.toneMappingExposure = t.exposure;
 		this.bloom.strength = t.bloom;
 		shared.uNight.value = t.night;
 		for (const f of this.onNight ?? []) f(t.night);
+		shared.uGrass.value.setHex(t.grass);
+		for (const [k, c] of [['uSkyTop', t.skyTop], ['uSkyMid', t.skyMid], ['uSkyLow', t.horizon]]) shared[k].value.setHex(c);
+		if (this.finish) { this.finish.u.sunDir.value.set(...t.sunDir).normalize(); this.finish.u.sunCol.value.setHex(t.sun); this.finish.u.strength.value = t.shafts; }
 		if (this.ground) this.ground.color.setHex(t.grass);
+		this.hills?.color.setHex(t.hills);
+		shared.uSunDir.value.set(...t.sunDir).normalize();
+		shared.uSunCol.value.setHex(t.sun);
+		this.grade.uniforms.sunCol.value.setHex(t.sun);
 		if (this.mirror) this.mirror.material.uniforms.strength.value = t.reflect;
 		if (this.bulbs) {
 			this.bulbs.material.color.setHex(t.night ? 0xffc070 : 0xd8d8de).multiplyScalar(t.night ? 1 + 2 * t.night : 1);
 			this.pools.material.color.setHex(0xffa850).multiplyScalar(0.22 * t.night);
-			this.pools.visible = this.cones.visible = t.night > 0;
+			this.pools.visible = false;   // the baked glow lights the ground now
+			this.cones.visible = t.night > 0;
 			this.coneU.k.value = 0.34 * t.night;
 		}
 	}
@@ -220,6 +257,10 @@ export class Look {
 		const p = new THREE.Vector3(Math.round(focus.x), 0, Math.round(focus.z));
 		this.sun.target.position.copy(p);
 		this.sun.position.copy(p).add(new THREE.Vector3(...t.sunDir).setLength(120));
+		// Where the sun is on screen, or which edge it's off, and how much we're facing it.
+		const dir = shared.uSunDir.value, eye = this.camera.getWorldDirection(new THREE.Vector3()), right = new THREE.Vector3().crossVectors(eye, this.camera.up).normalize();
+		const facing = dir.x * eye.x + dir.z * eye.z;
+		this.grade.uniforms.sunAt.value.set(0.5 + THREE.MathUtils.clamp(dir.dot(right) * 0.75, -0.6, 0.6), 1.08, THREE.MathUtils.smoothstep(facing, -0.35, 0.55) * (1 - t.night * 0.35) * (t.rain ? 0.25 : 1));
 		if (t.night > 0) {
 			const near = this.lamps.filter((l) => !this.dead?.has(l)).sort((a, b) => a.distanceToSquared(focus) - b.distanceToSquared(focus));
 			this.lampLights.forEach((l, i) => near[i] && l.position.copy(near[i]).setY(near[i].y - 0.4));
@@ -234,7 +275,9 @@ export class Look {
 			const d = this.composer.readBuffer.depthTexture;
 			this.ao.gtaoMaterial.uniforms.tDepth.value = d;
 			this.ao.pdMaterial.uniforms.tDepth.value = d;
+			this.finish.u.tDepth.value = d;
 		}
+		this.grade.uniforms.rushSeed.value = (this.grade.uniforms.rushSeed.value + 7.31) % 97;
 		this.composer.render();
 	}
 
