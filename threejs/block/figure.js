@@ -3,6 +3,7 @@
 // the bones on the graphics card, and each kind of outfit is drawn in one go.
 import * as THREE from 'three';
 import { shared, NOISE, TOGETHER } from '../materials.js';
+import { FACES, FACE_GLSL } from './faces.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const HEAD = 0, NECK = 1, SHL = 2, SHR = 3, ELL = 4, ELR = 5, HAL = 6, HAR = 7, HIL = 8, HIR = 9, KNL = 10, KNR = 11, FOL = 12, FOR = 13, WAIST = 14, POINTS = 15;
@@ -13,9 +14,9 @@ const B = { HIPS: 0, CHEST: 1, HEAD: 2, UAL: 3, UAR: 4, FAL: 5, FAR: 6, THL: 7, 
 const PIVOT = [[0, .92, 0], [0, 1.42, 0], REST[NECK], REST[SHL], REST[SHR], REST[ELL], REST[ELR], REST[HIL], REST[HIR], REST[KNL], REST[KNR], REST[FOL], REST[FOR], REST[HAR]];
 
 // ---- Shapes
-const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8, BROLLY = 9, GOLD = 10, NAVY = 11;
+const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8, BROLLY = 9, GOLD = 10, NAVY = 11, PHOTO = 12;
 // Things only some people have, each a yes or no
-export const HAS = { short: 1, long: 2, bun: 3, cap: 4, beanie: 5, brim: 6, bald: 7, tie: 8, phone: 9, bag: 10, brolly: 11, case: 12, beard: 13, glasses: 14, mask: 15, police: 16, tash: 17 };
+export const HAS = { short: 1, long: 2, bun: 3, cap: 4, beanie: 5, brim: 6, bald: 7, tie: 8, phone: 9, bag: 10, brolly: 11, case: 12, beard: 13, glasses: 14, mask: 15, police: 16, tash: 17, face: 18 };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function body(kind) {
@@ -39,6 +40,12 @@ function body(kind) {
 	const block = (w, h, d, x, y, z, rx = 0, rz = 0) => new THREE.BoxGeometry(w, h, d, 1, h > .2 ? 4 : 1, 1).rotateX(rx).rotateZ(rz).translate(x, y, z);
 	const spine = (x, y) => [B.HIPS, B.CHEST, ss(.94, 1.26, y)], belly = (x, y, z) => ss(.8, 1.0, y) * ss(1.42, 1.18, y) * (1.1 + (z > 0 ? 1.4 : .2) * Math.abs(z) / .13);
 
+	// A curved oval in front of the face, for somebody's photo
+	{
+		const g = new THREE.PlaneGeometry(1, 1, 10, 10), p = g.attributes.position;
+		for (let i = 0; i < p.count; i++) { const a = p.getX(i) * 2.86, y = 1.7155 + p.getY(i) * .265, w = Math.max(.45, Math.pow(Math.max(0, 1 - Math.abs(p.getY(i) * 2) ** 2.8), 1 / 2.8)); p.setXYZ(i, Math.sin(a) * .1045 * w, y, Math.cos(a) * .127 * (.35 + .65 * w) + (dog ? .215 : 0)); }
+		g.computeVertexNormals(); add(g, PHOTO, dog ? spine : B.HEAD, { has: HAS.face });
+	}
 	if (dog) {
 		// Somebody's nephew, dressed as lunch
 		const bun = (s) => { const g = new THREE.CapsuleGeometry(.23, 1.02, 7, 16).scale(.78, 1, 1.15).translate(s * .17, 1.33, -.03); return g; };
@@ -221,7 +228,15 @@ export class Figures {
 			vec3 skinned(vec3 p,float w){vec4 q=vec4(p,w);vec3 a=onBone(q,bone.x);return bone.z<.002?a:mix(a,onBone(q,bone.y),bone.z);}
 			vec3 fleshed(vec3 p,vec3 n){int has=int(part.y+.5);if(has>0&&((int(bodyAt(0).w+.5)>>has)&1)==0)return vec3(0.,1.,0.);
 				// Rubber face: the whole head swells, eyes on stalks, eyebrows gone, jaw on the chest
-				float Y=bodyAt(4).w;if(int(part.x+.5)==6&&p.y<1.69&&bone.x>1.5&&bone.x<2.5){vec3 c=vec3(0.,1.655,.085);p=c+(p-c)*Y;p.y-=.030*Y;}if(Y>.01){int s=int(part.x+.5);bool hd=bone.x>1.5&&bone.x<2.5;
+				float Y=bodyAt(4).w;int all=int(bodyAt(0).w+.5);
+				// Wearing somebody's photo: their own features go, and the head is big enough to see who it is
+				if(((all>>${HAS.face})&1)==1){int s=int(part.x+.5);bool hd=bone.x>1.5&&bone.x<2.5;
+					if(hd&&(s==8&&has==0||(s==6||s==7)&&(has==0||has==${HAS.mask}||has==${HAS.glasses})||has==${HAS.beard}||has==${HAS.tash}))return vec3(0.,1.7,0.);
+					if(s==12){if(p.y>1.752&&(all&${(1 << 4) | (1 << 5) | (1 << 6) | (1 << 16)})!=0)p.xz*=.80;p.y-=.05*Y*smoothstep(1.68,1.59,p.y);if(!hd){vec3 c=vec3(0.,1.70,.25);p=c+(p-c)*(1.25+.35*Y);}}
+					if(hd&&has==${HAS.mask}&&p.z>0.)p.xz*=.86;
+					if(hd){vec3 c=vec3(0.,1.56,0.);p=c+(p-c)*(1.38+.42*Y);}
+					return p+n*vec3(1.,.25,1.)*part.z*bodyAt(1).w*.075;}
+				if(int(part.x+.5)==6&&p.y<1.69&&bone.x>1.5&&bone.x<2.5){vec3 c=vec3(0.,1.655,.085);p=c+(p-c)*Y;p.y-=.030*Y;}if(Y>.01){int s=int(part.x+.5);bool hd=bone.x>1.5&&bone.x<2.5;
 					if(s==8&&has==0){vec3 c=hd?vec3(0.,1.643,.08):vec3(0.,1.655,.30);p=c+(p-c)*vec3(1.+.75*Y,1.+4.6*Y,1.-.35*Y);p+=vec3(0.,-.004,.012)*Y;}
 					else if(hd&&(s==6||s==7)&&p.z>.07&&p.y>1.70&&p.y<1.75){vec3 c=vec3(p.x<0.?-.035:.035,1.722,.09);p=c+(p-c)*(1.+(s==6?1.15:.5)*Y);p+=vec3(0.,.010,s==6?.012:.026)*Y;}
 					else if(hd&&s==3&&has==0)p+=vec3(0.,.034,.006)*Y;
@@ -230,13 +245,14 @@ export class Figures {
 				return p+n*vec3(1.,.25,1.)*part.z*bodyAt(1).w*.075;}\n`;
 		const patch = (m, look) => {
 			m.onBeforeCompile = (s) => {
-				Object.assign(s.uniforms, shared, { uBody });
+				Object.assign(s.uniforms, shared, FACES, { uBody });
 				s.vertexShader = head + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
 					.replace('#include <begin_vertex>', `vec3 transformed=skinned(fleshed(position,normal),1.);${look ? `
 						float S=part.x;int k=int(S+.5);vC=k<6?bodyAt(k).rgb:k==6?vec3(.80):k==7?vec3(.018):k==10?vec3(.75,.52,.14):vec3(.018,.028,.062);
 						float seed=bodyAt(3).w;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):mix(bodyAt(2).rgb*vec3(.72,.42,.40),vec3(.012,.001,.002),bodyAt(4).w);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
-						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);` : ''}`);
-				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;uniform float uTime,uNight;${NOISE}${TOGETHER}` + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC;
+						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);if(k==12){vC=bodyAt(2).rgb;vInfo=vec3(S,bodyAt(5).w,bodyAt(4).w);}` : ''}`);
+				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;uniform float uTime,uNight;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC;float isFace=0.;
+					if(vInfo.x>11.5){vec4 f=faceAt(vP.xy,vInfo.y,vInfo.z);if(f.a<=0.)discard;diffuseColor.rgb=mix(vC,f.rgb,f.a);isFace=1.;}
 					// Cloth: stripes, checks and knits, and creases that gather where it bends
 					float fine=smoothstep(.02,.006,fwidth(vP.y)),S=vInfo.x,w=vInfo.y;
 					if(S<1.5){if(S<.5){if(w>.5&&w<1.5)diffuseColor.rgb*=mix(1.,.45,step(.5,fract(vP.y*13.)));else if(w>1.5&&w<2.5)diffuseColor.rgb*=(.55+.45*step(.35,fract(vP.y*11.)))*(.6+.4*step(.35,fract((vP.x+vP.z)*11.)));}
@@ -245,7 +261,7 @@ export class Figures {
 					.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 					// Street light finds them the same way it finds the walls, and catches their edges
 					{vec3 near=spill(vW);float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-					totalEmissiveRadiance+=(diffuseColor.rgb*.95+.012)*near*2.2+diffuseColor.rgb*uNight*vec3(.10,.105,.14)+rim*(near*.30+uNight*vec3(.035,.045,.075));}`);
+					totalEmissiveRadiance+=(diffuseColor.rgb*.95+.012)*near*2.2+diffuseColor.rgb*uNight*vec3(.10,.105,.14)+rim*(near*.30+uNight*vec3(.035,.045,.075))*(1.-isFace)+diffuseColor.rgb*isFace*(.10+.16*uNight);}`);
 			};
 			m.customProgramCacheKey = () => 'figure' + (look ? 1 : 0);
 			return m;
@@ -276,6 +292,11 @@ export class Figures {
 		this.data[f.at + 7] = look.girth ?? 0; this.data[f.at + 11] = look.cloth ?? 0; this.data[f.at + 15] = look.seed ?? Math.random();
 		f.has = new Set(look.has ?? []); this.wear(f); g.list.push(f);
 		return f;
+	}
+	// Somebody's photo, by number, and the colour to make the rest of them. No number takes it off
+	photo(f, n, tone) {
+		const c = new THREE.Color(f.look.skin ?? 0x888888), on = n !== undefined; this.data.set(on ? tone : [c.r, c.g, c.b], f.at + 8); this.data[f.at + 23] = n ?? 0;
+		f.look.has = f.look.has.filter((h) => h !== 'face'); f.has.delete('face'); if (on) { f.look.has.push('face'); f.has.add('face'); } this.wear(f);
 	}
 	// After taking something off or putting it on
 	wear(f) { let m = 0; for (const h of f.has) m |= 1 << HAS[h]; this.data[f.at + 3] = m; }

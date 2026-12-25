@@ -16,6 +16,7 @@ import { KeptShadows, CardTimer, steadyShadowMaterials } from '../faster.js';
 import { GROUP, interactionGroups } from '../groups.js';
 import * as K from './kit.js';
 import { car80, Fleet, materials, kinds } from './cars80.js';
+import { Faces } from './faces.js';
 import { Voices } from './voices.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
@@ -446,7 +447,7 @@ function setHigh(on) {
 	shared.uLive.value = high ? 1 : 0;
 	for (const l of [copLight[0], ...lampSpots, car.headlight]) l.castShadow = high;
 	for (const l of lampSpots) l.visible = high;
-	$('detail').textContent = `${low ? '' : `H: high detail ${high ? 'on' : 'off'}   `}M: voices   P: timings`;
+	$('detail').textContent = `${low ? '' : `H: high detail ${high ? 'on' : 'off'}   `}F: faces   M: voices   P: timings`;
 	look.setTime(LOOKS[Math.max(0, lookAt)][0]);
 }
 function setLook(i) {
@@ -514,10 +515,12 @@ function cutTo(title, sub, fn) { if (fade) return; fade = { t: 0, fn, done: fals
 
 addEventListener('keydown', (e) => {
 	voices.unlock();
+	if (faces.open) return;
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; e.preventDefault(); }
 	if (e.repeat || fade) return;
 	if (e.code === 'KeyR') restart();
 	if (e.code === 'KeyM') say({ on: 'VOICES ON', clean: 'VOICES ON, POLITE', off: 'VOICES OFF' }[voices.next()]);
+	if (e.code === 'KeyF') faces.show(true);
 	if (e.code === 'KeyT') setLook(lookAt + 1);
 	if (e.code === 'KeyH') setHigh(!high);
 	if (e.code === 'KeyP') { stages = !stages; card.ms = {}; }
@@ -891,5 +894,6 @@ const clock = new THREE.Clock();
 // Screens refresh evenly even when the browser's clock is coarse, so small wobbles in the timing are ironed out
 let even = 1 / 60;
 renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); const t = performance.now(); even += (Math.min(real, .1) - even) * .12; frame(Math.abs(real - even) < even * .4 ? even : Math.min(real, .1)); busy += (performance.now() - t - busy) * .05; });
-window.game = { voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+const faces = new Faces((...a) => people.photos(...a), (on) => { window.game.paused = on; if (on) for (const k in input) input[k] = false; });
+window.game = { faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

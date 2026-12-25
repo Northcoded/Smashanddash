@@ -181,6 +181,11 @@ export class People {
 		[[0x8a3026, 0x9c3328], [0x35604a, 0x2f6a4c], [0x3a3f58, 0xc9a03a]].forEach(([top, mask], i) => { const p = new Person(this, 'crew', { top, inner: mask, legs: 0x23242c, skin: PALETTE.skin[(i + 1) % 5], hair: 0x17120f, shoe: 0x15130f, has: ['mask'], size: [1, 1.05, .95][i], girth: [.2, 1.1, 0][i] }); p.out = false; p.grit = 1.9; p.seat = i + 1; this.crew.push(p); });
 		this.tmp = { floor: this.floor, walls: [], poles: [], cars: [], awnings: [], slip: .6 };
 	}
+	// Whose photo goes on whom. The crew first, then the rest of town if they're wanted
+	photos(count, all, tones) {
+		this.crew.forEach((p, i) => this.figures.photo(p.f, count ? i % count : undefined, tones[i % count]));
+		[...this.list.slice().reverse(), ...this.police].forEach((p, i) => this.figures.photo(p.f, count && all ? i % count : undefined, tones[i % count]));
+	}
 	get everyone() { return [...this.list, ...this.police.filter((p) => p.out), ...this.crew.filter((p) => p.out)]; }
 	get crewOut() { return this.crew.filter((p) => p.out); }
 
