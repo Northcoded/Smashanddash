@@ -91,3 +91,12 @@ export class CardTimer {
 		});
 	}
 }
+
+// The same trick for shadows: instanced things get their own shadow materials, so three never has to switch back and forth.
+export function steadyShadowMaterials(scene) {
+	const set = [0, 1].map(() => [new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), new THREE.MeshDistanceMaterial()]);
+	scene.traverse((o) => {
+		if (!o.isInstancedMesh || !o.castShadow || o.customDepthMaterial || [].concat(o.material).some((m) => m.alphaTest > 0)) return;
+		[o.customDepthMaterial, o.customDistanceMaterial] = set[o.instanceColor ? 1 : 0];
+	});
+}

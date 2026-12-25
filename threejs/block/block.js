@@ -7,12 +7,12 @@ import { Look } from '../look.js';
 import { TIMES } from '../presets.js';
 import { shared, NOISE, TOGETHER } from '../materials.js';
 import { bakeContact, bakeGlow } from '../ground.js';
-import { buildSigns } from './signs.js';
+import { buildSigns, signGlow } from './signs.js';
 import { Effects } from '../effects.js';
 import { Car } from '../car.js';
 import { ChaseCamera } from '../camera.js';
 import { addXray } from '../xray.js';
-import { KeptShadows, CardTimer } from '../faster.js';
+import { KeptShadows, CardTimer, steadyShadowMaterials } from '../faster.js';
 import { GROUP, interactionGroups } from '../groups.js';
 import * as K from './kit.js';
 import { car80, Fleet, materials, kinds } from './cars80.js';
@@ -20,6 +20,8 @@ import { People } from './people.js';
 import { Mist } from './mist.js';
 import { Birds } from './birds.js';
 import { Rain } from './rain.js';
+import { wetRoad } from './wetroad.js';
+import { TyreMarks } from './tyres.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S, building } = K;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
@@ -30,7 +32,7 @@ const LOOKS = [
 	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x050a1c, skyMid: 0x0e1c44, horizon: 0x24407a, fog: 0x14254e, fogDensity: .0085, sun: 0x7fa2ff, sunIntensity: 1.1, sunDir: [-16, 26, 14], skyLight: 0x3560c8, groundLight: 0x2a2338, fill: 1.5, env: .6, exposure: 1.2, shafts: .04, night: 1, reflect: 1.15, rain: true, bloom: .32, wet: 1 }],
 	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0xc6cbd2, groundLight: 0xb09a7c, fill: 1.75, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
 	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa98f8a, fogDensity: .0045, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-20, 15, 20], skyLight: 0x9fb0ee, groundLight: 0x8a6c58, fill: 2.1, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
-	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .55, rain: true, wet: .9 }],
+	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .85, rain: true, wet: .9 }],
 ];
 for (const [k, , t] of LOOKS) TIMES[k] = t;
 
@@ -315,7 +317,7 @@ function makeCar(kind, color, opts) {
 	c.bar?.forEach((b) => { b.bulb.scale.set(1, .6, .8); b.bulb.position.set(b.side * .34, kinds[kind].H - .14, .32); b.halo.position.copy(b.bulb.position).setY(b.bulb.position.y + .1); });
 	return c;
 }
-const car = makeCar('coupe', 0xb8240e);
+const car = makeCar('coupe', 0xb8240e, { tune: { slide: true } });
 const cops = [0, 1].map((i) => ({ car: makeCar('cruiser', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
 const copLight = [0xff2222, 0x2a55ff].map((c) => { const l = new THREE.PointLight(c, 0, 14, 1.6); scene.add(l); return l; });
 Object.assign(copLight[0].shadow.camera, { near: .3, far: 26 }); copLight[0].shadow.mapSize.setScalar(512); copLight[0].shadow.bias = -.014; copLight[0].shadow.normalBias = .06;
@@ -356,25 +358,26 @@ K.flush(false);
 props.build();
 buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
+for (const l of K.lights) {
+	const s = K.signs.reduce((a, b) => (Math.hypot(b.pos.x - l.x, b.pos.z - l.z) < Math.hypot(a.pos.x - l.x, a.pos.z - l.z) ? b : a), K.signs[0]);
+	if (s && Math.hypot(s.pos.x - l.x, s.pos.z - l.z) < 3) l.color = '#' + signGlow(s.pick).getHexString();
+}
 const paintGlow = bakeGlow(K.lights);
 let dirty = false;
 function repaint() { dirty = true; }
 paintGlow();
 look.addLamps(heads);
-look.addRoadReflections([...[-AX, AX].map((x) => [x, 0, 2 * H, 300]), ...[-SZ, SZ].flatMap((z) => [[0, z, 2 * (AX - H), 2 * H], [-AX - H - 40, z, 80, 2 * H], [AX + H + 40, z, 80, 2 * H]])]);
-if (look.mirror) { const f = look.mirror.material; f.fragmentShader = f.fragmentShader.replace(/float wet=smoothstep\([^;]*;/, 'float wet=smoothstep(.545,.70,n(g*vec2(.42,.12))*.50+n(g*vec2(1.15,.42))*.38+n(g*3.1)*.12);').replace('mix(.42,1.55,wet)', 'mix(.20,1.05,wet)'); }
-if (look.mirror) rain.ripple(look.mirror);
-
-// Skid marks: one strip per rear wheel
-const SK = 1400, skPos = new Float32Array(SK * 18), skG = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(skPos, 3));
-const skids = new THREE.Mesh(skG, new THREE.MeshBasicMaterial({ color: 0x0d0d10, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
-skids.frustumCulled = false; scene.add(skids);
-let skN = 0, skLast = null;
-function rubber() {
-	const e = [-.79, .79].map((x) => [-.11, .11].map((w) => { const p = car.group.localToWorld(new V3(x + w, 0, 1.42)); return [p.x, onWalk(p.x, p.z) ? .185 : .032, p.z]; }));
-	if (skLast) e.forEach(([a, b], k) => { const [c, d] = skLast[k]; skPos.set([...c, ...d, ...a, ...d, ...b, ...a], skN * 18); skN = (skN + 1) % SK; });
-	skLast = e; skG.attributes.position.needsUpdate = true;
+// The pavements are wet too: a strip round the edge of every block
+const paths = [];
+for (const [x0, x1] of spans(AX, H)) for (const [z0, z1] of spans(SZ, H)) {
+	const X0 = Math.max(x0, -AX - 60), X1 = Math.min(x1, AX + 60), Z0 = Math.max(z0, -SZ - 60), Z1 = Math.min(z1, SZ + 60);
+	for (const z of [z0, z1]) if (Math.abs(z) < 100) paths.push([(X0 + X1) / 2, z + (z === z0 ? 1 : -1) * SW / 2, X1 - X0, SW, .135]);
+	for (const x of [x0, x1]) if (Math.abs(x) < 100) paths.push([x + (x === x0 ? 1 : -1) * SW / 2, (Z0 + Z1) / 2, SW, Z1 - Z0 - 2 * SW, .135]);
 }
+look.addRoadReflections([...[-AX, AX].map((x) => [x, 0, 2 * H, 300]), ...[-SZ, SZ].flatMap((z) => [[0, z, 2 * (AX - H), 2 * H], [-AX - H - 40, z, 80, 2 * H], [AX + H + 40, z, 80, 2 * H]]), ...paths], { size: 720, long: 2.4, bright: 7 });
+if (look.mirror) wetRoad(look, rain, lotM.normalMap);
+
+const marks = new TyreMarks(scene);
 
 // Where to go: a ring of light turning on the road, with a slim shaft above it to spot from far off
 const beamU = { c: { value: new THREE.Color() }, t: shared.uTime, uNight: shared.uNight }, beam = new THREE.Group();
@@ -476,7 +479,7 @@ function restart(keep) {
 	if (!keep) { state.cash = 0; state.drops = 0; }
 	clearCops(); state.bag = 0;
 	car.place(-AX - 5.1, -24, Math.PI);
-	recent.length = 0; skPos.fill(0); skG.attributes.position.needsUpdate = true; effects.clear(); mist.clear(); mend();
+	recent.length = 0; marks.clear(); car.loose = car.turn = 0; effects.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
 	props.reset(); startFleet();
 	state.at = null; goal('pickup');
@@ -554,13 +557,32 @@ function driveCop(u, dt) {
 }
 
 const recent = [];
-let cool = 0, wedged = 0, skT = 0, smokeT = 0;
+let cool = 0, wedged = 0, smokeT = 0;
+// What sliding tyres leave behind: rubber on the road and smoke in the air, or a sheet of water when it's wet
+const corner = new V3(), owed = [0, 0];
+function tyres(dt) {
+	const w = shared.uWet.value, lay = (c, id, x, z, k) => { c.group.localToWorld(corner.set(x, 0, z)); marks.wheel(id, corner.x, corner.z, k, onWalk(corner.x, corner.z) ? .185 : .032); };
+	for (const [i, x] of [-.77, .77].entries()) {
+		const [rear, front] = car.scrub ?? [0, 0];
+		lay(car, 'r' + i, x, 1.38, rear); lay(car, 'f' + i, x, -1.32, front);
+		if (rear < .12) { owed[i] = 0; continue; }
+		const v = car.body.linvel(), f = car.forward(), burn = car.burning ? 1 : 0, kick = burn ? 3.2 : .8;
+		car.group.localToWorld(corner.set(x, -.12, 1.55));
+		for (owed[i] += dt * rear * (burn ? 40 : 30); owed[i] > 1; owed[i]--) {
+			const at = { x: corner.x + rnd() * .35, y: corner.y, z: corner.z + rnd() * .35 };
+			mist.puff(at, { x: v.x * .22 - f.x * kick + rnd() * 1.5, y: .35 + Math.random() * .9, z: v.z * .22 - f.z * kick + rnd() * 1.5 }, { size: .5, grow: 2.6 + rear * 1.5 + Math.random() * 1.3, life: (1.5 + Math.random() * 1.7) * (1 - .35 * w), alpha: (.20 + .24 * rear) * (1 - .25 * w), bright: 1.5 + 3.5 * look.t.night ** 2, drag: 1.7 });
+			if (w > .4 && Math.random() < .5) mist.puff(at, { x: v.x * .3 - f.x * (kick * 1.6) + rnd() * 4, y: 1.6 + Math.random() * 1.8, z: v.z * .3 - f.z * (kick * 1.6) + rnd() * 4 }, { size: .22, grow: 1, life: .4 + Math.random() * .25, alpha: .3, bright: 2.1 + 3 * look.t.night, drag: 2.6 });
+		}
+	}
+	for (const [n, u] of cops.entries()) for (const [i, x] of [-.77, .77].entries()) lay(u.car, `c${n}${i}`, x, 1.4, u.on ? THREE.MathUtils.clamp((u.car.lateralSpeed - 2) / 4, 0, 1) : 0);
+}
 function step(dt) {
+	world.timestep = dt;
 	const v = car.body.linvel(), p = car.group.position;
 	recent.push(Math.hypot(v.x, v.z)); if (recent.length > 14) recent.shift();
 	const held = fade || state.phase === 'loading';
 	car.update(held ? { handbrake: true } : input, dt);
-	wedged = !held && (input.up || input.down) && car.horizontalSpeed() < 1.5 ? wedged + dt : 0;
+	wedged = !held && !((car.loose ?? 0) > .2) && (input.up || input.down) && car.horizontalSpeed() < 1.5 ? wedged + dt : 0;
 	if (wedged > .55) { wedged = 0; const f = car.forward().multiplyScalar(input.up ? 9 : -8); car.body.setLinvel({ x: f.x, y: 0, z: f.z }, true); }
 	for (const u of cops) if (u.on) driveCop(u, dt);
 	// Traffic keeps to its lane until somebody hits it
@@ -593,13 +615,13 @@ function step(dt) {
 	// Crashes
 	cool -= dt;
 	const lost = recent[0] - car.horizontalSpeed();
-	if (cool <= 0 && lost > 6.5 && !input.down) {
+	if (cool <= 0 && lost > 6.5 + 4 * (car.loose ?? 0) && !input.down) {
 		cool = .7; effects.crashSparks(p.clone().addScaledVector(car.forward(), 2.2)); chase.shake(Math.min(1, lost / 14));
 		effects.bits(p.clone().addScaledVector(car.forward(), 2.2).setY(.8), new V3(0, 4, 0), Math.round(lost), 0x8a8d90);
 		birds.startle(p.x, p.z, 26 + lost);
 		if (lost > 12) slow = .5;
 	}
-	if (car.drifting) { skT += dt; if (skT > .05) { skT = 0; rubber(); if (shared.uWet.value < .5 || Math.random() < .35) { const w = shared.uWet.value; for (const x of [-.8, .8]) mist.puff(car.group.localToWorld(new V3(x + rnd() * .3, -.1, 1.6)), { x: rnd() * 1.6, y: .7 + Math.random() * .7, z: rnd() * 1.6 }, { size: .5, grow: 2.4, life: 1.3 + Math.random() * .8, alpha: w > .5 ? .34 : .62, bright: 1.5 }); } } } else skLast = null;
+	tyres(dt);
 	smokeT += dt; if (smokeT > .09) { smokeT = 0; for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
 	job(dt, p);
 }
@@ -684,6 +706,10 @@ function draw(dt) {
 	fleet.sync(seen, chase.focus.x, chase.focus.z);
 	people.update(dt, [car, ...cops.filter((u) => u.on).map((u) => u.car), ...traffic.map((c) => ({ body: c.body, group: { position: c.body.translation() } }))].map((c) => { const v = c.body.linvel(), q = c.group.position; return { x: q.x, z: q.z, vx: v.x, vz: v.z, you: c === car }; }), (who, c) => { if (c.you) { chase.shake(.25); state.cash = Math.max(0, state.cash - 25); say('WATCH IT!  -$25', true); } });
 	effects.update(dt);
+	// Rise over whatever is in the way, rather than staring at a roof
+	let rise = 1;
+	for (const l of [0, .35, .7]) { const b = 22 - 9 * l; if (!blocked({ x: p.x - chase.dir.x * b, z: p.z - chase.dir.z * b }, p, 15.5 + 11 * l, 1, .4)) { rise = l; break; } }
+	chase.lift = (chase.lift ?? 0) + (rise - (chase.lift ?? 0)) * (1 - Math.exp(-dt * (rise > (chase.lift ?? 0) ? 4.5 : 1.4)));
 	chase.update(dt, car, [], false, null);
 	camera.updateMatrixWorld();
 	// A clean round window opens in any building that hides the car
@@ -708,6 +734,7 @@ function draw(dt) {
 	copLight[0].shadow.autoUpdate = false; copLight[0].shadow.needsUpdate = high && !!lead && (tick & 1) === 0;
 	car.headlight.shadow.autoUpdate = false; car.headlight.shadow.needsUpdate = high && n > .2;
 	tick++;
+	scene.updateMatrixWorld();
 	if (high && tick & 1) reflectLive(car.group.position);
 	if (stages) look.render(card); else card.run('card', () => look.render());
 	hud();
@@ -723,7 +750,7 @@ function hud() {
 	$('way').style.opacity = d < 6 ? 0 : 1; $('way').style.color = state.phase === 'run' ? '#ffc93c' : '#6dff9d';
 }
 
-let acc = 0, frames = 0, since = 0;
+let frames = 0, since = 0;
 function frame(real) {
 	if (fade) {
 		fade.t += real;
@@ -732,34 +759,45 @@ function frame(real) {
 	}
 	slow = Math.max(0, slow - real);
 	const dt = real * (1 - .7 * Math.min(1, slow / .25));
-	acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
+	// The street moves exactly as far as each frame lasts, so nothing stutters when the screen and the game disagree
+	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n; i++) step(dt / n);
 	draw(dt);
 	frames++; since += real; card.read();
 	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + `, computer ${busy.toFixed(1)} ms` + (card.ext ? Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join('') : stages ? ', this browser hides card times' : '') + (stages ? ` | ${cardName}` : ''); frames = since = 0; }
 }
+steadyShadowMaterials(scene);
+// Work out where everything is once a frame, not once for every camera; and never again for what can't move
+scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
+for (const o of K.stage.children) o.matrixAutoUpdate = false;
 setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
 // P lists how long the graphics card spends on each part of the picture
 const card = new CardTimer(renderer);
 let stages = false;
 const cardName = (() => { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER); })();
-let slowness = 1 / 60, wait = 3, ceiling = SHARPEST, easy = 0, tried = null, hold = 0, busy = 0;
+let slowness = 1 / 60, wait = 3, easy = 0, tried = null, hold = 0, patience = 12, busy = 0;
 const LEAST = SHARPEST * .65;
-function sharpen(to) { sharp = to; easy = 0; renderer.setPixelRatio(sharp); look.resize(innerWidth, innerHeight); wait = 1.6; }
+function sharpen(to) { tried = { sharp, slowness }; sharp = to; easy = 0; renderer.setPixelRatio(sharp); look.resize(innerWidth, innerHeight); wait = 2; }
 function pace(real) {
 	if (real > .2 || document.hidden) return;
 	slowness += (real - slowness) * .04; hold -= real;
 	if ((wait -= real) > 0) return;
-	const late = slowness > 1 / 54, smooth = slowness < 1 / 58.5, ms = card.ms.card;
-	// Did the last step down buy any speed? If not, something else is slow, so give the sharpness straight back and leave it be
-	if (tried) { const t = tried; tried = null; if (late && slowness > t.slowness * .975) { hold = 30; return sharpen(t.sharp); } }
-	// Where the browser says how long the card took, only blame the card when it really is the slow part
-	if (late && hold <= 0 && sharp > LEAST * 1.01 && !(ms < 13)) { tried = { sharp, slowness }; ceiling = Math.max(LEAST, sharp * .95); return sharpen(Math.max(LEAST, sharp * .88)); }
-	if (smooth && sharp < ceiling * .98 && ++easy > 5) return sharpen(Math.min(ceiling, sharp * 1.07));
-	if (smooth && ceiling < SHARPEST && ++easy > 40) { ceiling = SHARPEST; easy = 0; }
-	wait = 1;
+	const late = slowness > 1 / 54, smooth = slowness < 1 / 58, ms = card.ms.card, was = tried;
+	tried = null; wait = 1;
+	if (was && was.sharp < sharp) {
+		// It was just sharpened. Keep it unless that's what slowed things down
+		if (slowness < was.slowness * 1.05 || !late) { patience = 12; if (late) hold = 60; } else { sharpen(was.sharp); tried = null; hold = patience; patience = Math.min(90, patience * 2); }
+		return;
+	}
+	// It was just softened. If that bought no speed, something else is slow, so give the sharpness straight back
+	if (was && late && slowness > was.slowness * .975) { sharpen(was.sharp); tried = null; hold = 60; return; }
+	if (hold > 0) return;
+	if (late && !(ms < 13)) return sharp > LEAST * 1.01 ? sharpen(Math.max(LEAST, sharp * .88)) : sharpen(SHARPEST);   // softest and still late: find out whether sharpness matters at all
+	if (smooth && sharp < SHARPEST && ++easy > 2) sharpen(Math.min(SHARPEST, sharp * 1.1));
 }
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); const t = performance.now(); frame(Math.min(real, .1)); busy += (performance.now() - t - busy) * .05; });
+// Screens refresh evenly even when the browser's clock is coarse, so small wobbles in the timing are ironed out
+let even = 1 / 60;
+renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); const t = performance.now(); even += (Math.min(real, .1) - even) * .12; frame(Math.abs(real - even) < even * .4 ? even : Math.min(real, .1)); busy += (performance.now() - t - busy) * .05; });
 window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

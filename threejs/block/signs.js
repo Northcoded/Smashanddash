@@ -16,6 +16,8 @@ const LIST = [
 	['Barber', 'WALK IN', 0, '#e0d8c6', '#8a2a22', `700 {}px ${SERIF}`], ['GROCERY', 'COLD BEER  MILK  LOTTO', 1, '#2f6b46', '#efe8d2', `900 {}px ${SANS}`],
 ];
 export const KINDS = LIST.length;
+// What each sign throws on the ground in front of it: neon its own colour, a lightbox its panel, a painted board just a warm lamp
+export const signGlow = (k) => { const [, , kind, ground, letters] = LIST[k % LIST.length], c = new THREE.Color(kind === 2 ? letters : kind === 1 ? ground : '#ffb45e'); return kind === 1 ? c.lerp(new THREE.Color('#ffd9a8'), .35) : c; };
 const COLS = 2, ROWS = 8, CW = 1024, CH = 256;
 
 function draw(light) {

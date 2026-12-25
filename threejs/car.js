@@ -147,12 +147,12 @@ export class Car {
 		this.roll = (this.roll ?? 0) + ((this.forwardSpeed * dt) / 0.45);
 		this.steerShown = (this.steerShown ?? 0) + (steer * 0.45 - (this.steerShown ?? 0)) * ease;
 		for (const w of this.wheels) {
-			w.rotation.x = this.roll;
+			w.rotation.x = w.name.includes('front') || !this.burning ? this.roll : (this.whirl = (this.whirl ?? 0) + dt * 22);
 			if (w.name.includes('front')) w.rotation.y = this.steerShown;
 		}
 		const pace = Math.min(1, Math.abs(this.forwardSpeed) / 15);
-		this.lean.rotation.z += (-steer * 0.09 * pace - this.lean.rotation.z) * ease;
-		this.lean.rotation.x += ((braking ? -0.035 : input.up ? 0.025 : 0) * pace - this.lean.rotation.x) * ease;
+		this.lean.rotation.z += (-steer * 0.09 * pace - (this.loose ?? 0) * (this.turn ?? 0) * .028 - this.lean.rotation.z) * ease;
+		this.lean.rotation.x += ((braking ? -0.035 : input.up ? 0.025 : 0) * pace + (this.burning ? .028 : 0) - this.lean.rotation.x) * ease;
 		this.headlight.intensity = 170 * night;
 		this.beamU.strength.value = 0.4 * night;
 		this.brakeGlow.intensity = braking ? 16 : 5 * night;
@@ -215,8 +215,65 @@ export class Car {
 		this.group.updateMatrixWorld(true);
 	}
 
+	// Driving with a tail that lets go. The handbrake breaks the back wheels loose; the throttle keeps them loose.
+	// Handbrake, throttle and a turn together spin a doughnut on the spot. Let go of the handbrake and it becomes a power slide.
+	_slide(input, dt, mass) {
+		this.body.resetForces(true);
+		const fwd = this.forward(), v = this.body.linvel(), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+		const fs = v.x * fwd.x + v.z * fwd.z, latX = v.x - fwd.x * fs, latZ = v.z - fwd.z * fs, side = -v.x * fwd.z + v.z * fwd.x, lat = Math.abs(side), speed = Math.hypot(v.x, v.z);
+		this.forwardSpeed = fs; this.lateralSpeed = lat;
+		const t = this.body.translation();
+		this.grounded = this.world.castRay(new RAPIER.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 }), this.tune.groundRayLength, true, undefined, undefined, this.collider) !== null;
+		const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0), gas = input.up && !input.down, hand = !!input.handbrake;
+		this.wheel = this.wheel ?? 0; this.turn = this.turn ?? 0; this.loose = this.loose ?? 0;
+		const ease = steer ? 6.5 : 9;
+		this.wheel += clamp(steer - this.wheel, -ease * dt, ease * dt);
+
+		// How far the back has let go, 0 to 1. Grip comes back gradually, so a slide ends in a sweep, not a snap.
+		const powering = gas && steer && this.loose > .3 && steer * this.turn > 0;
+		const want = hand ? 1 : powering ? .66 : 0;
+		this.loose += clamp(want - this.loose, -(steer ? 1.6 : 2.1) * dt, 7 * dt);
+		const L = this.loose, spin = Math.min(1, L * 1.5);
+		this.burning = hand && gas && this.grounded;
+		const standing = this.burning && !steer && speed < 4;
+
+		if (this.grounded) {
+			let a = 0;
+			if (gas && fs < this.tune.maxSpeed && !standing) a = lerp(this.tune.engineAccel, 17.5, spin);
+			if (input.down) a = fs > .5 ? -this.tune.brakeDecel : fs > -this.tune.maxReverse ? -this.tune.engineAccel * .5 : 0;
+			this.body.addForce({ x: fwd.x * a * mass, y: 0, z: fwd.z * a * mass }, true);
+			// Locked back wheels drag it to a stop
+			const drag = standing ? 6 : hand && !gas ? Math.min(9, speed * 4) : 0;
+			if (drag && speed > .05) this.body.addForce({ x: -v.x / speed * drag * mass, y: 0, z: -v.z / speed * drag * mass }, true);
+			// A corner taken flat out scrubs off speed
+			const over = Math.max(0, fs - 11.5) * Math.abs(this.wheel) * 3.2 * (1 - spin);
+			this.body.addForce({ x: -fwd.x * over * mass, y: 0, z: -fwd.z * over * mass }, true);
+			// A doughnut that wanders off is no fun: lean against wherever the circle has been drifting
+			const way = 1 - Math.exp(-dt * 1.1), w = this.wander ??= { x: 0, z: 0 };
+			if (this.burning && steer) { w.x += (v.x - w.x) * way; w.z += (v.z - w.z) * way; this.body.addForce({ x: -w.x * 3 * mass, y: 0, z: -w.z * 3 * mass }, true); } else w.x = w.z = 0;
+			const grip = 2.5 + (this.tune.grip - 2.5) * (1 - L) ** 1.9;
+			const hold = Math.min(1, lerp(90, hand ? 15 : 30, spin) / Math.max(.01, lat * grip));   // sliding rubber can only push back so hard
+			this.body.addForce({ x: -latX * grip * hold * mass, y: 0, z: -latZ * grip * hold * mass }, true);
+		}
+
+		// Turning: with the wheels gripping it follows the road speed; with the back loose the engine swings it round
+		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = this.wheel * (2.5 - .75 * pace) * clamp(fs / 6, -1, 1);
+		let free = this.wheel * (this.burning ? 3.15 : hand ? 2.7 * Math.min(1, speed / 7) : 2.7 * Math.min(1, speed / 5));
+		// Off the handbrake the nose wants to follow where the car is really going, so a slide can be held or caught
+		if (!hand && speed > 3) free -= Math.atan2(side, Math.abs(fs) + .5) * (steer ? 1.9 : 2.8);
+		const settle = !steer && !hand && L < .1 && fs > 5 ? this.assist?.(this, fwd) ?? 0 : 0;
+		this.turn += (lerp(held, free, spin) - this.turn) * (1 - Math.exp(-dt * lerp(18, 6, spin)));
+		this.body.setAngvel({ x: 0, y: this.turn + settle, z: 0 }, true);
+
+		// What the tyres are doing to the road: back pair, front pair
+		const brake = input.down && fs > 7 ? .75 : 0;
+		this.scrub = this.grounded ? [Math.max(this.burning ? 1 : 0, clamp((lat - 1.6) / 3.5, 0, 1), hand && speed > 2 ? .8 : 0, brake), Math.max(clamp((lat - 3.5) / 6, 0, 1) * .6, brake)] : [0, 0];
+		this.drifting = this.scrub[0] > .25;
+	}
+
 	// One physics step of driving. Rapier keeps forces until they're reset, so clear last step's first.
 	update(input, dt, mass = this.tune.mass) {
+		if (this.tune.slide && !(this.slip > 0)) return this._slide(input, dt, mass);
 		this.body.resetForces(true);
 		const fwd = this.forward();
 		const v = this.body.linvel();

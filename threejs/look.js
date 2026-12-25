@@ -121,12 +121,13 @@ export class Look {
 	}
 
 	// quads: [x, z, width, depth] patches of asphalt that mirror the scene.
-	addRoadReflections(quads) {
+	// size: the reflection's width. long: how far a wet road drags lights toward you
+	addRoadReflections(quads, { size = 480, long = 1, bright = 3 } = {}) {
 		if (this.low) return;
 		const pos = [], idx = [];
-		quads.forEach(([x, z, w, d], i) => {
+		quads.forEach(([x, z, w, d, y = 0], i) => {
 			// The mirror is built upright and laid flat, so world z becomes minus y.
-			pos.push(x - w / 2, -z - d / 2, 0, x + w / 2, -z - d / 2, 0, x + w / 2, -z + d / 2, 0, x - w / 2, -z + d / 2, 0);
+			pos.push(x - w / 2, -z - d / 2, y, x + w / 2, -z - d / 2, y, x + w / 2, -z + d / 2, y, x - w / 2, -z + d / 2, y);
 			idx.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4));
 		});
 		const geo = new THREE.BufferGeometry();
@@ -134,7 +135,7 @@ export class Look {
 		geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
 		geo.setIndex(idx);
 		const m = this.mirror = new Reflector(geo, {
-			textureWidth: 480, textureHeight: 270, multisample: 4,   // it's about to be blurred: half the size with smooth edges gives the same smear
+			textureWidth: size, textureHeight: size * 9 / 16, multisample: 4,   // it's about to be blurred: half the size with smooth edges gives the same smear
 			shader: {
 				name: 'WetRoad',
 				uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0 } },
@@ -155,16 +156,20 @@ export class Look {
 		// reflection, in two sweeps, instead of again for every pixel of road.
 		const rt = () => new THREE.WebGLRenderTarget(480, 270, { type: THREE.HalfFloatType, depthBuffer: false }), one = rt(), two = rt();
 		const sweep = (n, step, soft, lod) => new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-			fragmentShader: `uniform sampler2D t;varying vec2 v;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-${n};i<=${n};i++){float g=exp(-float(i*i)*${soft});c+=min(textureLod(t,v+vec2(${step})*float(i),${lod}).rgb,vec3(3.))*g;w+=g;}gl_FragColor=vec4(c/w,1.);}` }));
-		const down = sweep(8, '0.,.0052', '.0384615', '.8'), across = sweep(1, '.0024,0.', '.5', '0.'), shoot = m.onBeforeRender;
-		m.onBeforeRender = function (r, s, c) {
-			shoot.call(this, r, s, c);
+			fragmentShader: `uniform sampler2D t;varying vec2 v;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-${n};i<=${n};i++){float g=exp(-float(i*i)*${soft});c+=min(textureLod(t,v+vec2(${step})*float(i),${lod}).rgb,vec3(${bright.toFixed(1)}))*g;w+=g;}gl_FragColor=vec4(c/w,1.);}` }));
+		const down = sweep(8, `0.,${(.0052 * long).toFixed(5)}`, '.0384615', (Math.log2(size / 480 * long) + .8).toFixed(2)), across = sweep(1, '.0024,0.', '.5', '0.'), shoot = m.onBeforeRender;
+		// Taken just before the picture rather than halfway through it: three keeps separate books for a render inside a
+		// render, and has to set up every surface again each time it changes over.
+		m.onBeforeRender = () => {};
+		m.reflect = (r, s, c) => {
+			shoot.call(m, r, s, c);
 			const back = r.getRenderTarget();
 			down.material.uniforms.t.value = pic; r.setRenderTarget(one); down.render(r);
 			across.material.uniforms.t.value = one.texture; r.setRenderTarget(two); across.render(r);
 			r.setRenderTarget(back);
 		};
 		m.material.uniforms.tDiffuse.value = two.texture;
+		m.smear = two.texture; m.picture = pic;
 		m.material.transparent = true;
 		m.material.depthWrite = false;
 		m.material.blending = THREE.AdditiveBlending;
@@ -305,6 +310,7 @@ export class Look {
 	}
 
 	render(timer) {
+		if (this.mirror?.visible) { this.camera.updateMatrixWorld(); this.mirror.reflect(this.renderer, this.scene, this.camera); }
 		if (this.ao) {
 			const d = this.street.depthTexture;
 			this.ao.gtaoMaterial.uniforms.tDepth.value = d;

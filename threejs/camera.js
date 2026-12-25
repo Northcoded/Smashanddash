@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 const CHASE = { back: 22, up: 15.5, ahead: 10 };
 const WIDE = { back: 15, up: 20, perSpread: 1.35, maxSpread: 45 };
+const UP = new THREE.Vector3(0, 1, 0);
 const PULL_BACK_SPEED = 2.6;   // per second
 const RETURN_SPEED = 1.5;
 
@@ -29,7 +30,17 @@ export class ChaseCamera {
 
 		// Turn with the car, slower when pulled back so the view stays calm.
 		const turn = 1 - Math.exp(-(out ? 0.6 : 3.2) * dt);
-		this.dir.lerp(face ?? car.forward(), face ? 1 - Math.exp(-3 * dt) : turn).setY(0);
+		if (car.tune?.slide && !out && !face) {
+			// In a slide, look where the car is going rather than where its nose points. In a doughnut, hold still and let it spin.
+			const v = car.body.linvel(), s = Math.hypot(v.x, v.z), f = car.forward(), L = car.loose ?? 0;
+			const spinning = L > .4 && Math.abs(car.turn) > 1.2 && s < 10 || car.burning;
+			this.calm = (this.calm ?? 0) + ((spinning ? 1 : 0) - (this.calm ?? 0)) * (1 - Math.exp(-dt * (spinning ? 9 : 2.2)));
+			if (s > 6 && L > .05) f.lerp(new THREE.Vector3(v.x / s, 0, v.z / s), Math.min(1, L * 1.4));
+			const off = Math.atan2(this.dir.z * f.x - this.dir.x * f.z, this.dir.x * f.x + this.dir.z * f.z);
+			const rate = THREE.MathUtils.clamp(off * 3.4, -2.7, 2.7) * (1 - this.calm);
+			this.swing = (this.swing ?? 0) + (rate - (this.swing ?? 0)) * (1 - Math.exp(-11 * dt));
+			this.dir.applyAxisAngle(UP, this.swing * dt);
+		} else this.dir.lerp(face ?? car.forward(), face ? 1 - Math.exp(-3 * dt) : turn).setY(0);
 		if (this.dir.lengthSq() < 0.01) this.dir.copy(car.forward());
 		this.dir.normalize();
 
@@ -42,12 +53,12 @@ export class ChaseCamera {
 		this.spread += ((out ? spread : 0) - this.spread) * ease;
 
 		const at = (base, back, up) => base.clone().addScaledVector(this.dir, -back).setY(up);
-		const chase = at(carPos, CHASE.back, CHASE.up);
+		const lift = this.lift ?? 0, chase = at(carPos, CHASE.back - 9 * lift, CHASE.up + 11 * lift);   // lift: raised to see over a building
 		this.tight = (this.tight ?? 0) + ((close ? 1 : 0) - (this.tight ?? 0)) * ease;
 		const pull = this.spread * (WIDE.perSpread - 0.25 * this.tight);
 		const wide = at(this.mid, WIDE.back - 5 * this.tight + pull, WIDE.up - 7 * this.tight + pull);
 		const k = this.wide * this.wide * (3 - 2 * this.wide);
-		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
+		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 7 * lift - 4 * (this.calm ?? 0)).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));
 		this.camera.lookAt(look);
 		// Shake after a hit, dying away.

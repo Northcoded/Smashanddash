@@ -128,3 +128,7 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 - Not carried over yet: crew, robbing on foot, gadgets, garage, arrests, breakable buildings.
 - Textures and building parts in `block/assets/` are from Poly Haven (CC0).
 - Two render targets must never share a cloned depth texture: three gives both the same one on the card, and the later passes then read a wiped depth. That silently switched off bounced light until this was fixed.
+- Sliding (`_slide` in `car.js`): `loose` is how far the back has let go. Handbrake breaks it loose, throttle and steering keep it loose, and grip returns gradually. In a doughnut the camera holds still; in a slide it looks where the car is going.
+- `block/tyres.js` lays rubber, `block/mist.js` does smoke, `block/wetroad.js` decides where water lies (the ground and its reflections both ask `water()`).
+- The block takes one driving step per frame, as long as the frame was. Fixed steps stuttered whenever the screen wasn't at exactly 60.
+- Never share a material between plain and instanced meshes, or render inside a render: three re-picks every shader each time it switches.
