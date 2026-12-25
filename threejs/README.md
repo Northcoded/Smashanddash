@@ -47,5 +47,5 @@ This build hasn't been run in a browser yet, so these need a look:
 
 - **Kit scale and orientation.** `KIT_SCALE` (4.0), `TILE` (6.0), and the road yaw are guesses.
 - **Library paths.** The Rapier and three.quarks URLs in `index.html` were checked against the CDN and return 200. If the browser console still reports a 404, fix the path there.
-- **three.quarks API.** The particle options and the `emit` call are written for 0.16 and may need small changes.
+- **Library APIs.** The three.quarks 0.16 and Rapier 0.19.3 calls were checked against each package's type declarations. The burst timing and particle sizes may still need tuning.
 - **Car feel.** The arcade numbers match the Godot version, but Rapier's solver may need the grip and steering values retuned.

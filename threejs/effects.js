@@ -1,6 +1,6 @@
-// Particle effects with three.quarks: sparks on crashes, dust and tyre smoke while drifting.
-// Written against the three.quarks 0.16 API. If a class name has changed, check the
-// three.quarks README on its GitHub page first.
+// Particle effects with three.quarks 0.16: sparks on crashes, dust while drifting.
+// Each effect is a short one-shot system: a single burst at time 0, then the system is
+// removed once its particles have finished.
 import * as THREE from 'three';
 import {
 	BatchedRenderer,
@@ -11,64 +11,87 @@ import {
 	SphereEmitter,
 } from 'three.quarks';
 
+const SPARK_LIFE = 0.6;   // seconds a spark lives, at most
+const DUST_LIFE = 1.4;    // seconds a dust puff lives, at most
+
 export class Effects {
 	constructor(scene) {
+		this.scene = scene;
 		this.batch = new BatchedRenderer();
 		scene.add(this.batch);
+		this.time = 0;
+		this.active = []; // { system, expiresAt }
 
-		this.sparks = this._make({
-			life: new IntervalValue(0.25, 0.6),
-			speed: new IntervalValue(4, 10),
-			size: new IntervalValue(0.05, 0.12),
-			color: new ConstantColor(new THREE.Vector4(1.0, 0.75, 0.35, 1.0)),
-			radius: 0.2,
-			additive: true,
+		this.sparkMaterial = new THREE.MeshBasicMaterial({
+			color: 0xffffff,
+			transparent: true,
+			depthWrite: false,
+			blending: THREE.AdditiveBlending,
 		});
-
-		this.dust = this._make({
-			life: new IntervalValue(0.8, 1.4),
-			speed: new IntervalValue(0.5, 2.0),
-			size: new IntervalValue(0.4, 0.9),
-			color: new ConstantColor(new THREE.Vector4(0.82, 0.74, 0.62, 0.5)),
-			radius: 0.6,
-			additive: false,
+		this.dustMaterial = new THREE.MeshBasicMaterial({
+			color: 0xffffff,
+			transparent: true,
+			depthWrite: false,
 		});
 	}
 
-	_make({ life, speed, size, color, radius, additive }) {
+	// Builds one burst at position and removes it when it's done.
+	_burst(position, { count, life, speed, size, color, radius, material, lifeSpan }) {
 		const system = new ParticleSystem({
-			duration: 1,
+			duration: 0.2,
 			looping: false,
 			startLife: life,
 			startSpeed: speed,
 			startSize: size,
 			startColor: color,
 			emissionOverTime: new ConstantValue(0),
+			emissionBursts: [{ time: 0, count: new ConstantValue(count), cycle: 1, interval: 0, probability: 1 }],
 			shape: new SphereEmitter({ radius, thickness: 1 }),
-			material: new THREE.MeshBasicMaterial({
-				color: 0xffffff,
-				transparent: true,
-				depthWrite: false,
-				blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-			}),
+			material,
 		});
+		system.emitter.position.copy(position);
+		this.scene.add(system.emitter);
 		this.batch.addSystem(system);
-		return system;
+		this.active.push({ system, expiresAt: this.time + lifeSpan });
 	}
 
 	// Sparks where the car hit something.
-	crashSparks(position, count = 40) {
-		this.sparks.emitter.position.copy(position);
-		this.sparks.emit(count);
+	crashSparks(position) {
+		this._burst(position, {
+			count: 40,
+			life: new IntervalValue(0.25, SPARK_LIFE),
+			speed: new IntervalValue(4, 10),
+			size: new IntervalValue(0.05, 0.12),
+			color: new ConstantColor(new THREE.Vector4(1.0, 0.75, 0.35, 1.0)),
+			radius: 0.2,
+			material: this.sparkMaterial,
+			lifeSpan: SPARK_LIFE + 0.4,
+		});
 	}
 
 	// Dust puffs under the rear wheels while drifting.
-	drift(position, count = 3) {
-		this.dust.emitter.position.copy(position);
-		this.dust.emit(count);
+	drift(position) {
+		this._burst(position, {
+			count: 3,
+			life: new IntervalValue(0.8, DUST_LIFE),
+			speed: new IntervalValue(0.5, 2.0),
+			size: new IntervalValue(0.4, 0.9),
+			color: new ConstantColor(new THREE.Vector4(0.82, 0.74, 0.62, 0.5)),
+			radius: 0.6,
+			material: this.dustMaterial,
+			lifeSpan: DUST_LIFE + 0.4,
+		});
 	}
 
+	// Removes the bursts that have finished, then advances the renderer.
 	update(dt) {
+		this.time += dt;
+		this.active = this.active.filter(({ system, expiresAt }) => {
+			if (this.time < expiresAt) return true;
+			this.batch.deleteSystem(system);
+			this.scene.remove(system.emitter);
+			return false;
+		});
 		this.batch.update(dt);
 	}
 }
