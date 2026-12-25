@@ -19,6 +19,12 @@ const brick=tex(g=>{g.fillStyle='#b5aa9b';g.fillRect(0,0,256,256);for(let y=0;y<
 const plaster=tex(g=>{g.fillStyle='#f4f2ee';g.fillRect(0,0,256,256);for(let i=0;i<40;i++){g.fillStyle=`rgba(90,80,70,${R()*.05})`;g.beginPath();g.ellipse(R()*256,R()*256,10+R()*50,6+R()*24,0,0,7);g.fill()}});
 const panel=tex(g=>{g.fillStyle='#e9e8e4';g.fillRect(0,0,256,256);g.strokeStyle='rgba(60,60,60,.35)';g.lineWidth=2;for(let i=0;i<=2;i++){g.strokeRect(i*128,0,128,128);g.strokeRect(i*128,128,128,128)}});
 const roofT=tex(g=>{g.fillStyle='#c9c4bb';g.fillRect(0,0,256,256);for(let i=0;i<30;i++){g.fillStyle=`rgba(${R()<.5?'40,36,34':'240,236,228'},${.05+R()*.12})`;g.fillRect(R()*220,R()*220,20+R()*90,14+R()*60)}});
+const roofBig=tex(g=>{const c=g.canvas;c.width=c.height=1024;g.fillStyle='#85807a';g.fillRect(0,0,1024,1024);for(let i=0;i<12;i++){g.fillStyle=`rgba(${R()<.5?'60,54,48':'176,166,150'},${.1+R()*.22})`;g.fillRect(0,i*85.3,1024,85.3);g.fillStyle='rgba(28,25,23,.62)';g.fillRect(0,i*85.3,1024,3.5);const x=R()*1024;g.fillRect(x,i*85.3,3.5,85.3)}
+ for(let i=0;i<26;i++){g.fillStyle=`rgba(26,24,23,${.25+R()*.4})`;g.save();g.translate(R()*1024,R()*1024);g.rotate(R()<.7?0:R());g.fillRect(-50,-28,40+R()*110,24+R()*70);g.restore()}
+ for(let i=0;i<34;i++){const x=R()*1024,y=R()*1024,q=30+R()*110,G=g.createRadialGradient(x,y,q*.2,x,y,q);G.addColorStop(0,'rgba(40,36,32,.20)');G.addColorStop(.6,'rgba(40,36,32,.12)');G.addColorStop(.9,'rgba(190,180,162,.08)');G.addColorStop(1,'rgba(214,204,184,0)');g.fillStyle=G;g.beginPath();g.ellipse(x,y,q,q*.7,R()*3,0,7);g.fill()}
+ for(let i=0;i<9000;i++){g.fillStyle=`rgba(${R()<.5?'20,18,16':'220,210,196'},${R()*.16})`;g.fillRect(R()*1024,R()*1024,2,2)}});roofBig.repeat.set(.25,.25);
+const roofMs=[0xa8a29a,0x8c8884,0xb8b0a4].map(c=>{const m=new THREE.MeshStandardMaterial({color:c,map:roofBig,roughness:.92,envMapIntensity:.35});m.onBeforeCompile=h=>{Object.assign(h.uniforms,shared);h.vertexShader='varying vec3 vW;\n'+h.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');h.fragmentShader='varying vec3 vW;uniform float uTime;uniform float uNight;uniform float uWet;'+NOISE+TOGETHER+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat pond=smoothstep(.55,.66,n2(vW.xz*.33+7.)*.7+n2(vW.xz*1.3)*.3)*uWet;diffuseColor.rgb*=mix(1.,.66,uWet)*mix(1.,.5,pond);totalEmissiveRadiance+=diffuseColor.rgb*vec3(.16,.105,.06)*uNight;').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.7,uWet),.42,pond);').replace('#include <fog_fragment>',HAZE('vW'))};m.customProgramCacheKey=()=>'oldroof';return m});
+const skyM=new THREE.MeshStandardMaterial({color:0x5d6468,roughness:.25,emissive:0xffb765,emissiveIntensity:1});skyM.onBeforeCompile=h=>{h.uniforms.uNight=shared.uNight;h.fragmentShader='uniform float uNight;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=uNight*.85;')};skyM.customProgramCacheKey=()=>'skylight';
 const INFO={asphalt:4.04,walk:3.4,brickR:1.5,brickA:3,brickP:1.8,plaster:3,stucco:2.6,panel:3,conc:3.6,roof:2.6,b1:.85,b2:3,b3:1.5,b4:1.5,b5:1.5,b6:3,p1:3,p2:3,p3:3,p4:3,c1:3},TX={},tl=new THREE.TextureLoader();
 await Promise.all(Object.keys(INFO).flatMap(k=>['d','n','r'].map(async c=>{const t=await tl.loadAsync(A+k+'_'+c+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;if(c==='d')t.colorSpace=THREE.SRGBColorSpace;t.repeat.setScalar(3/INFO[k]);TX[k+c]=t})));
 const real=(m,k,bump=1)=>{m.normalMap=TX[k+'n'];m.normalScale=new THREE.Vector2(bump,bump);m.roughnessMap=TX[k+'r'];m.roughness=1;return m};
@@ -28,7 +34,7 @@ const ground=(k,tint,gain,wear)=>{const m=real(new THREE.MeshStandardMaterial({c
  float a1=n2(vW.xz*.11),a2=n2(vW.xz*vec2(.9,.16)+7.),a3=n2(vW.xz*.45+3.);diffuseColor.rgb*=mix(.76,1.18,a1)*mix(.86,1.1,a3);
  ${wear?`float lane=abs(fract((abs(vW.x))/3.4)-.5);diffuseColor.rgb*=1.-.26*smoothstep(.34,.14,abs(lane-.22))*mix(.5,1.,a2)*step(abs(vW.x),6.8);float oil=smoothstep(.12,.0,lane-.38+.0)*0.;
  float crack=1.-smoothstep(0.,.022,abs(n2(vW.xz*.42+n2(vW.xz*1.9)*.7)-.5));diffuseColor.rgb*=1.-.55*crack*smoothstep(.5,.62,n2(vW.xz*.09+4.));`:`float gum=step(.985,h2(floor(vW.xz*5.)))*smoothstep(.45,.2,length(fract(vW.xz*5.)-.5));diffuseColor.rgb*=1.-.4*gum;`}
- float pud=smoothstep(.575,.655,n2(vW.xz*vec2(.5,.13))*.36+n2(vW.xz*vec2(1.5,.55))*.34+n2(vW.xz*4.1)*.30)*step(vW.y,.12)*uWet;vec2 pc=floor(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.))),pf=fract(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.)));float pid=h2(pc);float seam=(1.-smoothstep(.012,.03,min(min(pf.x,1.-pf.x)*1.,min(pf.y,1.-pf.y)*2.)))*step(.45,pid);diffuseColor.rgb*=mix(1.,mix(.6,1.35,h2(pc+9.)),step(.45,pid)*.8);diffuseColor.rgb*=1.-.6*seam;diffuseColor.rgb*=mix(1.,.62,uWet)*mix(1.,.34,pud);
+ float pud=smoothstep(.545,.70,n2(vW.xz*vec2(.42,.12))*.50+n2(vW.xz*vec2(1.15,.42))*.38+n2(vW.xz*3.1)*.12)*step(vW.y,.12)*uWet;vec2 pc=floor(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.))),pf=fract(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.)));float pid=h2(pc);float seam=(1.-smoothstep(.012,.03,min(min(pf.x,1.-pf.x)*1.,min(pf.y,1.-pf.y)*2.)))*step(.45,pid);diffuseColor.rgb*=mix(1.,mix(.6,1.35,h2(pc+9.)),step(.45,pid)*.8);diffuseColor.rgb*=1.-.6*seam;diffuseColor.rgb*=mix(1.,.62,uWet)*mix(1.,.34,pud);
  vec2 ck=vW.xz*1.5+n2(vW.xz*3.)*.5,ci=floor(ck);float d1=9.,d2=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 q=ci+vec2(a,b),w=q+vec2(h2(q),h2(q+17.))-ck;float e=dot(w,w);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}
  float worn=smoothstep(.56,.68,n2(vW.xz*.13+11.)*.6+n2(vW.xz*.7)*.4);diffuseColor.rgb*=1.-worn*(.16+.6*(1.-smoothstep(.0,.07,sqrt(d2)-sqrt(d1))))*${wear?'1.':'.25'};
  float stain=smoothstep(.62,.78,n2(vW.xz*.55+31.));diffuseColor.rgb*=1.-.3*stain;
@@ -71,7 +77,7 @@ let building=function(x0,x1,z0,z1,floors,style,o={}){
   if(floors===1)inst('t',unit,trimM,...at(0,.1,G-.35),ry,len+.2,.2,.3);
   // street level
   if(street){const shops=Math.max(1,Math.round(len/7.5)),sw=len/shops;
-   for(let i=0;i<shops;i++){const u=-len/2+(i+.5)*sw,p=Math.floor(R()*12),fb=pick(fabric);
+   for(let i=0;i<shops;i++){const u=-len/2+(i+.5)*sw,p=Math.floor(R()*16),fb=pick(fabric);
     inst('g',pane,glassM,...at(u-sw*.12,.03,1.75),ry,sw*.6,2.3);inst('g',pane,glassM,...at(u+sw*.33,.03,1.5),ry,1.05,2.5);
     for(const v of[-sw*.42,sw*.18,sw*.25,sw*.41])inst('d',unit,darkM,...at(u+v,.06,1.65),ry,.12,2.9,.18);
     inst('d',unit,darkM,...at(u-sw*.12,.06,.42),ry,sw*.6,.4,.16);inst('d',unit,darkM,...at(u,.06,3.02),ry,sw*.86,.14,.18);
@@ -102,7 +108,7 @@ panels.blank=uvFix(new THREE.PlaneGeometry(3,3).translate(-1.5,1.5,0));
 // dim, dirty old glass
 const oldGlass=townMaterial(new THREE.MeshStandardMaterial({color:new THREE.Color(.18,.34,.8)}),{windows:true}).clone();oldGlass.onBeforeCompile=h=>{glassM.onBeforeCompile(h);h.fragmentShader=h.fragmentShader.replace('step(mix(.75, .40, uNight), a)','step(.60,a)').replace('lamp * (.28 + fall) * 1.25','lamp*vec3(1.,.86,.66)*(.12+fall*.55)*mix(.5,1.15,b)').replace('gGlass * mix(room * 1.15, sky, min(.9, glance))','gGlass*mix(.55,1.,n2(vWorld.xy*2.3+vWorld.zz))*mix(room,sky,min(.9,glance+.12))')};oldGlass.customProgramCacheKey=()=>'oldglass';
 // stains and paper
-const city=h=>h.fragmentShader.replace('float glance = .16','{float az=atan(R.z,R.x)*7.;float cell=floor(az),hh=.10+.34*h2(vec2(cell,3.));float in1=step(R.y,hh)*step(-.02,R.y);vec2 wg=fract(vec2(az*5.,R.y*26.));float pn=step(.3,wg.x)*step(.4,wg.y);vec3 fc=mix(vec3(.34,.27,.21),vec3(.5,.47,.42),h2(vec2(cell,8.)))*mix(1.,.45,pn);fc*=mix(.75,.05,uNight);fc+=pn*uNight*step(.7,h2(floor(vec2(az*5.,R.y*26.))))*vec3(.9,.6,.25)*.5;sky=mix(sky*mix(.8,1.,uNight),fc,in1*.9);sky*=mix(.75,1.1,n2(vWorld.xy*.7+vWorld.zz*.7));}float glance=mix(.34,.0,uNight)+.16');
+const city=h=>h.fragmentShader.replace('float glance = .16','{float az=atan(R.z,R.x)*7.;float cell=floor(az),hh=.10+.34*h2(vec2(cell,3.));float in1=step(R.y,hh)*step(-.02,R.y);vec2 wg=fract(vec2(az*5.,R.y*26.));float pn=step(.3,wg.x)*step(.4,wg.y);vec3 fc=mix(vec3(.34,.27,.21),vec3(.5,.47,.42),h2(vec2(cell,8.)))*mix(1.,.45,pn);fc*=mix(.75,.05,uNight);fc+=pn*uNight*step(.7,h2(floor(vec2(az*5.,R.y*26.))))*vec3(.9,.6,.25)*.5;sky=mix(sky*mix(.62,1.,uNight),fc*mix(.7,1.,uNight),in1*.9);room*=mix(.22,1.,uNight);sky*=mix(.75,1.1,n2(vWorld.xy*.7+vWorld.zz*.7));}float glance=mix(.34,.0,uNight)+.16');
 {const o=oldGlass.onBeforeCompile;oldGlass.onBeforeCompile=h=>{o(h);if(!/float az=/.test(h.fragmentShader))h.fragmentShader=city(h)};const g=glassM.onBeforeCompile;glassM.onBeforeCompile=h=>{g(h);if(!/float az=/.test(h.fragmentShader))h.fragmentShader=city(h)};glassM.customProgramCacheKey=()=>'cityglass'}
 const cv=(w,h,d)=>{const c=document.createElement('canvas');c.width=w;c.height=h;d(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 const decalM=(t,o=1)=>new THREE.MeshStandardMaterial({map:t,transparent:true,opacity:o,roughness:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
@@ -119,9 +125,9 @@ function oldBuilding(x0,x1,z0,z1,floors,name,o){
  const[tk,tint,gain,win,stone]=OLD[name],G=4.3,F=3,h=G+(floors-1)*F,w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,I=.3,W=wallMat(tk,tint,gain);
  wall(w-I*2,h,d-I*2,W,cx,h/2+.15,cz);boxes.push(new THREE.Box3(new THREE.Vector3(x0,0,z0),new THREE.Vector3(x1,h,z1)));
  // roof
- wall(w-.4,.1,d-.4,pbr('roof',0xf2e6d4,pick([1.6,2.6,3.6])),cx,h+.2,cz);
+ wall(w-.4,.1,d-.4,pick(roofMs),cx,h+.2,cz);if(R()<.55){const a=cx+(R()-.5)*w*.4,b=cz+(R()-.5)*d*.4;box(1.9,.34,3.1,darkM,a,h+.4,b);for(const k of[-1,0,1])put(new THREE.PlaneGeometry(1.6,.86).rotateX(-Math.PI/2),skyM,a,h+.585,b+k*.98,0,false)}
  for(const[a,b,c,e]of[[cx,z0+.15,w,.3],[cx,z1-.15,w,.3],[x0+.15,cz,.3,d],[x1-.15,cz,.3,d]])wall(c,1,e,W,a,h+.6,b);
- for(const[a,b,c,e]of[[cx,z0+.15,w+.14,.44],[cx,z1-.15,w+.14,.44],[x0+.15,cz,.44,d+.14],[x1-.15,cz,.44,d+.14]])box(c,.12,e,mat(0x77726a,null),a,h+1.14,b);
+ for(const[a,b,c,e]of[[cx,z0+.15,w+.14,.44],[cx,z1-.15,w+.14,.44],[x0+.15,cz,.44,d+.14],[x1-.15,cz,.44,d+.14]])wall(c,.12,e,wallMat('c1',0xc9bda8,2.6),a,h+1.14,b);
  const n=Math.max(2,Math.round(w*d/46));for(let i=0;i<n;i++){const a=x0+1.8+R()*(w-3.6),b=z0+1.8+R()*(d-3.6),k=R();if(k<.5){const q=1.1+R()*1.1;box(q*1.25,q*.8,q,metalM,a,h+.25+q*.4,b);put(new THREE.CylinderGeometry(q*.33,q*.33,.08,14),darkM,a,h+.3+q*.8,b)}else if(k<.75)box(.4,.36,2+R()*5,metalM,a,h+.5,b,R()<.5?0:Math.PI/2);else if(k<.88)put(new THREE.CylinderGeometry(.13,.13,1.3,8),metalM,a,h+.85,b);else{wall(2.6,2.3,2.4,W,a,h+1.3,b);box(1,1.9,.08,darkM,a,h+1.15,b-1.24)}}
  if(floors>2&&R()<.7){const a=x0+w*.35,b=z0+d*.65;put(new THREE.CylinderGeometry(1.3,1.35,2.6,18),mat(0x5a4230),a,h+3.6,b);put(new THREE.ConeGeometry(1.5,.9,18),darkM,a,h+5.3,b);for(const[i,j]of[[-1,-1],[1,-1],[1,1],[-1,1]])box(.12,2.3,.12,darkM,a+i*.8,h+1.2,b+j*.8)}
  for(const[fx,fz,ry,len,side]of[[x1,cz,Math.PI/2,d,'e'],[x0,cz,-Math.PI/2,d,'w'],[cx,z1,0,w,'n'],[cx,z0,Math.PI,w,'s']]){
@@ -152,17 +158,17 @@ function oldBuilding(x0,x1,z0,z1,floors,name,o){
   // street level
   if(!street){for(let i=0;i<bays;i++)inst('panblank'+W.uuid,panels.blank,W,...at(-len/2+m+(i+1)*3,0,.15),ry);strip(0,bays*3,3+(G-3)/2,G-3);if(R()<.7)inst('tag'+(gi%4),pane,tags[gi%4],...at((R()-.5)*len*.5,.02,1.5),ry,3.6,1.8);inst('soot',pane,sootM,...at(0,.013,3.6),ry,len,1.3)}
   else{const shops=Math.max(1,Math.round(len/6.6)),sw=len/shops;strip(0,bays*3,G-.42,.85);
-   for(let i=0;i<shops;i++){const u=-len/2+(i+.5)*sw,shut=R()<.2,p=Math.floor(R()*12),fb=pick(fabric);
+   for(let i=0;i<shops;i++){const u=-len/2+(i+.5)*sw,shut=R()<.2,p=Math.floor(R()*16),fb=pick(fabric);
     for(const v of[-sw/2+.24,sw/2-.24]){const g=uvFix(new THREE.BoxGeometry(.48,3.6,.34).translate(u+v,1.8,0));put(g,W,...at(0,-.1,.15),ry)}
     if(shut){const q=Math.round((sw-1)/1.5),c=(sw-1)/q;for(let j=0;j<q;j++)kit3('rollershutter_door',0x8a8a88,...at(u-(sw-1)/2+(j+.5)*c,-.24,.17),ry,c/1.08,1.38,1);if(R()<.6){const g=Math.floor(R()*4);inst('stag'+g,pane,tags[g],...at(u+(R()-.5)*.5,.1,1.45),ry,Math.min(4.2,sw*.72),2)}}
     else{inst('og2',pane,glassM,...at(u-sw*.10,-.16,1.85),ry,sw*.62,2.5);inst('og2',pane,glassM,...at(u+sw*.33,-.3,1.6),ry,1.0,2.6);for(const v of[-sw*.41,-sw*.1,sw*.21,sw*.25,sw*.42])inst('d',unit,darkM,...at(u+v,-.12,1.7),ry,.09,3.1,.14);inst('d',unit,darkM,...at(u-sw*.1,-.1,.4),ry,sw*.62,.5,.18);inst('d',unit,darkM,...at(u,-.1,3.2),ry,sw*.86,.2,.18);
      if(R()<.6){const a=new THREE.Mesh(new THREE.BoxGeometry(sw*.86,.05,1.6),fb);a.position.set(...at(u,.8,3.1));a.rotation.set(.34,ry,0,'YXZ');a.castShadow=a.receiveShadow=true;statics.push(a);inst('f'+fabric.indexOf(fb),unit,fb,...at(u,1.55,2.71),ry,sw*.86,.26,.04)}}
     if(shut&&R()<.8)inst('pap',pane,paperM,...at(u+sw/2-.24,.09,1.7),ry,.5,1.2);
-    if(!shut||R()<.4){signs.push({pos:new THREE.Vector3(...at(u,.2,3.83)),yaw:ry,w:Math.min(3.9,sw*.62),h:.85,pick:p,base:new THREE.Vector3(),tall:.01});lights.push({x:at(u,2.2,0)[0],z:at(u,2.2,0)[2],r:6,color:pick([0xffc070,0xffb060,0xff7a9a,0x6fd0ff]),power:.7})}}
+    if(!shut||R()<.4){signs.push({pos:new THREE.Vector3(...at(u,.2,3.83)),yaw:ry,w:Math.min(3.7,sw*.62),h:Math.min(3.7,sw*.62)*.25,pick:p,base:new THREE.Vector3(),tall:.01});lights.push({x:at(u,2.2,0)[0],z:at(u,2.2,0)[2],r:6,color:pick([0xffc070,0xffb060,0xff7a9a,0x6fd0ff]),power:.7})}}
    for(let i=0;i<Math.ceil(len/3);i++){const q=len/Math.ceil(len/3);kit3('crown_standard_standard_01',stone,...at(-len/2+(i+1)*q,.0,G-.12),ry,q/3,.62,.8)}
    inst('soot',pane,sootM,...at(0,.016,G-.35),ry,len,.7)}}
  return h}
-const newBuilding=building;building=(x0,x1,z0,z1,f,st,o={})=>{const n=styleName.get(st);return OLD[n]&&f<9?oldBuilding(x0,x1,z0,z1,f,n,o):newBuilding(x0,x1,z0,z1,f,st,o)};
+const newBuilding=building;building=(x0,x1,z0,z1,f,st,o={})=>{const n=styleName.get(st);return OLD[n]&&!o.plain&&f<9?oldBuilding(x0,x1,z0,z1,f,n,o):newBuilding(x0,x1,z0,z1,f,st,o)};
 // Lets a surface open a clean round window when it stands between the camera and the car.
 const cutDone=new Set();
 export function cutaway(m){if(cutDone.has(m)||m.isShaderMaterial)return;cutDone.add(m);const old=m.onBeforeCompile,key=m.customProgramCacheKey.call(m);m.onBeforeCompile=(h,r)=>{old.call(m,h,r);h.uniforms.uHole=shared.uHole;if(/vCut/.test(h.vertexShader))return;

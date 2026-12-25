@@ -7,7 +7,8 @@ import { Look } from '../look.js';
 import { TIMES } from '../presets.js';
 import { shared, NOISE, TOGETHER } from '../materials.js';
 import { bakeContact, bakeGlow } from '../ground.js';
-import { buildSigns, Air } from '../life.js';
+import { Air } from '../life.js';
+import { buildSigns } from './signs.js';
 import { Effects } from '../effects.js';
 import { Car } from '../car.js';
 import { ChaseCamera } from '../camera.js';
@@ -24,8 +25,8 @@ const $ = (id) => document.getElementById(id);
 // ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
 	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x050a1c, skyMid: 0x0e1c44, horizon: 0x24407a, fog: 0x14254e, fogDensity: .0085, sun: 0x7fa2ff, sunIntensity: 1.1, sunDir: [-16, 26, 14], skyLight: 0x3560c8, groundLight: 0x2a2338, fill: 1.5, env: .6, exposure: 1.2, shafts: .04, night: 1, reflect: 1.15, rain: true, bloom: .32, wet: 1 }],
-	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0x9db8e6, groundLight: 0xa08c6c, fill: 1.15, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
-	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa98f8a, fogDensity: .0045, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-25, 11, 17], skyLight: 0x9fb0ee, groundLight: 0x8a6c58, fill: 2.1, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
+	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0xb4c4dc, groundLight: 0xa8967a, fill: 1.5, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
+	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa98f8a, fogDensity: .0045, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-20, 15, 20], skyLight: 0x9fb0ee, groundLight: 0x8a6c58, fill: 2.1, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
 	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .55, rain: true, wet: .9 }],
 ];
 for (const [k, , t] of LOOKS) TIMES[k] = t;
@@ -118,6 +119,15 @@ for (const s of [-1, 1]) {
 	}
 }
 const near = K.boxes.slice();
+for (const s of [-1, 1]) for (const t of [-1, 1]) {
+	const put4 = (x0, x1, z0, z1, f, side) => building(...(s > 0 ? [x0, x1] : [-x1, -x0]), ...(t > 0 ? [z0, z1] : [-z1, -z0]), f, style(), { street: side, plain: true });
+	for (let i = 0; i < 4; i++) {
+		const o = OUT + 34 + i * 16.5, q = OZ + 33 + i * 16.5;
+		put4(o, o + 16, OZ, OZ + 15, 3 + (i * 5 + s + t + 2) % 4, t > 0 ? 's' : 'n'); put4(o, o + 16, IZ - 15, IZ, 3 + (i * 3 + s + 1) % 4, t > 0 ? 'n' : 's');
+		put4(OUT, OUT + 15, q, q + 16, 3 + (i * 3 + t + 1) % 4, s > 0 ? 'w' : 'e'); put4(IN - 15, IN, q, q + 16, 3 + (i * 5 + s + 1) % 4, s > 0 ? 'e' : 'w');
+	}
+}
+const TOWERS = [];
 for (const [x, z, w, f, st] of [[-30, 112, 20, 22, 'tower'], [6, 118, 24, 30, 'tower2'], [58, 108, 20, 17, 'tower2'], [-78, 110, 22, 27, 'tower'], [100, 60, 24, 34, 'tower'], [104, 4, 24, 16, 'tower2'], [102, -48, 22, 26, 'tower'], [60, -132, 24, 20, 'tower2'], [8, -138, 26, 36, 'tower'], [-34, -134, 22, 18, 'tower2'], [-84, -130, 22, 28, 'tower'], [-126, -50, 24, 24, 'tower2'], [-128, 2, 22, 33, 'tower'], [-126, 58, 24, 19, 'tower2'], [28, 160, 26, 40, 'tower'], [-150, -110, 26, 30, 'tower']]) building(x, x + w, z, z + w, f, S[st]);
 for (const b of K.boxes) { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); fixed(c.x, c.y, c.z, s.x, s.y, s.z); }
 
@@ -305,7 +315,7 @@ const copLight = [0xff2222, 0x2a55ff].map((c) => { const l = new THREE.PointLigh
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84);
 K.flush(false);
 props.build();
-buildSigns(scene, K.signs);
+buildSigns(scene, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
 const paintGlow = bakeGlow(K.lights);
 let dirty = false;
@@ -313,7 +323,7 @@ function repaint() { dirty = true; }
 paintGlow();
 look.addLamps(heads);
 look.addRoadReflections([...[-AX, AX].map((x) => [x, 0, 2 * H, 300]), ...[-SZ, SZ].flatMap((z) => [[0, z, 2 * (AX - H), 2 * H], [-AX - H - 40, z, 80, 2 * H], [AX + H + 40, z, 80, 2 * H]])]);
-if (look.mirror) { const f = look.mirror.material; f.fragmentShader = f.fragmentShader.replace(/float wet=smoothstep\([^;]*;/, 'float wet=smoothstep(.575,.655,n(g*vec2(.5,.13))*.36+n(g*vec2(1.5,.55))*.34+n(g*4.1)*.30);').replace('mix(.42,1.55,wet)', 'mix(.10,1.15,wet)'); }
+if (look.mirror) { const f = look.mirror.material; f.fragmentShader = f.fragmentShader.replace(/float wet=smoothstep\([^;]*;/, 'float wet=smoothstep(.545,.70,n(g*vec2(.42,.12))*.50+n(g*vec2(1.15,.42))*.38+n(g*3.1)*.12);').replace('mix(.42,1.55,wet)', 'mix(.20,1.05,wet)'); }
 const air = new Air(scene);
 air.splash.material.vertexShader = air.splash.material.vertexShader.replace('(.15+t*.75)', '(.06+t*.26)');
 
