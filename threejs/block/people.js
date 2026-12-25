@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Colour slots
-const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5;
+const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8;
 // Moving parts: 0 still, 1/2 legs, 3/4 shins, 5/6 arms, 7/8 forearms
 const V = (x, y) => new THREE.Vector2(x, y);
 
@@ -26,6 +26,9 @@ function body(kind) {
 	p.push(piece(lathe(coat
 		? [[0.25, 0.62], [0.235, 0.7], [0.2, 0.95], [0.165, 1.12], [0.2, 1.3], [0.2, 1.4], [0.13, 1.49], [0.06, 1.52]]
 		: [[0.001, 0.86], [0.185, 0.87], [0.195, 0.95], [0.185, 1.08], [0.215, 1.28], [0.215, 1.4], [0.13, 1.495], [0.06, 1.52]], 1, 0.66), TOP));
+	// lapels, belt or a loose hem, so there's something to catch the wind
+	for (const s of [-1, 1]) p.push(piece(new THREE.BoxGeometry(0.05, 0.27, 0.014).rotateZ(s * 0.2).rotateX(0.05).translate(s * 0.066, 1.35, 0.146), TOP));
+	if (!coat) p.push(piece(new THREE.CylinderGeometry(0.187, 0.187, 0.035, 14, 1, true).scale(1, 1, 0.7).translate(0, 0.9, 0), DARK), piece(lathe([[0.215, 0.80], [0.212, 0.9], [0.2, 1.0]], 1, 0.7), TOP));
 	if (!coat) p.push(piece(lathe([[0.001, 0.8], [0.15, 0.82], [0.178, 0.9]], 1, 0.7), LEGS));
 	// shirt and lapels at the front, collar or hood behind
 	p.push(piece(new THREE.BoxGeometry(0.085, 0.3, 0.02).rotateX(0.05).translate(0, 1.33, 0.137), INNER));
@@ -36,6 +39,14 @@ function body(kind) {
 	p.push(piece(lathe([[0.001, 1.585], [0.045, 1.592], [0.072, 1.625], [0.09, 1.69], [0.096, 1.75], [0.085, 1.81], [0.05, 1.845], [0.001, 1.855]], 0.88, 1.06), SKIN));
 	p.push(piece(new THREE.ConeGeometry(0.016, 0.045, 4).rotateX(-0.35).translate(0, 1.715, 0.108), SKIN));
 	for (const s of [-1, 1]) p.push(piece(new THREE.SphereGeometry(0.02, 6, 5).scale(0.5, 1.2, 1).translate(s * 0.085, 1.72, 0), SKIN));
+	// face: eyes, brows, lips, chin
+	for (const s of [-1, 1]) {
+		p.push(piece(new THREE.SphereGeometry(0.0155, 8, 6).scale(1.25, 0.8, 0.6).translate(s * 0.034, 1.742, 0.0905), WHITE));
+		p.push(piece(new THREE.SphereGeometry(0.0085, 7, 5).translate(s * 0.034, 1.742, 0.0965), DARK));
+		p.push(piece(new THREE.BoxGeometry(0.036, 0.008, 0.012).rotateZ(-s * 0.12).translate(s * 0.036, 1.768, 0.0925), HAIR));
+	}
+	p.push(piece(new THREE.SphereGeometry(0.022, 8, 5).scale(1.15, 0.34, 0.5).translate(0, 1.662, 0.082), LIP));
+	p.push(piece(new THREE.SphereGeometry(0.036, 8, 6).scale(1, 0.62, 0.7).translate(0, 1.622, 0.058), SKIN));
 	// hair, or a cap
 	const cap = lathe([[0.1, 1.755], [0.106, 1.79], [0.092, 1.842], [0.05, 1.876], [0.001, 1.885]], 0.92, 1.1).translate(0, 0, -0.012);
 	p.push(piece(cap, HAIR));
@@ -72,18 +83,23 @@ export class People {
 			gait.setUsage(THREE.DynamicDrawUsage);
 			const mat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
 			const move = `
-				attribute vec2 part;attribute vec3 gait;attribute vec3 cTop;attribute vec3 cLegs;attribute vec3 cSkin;attribute vec3 cHair;attribute vec3 cShoe;attribute vec3 cInner;varying vec3 vC;varying float vY;
+				attribute vec2 part;attribute vec3 gait;attribute vec3 cTop;attribute vec3 cLegs;attribute vec3 cSkin;attribute vec3 cHair;attribute vec3 cShoe;attribute vec3 cInner;varying vec3 vC;varying float vY;varying vec3 vP;varying float vSlot;varying float vWho;
 				vec3 bend(vec3 p,float y,float a){float c=cos(a),s=sin(a);p.y-=y;return vec3(p.x,p.y*c-p.z*s+y,p.y*s+p.z*c);}
 				// gait: x is where in the stride, y how big the stride is, z how much the limbs flail
-				vec3 pose(vec3 p){float L=part.y,sd=mod(L,2.)<.5?1.:-1.;if(L<.5)return p;float w=gait.x+(sd>0.?3.1416:0.),k=gait.y,f=gait.z;
+				vec3 pose(vec3 p){float L=part.y,sd=mod(L,2.)<.5?1.:-1.;if(L<.5){float h=smoothstep(1.02,.62,p.y)*step(part.x,.5);p.x*=1.+h*.10*(1.+gait.y);p.z=p.z*(1.+h*.16*(1.+gait.y))+h*(sin(gait.x*2.+p.x*9.)*.035*gait.y-.05*gait.y+.12*gait.z*sin(gait.x*3.+p.x*7.));return p;}float w=gait.x+(sd>0.?3.1416:0.),k=gait.y,f=gait.z;
 					if(L<4.5){float hip=sin(w)*.55*k+f*sin(gait.x*1.7+sd)*.9;if(L>2.5)p=bend(p,.48,(max(0.,sin(w-1.9))*.95+.06)*k+f*.8);return bend(p,.86,-hip);}
 					float arm=-sin(w)*.5*k+f*(1.8+sin(gait.x*2.3+sd*2.));if(L>6.5)p=bend(p,1.13,-.28-.35*k-f*.5);p=bend(p,1.4,-arm);return p;}
 `;
 			const patch = (m, color) => {
 				m.onBeforeCompile = (s) => {
 					s.vertexShader = move + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{vec3 q=pose(position+objectNormal*.01)-pose(position);objectNormal=normalize(q);}')
-						.replace('#include <begin_vertex>', 'vec3 transformed=pose(position);vY=position.y;vC=part.x<.5?cTop:part.x<1.5?cLegs:part.x<2.5?cSkin:part.x<3.5?cHair:part.x<4.5?cShoe:cInner;');
-					if (color) s.fragmentShader = 'varying vec3 vC;varying float vY;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb*=vC*mix(.72,1.08,smoothstep(.1,1.5,vY));');
+						.replace('#include <begin_vertex>', 'vec3 transformed=pose(position);vY=position.y;vC=part.x<.5?cTop:part.x<1.5?cLegs:part.x<2.5?cSkin:part.x<3.5?cHair:part.x<4.5?cShoe:part.x<5.5?cInner:part.x<6.5?vec3(.82):part.x<7.5?vec3(.02):cSkin*vec3(.72,.42,.40);vP=position;vSlot=part.x;vWho=cTop.r*91.+cTop.g*57.+cHair.b*400.+gait.z*0.;');
+					if (color) s.fragmentShader = 'varying vec3 vC;varying float vY;varying vec3 vP;varying float vSlot;varying float vWho;\n' + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC*mix(.72,1.08,smoothstep(.1,1.5,vY));
+						// Cloth: some stripes, some checks, and creases that gather at the joints
+						float w=fract(sin(floor(vWho*3.))*437.5),fold=0.;
+						if(vSlot<1.5){if(vSlot<.5&&w<.22)diffuseColor.rgb*=mix(1.,.55,step(.5,fract(vP.y*17.)));else if(vSlot<.5&&w<.44)diffuseColor.rgb*=(.62+.38*step(.35,fract(vP.y*13.)))*(.66+.34*step(.35,fract((vP.x+vP.z)*13.)));
+							fold=sin(vP.y*62.+sin(vP.x*31.+vP.z*23.)*2.6)*exp(-pow((vP.y-1.12)*7.,2.))+sin(vP.y*70.+vP.x*40.)*exp(-pow((vP.y-.5)*8.,2.))+.5*sin((vP.x+vP.z)*48.+vP.y*9.)*smoothstep(1.05,.75,vP.y);diffuseColor.rgb*=1.+fold*.13;}
+						else if(vSlot>1.5&&vSlot<2.5)diffuseColor.rgb*=vec3(1.)-vec3(.0,.16,.14)*smoothstep(.03,.0,abs(length(vec2(abs(vP.x)-.052,vP.y-1.70))-.006))*step(.05,vP.z);`);
 				};
 				m.customProgramCacheKey = () => `person${color}`;
 				return m;

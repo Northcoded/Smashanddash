@@ -10,7 +10,7 @@ function silhouette(color) {
 		depthFunc: THREE.GreaterDepth, depthWrite: false,
 		// Custom blending keeps it in the solid pass, where the draw order below applies.
 		blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-		vertexShader: 'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+		vertexShader: 'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;vec4 q=projectionMatrix*vec4(p.xy,min(p.z+7.,-1.5),1.);gl_Position.z=q.z/q.w*gl_Position.w;}',   // only when what's in front is well in front
 		// Brightest at the edges, so it reads as an outline with a soft fill.
 		fragmentShader: 'uniform vec3 color;varying vec3 n,v;void main(){float e=pow(1.-clamp(abs(dot(n,v)),0.,1.),1.4);gl_FragColor=vec4(color*(.75+1.1*e),mix(.62,1.,e));}',
 	});

@@ -11,6 +11,7 @@ import { TIMES } from './presets.js';
 import { shared } from './materials.js';
 import { softenShadows } from './soft-shadows.js';
 import { FinishPass } from './finish.js';
+import { BouncePass } from './bounce.js';
 
 const LAMP_LIGHTS = 6;   // real lights, handed to the lamps nearest the action
 
@@ -69,35 +70,31 @@ export class Look {
 			// Contact shadows. Reads the main pass's depth, so the scene isn't drawn twice.
 			const ao = this.ao = new GTAOPass(scene, camera, size.x, size.y);
 			ao.setGBuffer(c.readBuffer.depthTexture);
-			ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.1, thickness: 1.6, scale: 1.45, samples: 14 });
+			ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.1, thickness: 1.6, scale: 1.45, samples: 24 });
+			ao.updatePdMaterial({ lumaPhi: 40, depthPhi: 2, normalPhi: 3, radius: 14, radiusExponent: 1, rings: 3, samples: 24 });   // smooth enough that no speckle survives
 			ao.blendIntensity = 1;
 			c.addPass(ao);
 		}
+		// Light bouncing from surface to surface. Off until setHigh(true).
+		if (!low) { c.addPass(this.bounce = new BouncePass(camera, size.x, size.y)); this.bounce.enabled = false; }
 		if (!low) c.addPass(this.finish = new FinishPass(camera, this.sun, size.x, size.y));
 		this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.55, 1);
 		c.addPass(this.bloom);
 		c.addPass(new OutputPass());
-		// Final grade: cool shadows, warm highlights, a little contrast, and a soft miniature blur top and bottom.
+		// Final grade: cool shadows, warm highlights, a little contrast. Deliberately crisp: no grain, no motion blur, no lens blur.
 		c.addPass(this.grade = new ShaderPass({
-			uniforms: { tDiffuse: { value: null }, rush: { value: 0 }, rushSeed: { value: 0 }, sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() }, blur: { value: low ? 0 : 0.0036 } },
+			uniforms: { tDiffuse: { value: null }, sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() } },
 			vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-			fragmentShader: `uniform sampler2D tDiffuse;uniform float blur;uniform float rush;uniform float rushSeed;uniform vec3 sunCol;uniform vec3 sunAt;varying vec2 v;void main(){
-				float b=smoothstep(.34,.58,abs(v.y-.5))*blur;vec3 c=vec3(0.);
-				// Streaks rushing outward at speed, only toward the edges
-				vec2 away=v-vec2(.5,.62);float edge=smoothstep(.5,.85,length(away*vec2(1.15,.9)))*rush;
-				for(int i=0;i<16;i++){float a=float(i)*2.39996,r=sqrt(float(i)/16.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b-away*edge*.03*float(i)/16.).rgb;}
-				c/=16.;
+			fragmentShader: `uniform sampler2D tDiffuse;uniform vec3 sunCol;uniform vec3 sunAt;varying vec2 v;void main(){
+				vec3 c=texture2D(tDiffuse,v).rgb;
 				// Warm haze washing in from the sun's side of the frame
 				float wash=pow(max(0.,1.-length((v-sunAt.xy)*vec2(1.,.75))*.78),2.)*sunAt.z;
 				c=1.-(1.-c)*(1.-sunCol*wash*.42);
-				// Lens colour fringe, only out at the edges
-				vec2 fr=(v-.5)*dot(v-.5,v-.5)*.006;c.r+=(texture2D(tDiffuse,v+fr).r-texture2D(tDiffuse,v).r)*.8;c.b+=(texture2D(tDiffuse,v-fr).b-texture2D(tDiffuse,v).b)*.8;
 				float l=dot(c,vec3(.3,.59,.11));
 				c=mix(vec3(l),c,1.07);
-				c=mix(c,c*c*(3.-2.*c),.32);
-				c+=mix(vec3(-.012,.0,.03),vec3(.022,.008,-.022),smoothstep(.1,.8,l));
+				c=mix(c,c*c*(3.-2.*c),.25);
+				c+=mix(vec3(-.003,.0,.010),vec3(.022,.008,-.022),smoothstep(.1,.8,l));
 				c*=1.-.32*pow(length((v-.5)*vec2(1.1,.9))*1.2,3.);
-				c+=(fract(sin(dot(gl_FragCoord.xy+rushSeed,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
 				gl_FragColor=vec4(c,1.);}`,
 		}));
 	}
@@ -126,12 +123,14 @@ export class Look {
 				float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 				void main(){
 					vec2 q=u.xy/u.w;vec3 c=vec3(0.);float w=0.;
-					for(int i=-8;i<=8;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/26.-float(j*j)*.5);c+=min(texture2D(tDiffuse,q+vec2(float(j)*.0024,float(i)*.0052)).rgb,vec3(3.))*g;w+=g;}
+					for(int i=-8;i<=8;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/26.-float(j*j)*.5);c+=min(textureLod(tDiffuse,q+vec2(float(j)*.0024,float(i)*.0052),1.8).rgb,vec3(3.))*g;w+=g;}
 					// Puddles mirror strongly, dry road only faintly.
 					float wet=smoothstep(.5,.6,n(g*.21)*.7+n(g*.62)*.3);
 					gl_FragColor=vec4(c/w*strength*mix(.42,1.55,wet)*(1.-smoothstep(60.,150.,far)),1.);}`,
 			},
 		});
+		const pic = m.getRenderTarget().texture;   // smaller copies too, so the blur has no dots in it
+		pic.generateMipmaps = true; pic.minFilter = THREE.LinearMipmapLinearFilter;
 		m.material.transparent = true;
 		m.material.depthWrite = false;
 		m.material.blending = THREE.AdditiveBlending;
@@ -276,8 +275,8 @@ export class Look {
 			this.ao.gtaoMaterial.uniforms.tDepth.value = d;
 			this.ao.pdMaterial.uniforms.tDepth.value = d;
 			this.finish.u.tDepth.value = d;
+			this.bounce.u.tDepth.value = d;
 		}
-		this.grade.uniforms.rushSeed.value = (this.grade.uniforms.rushSeed.value + 7.31) % 97;
 		this.composer.render();
 	}
 

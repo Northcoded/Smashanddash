@@ -17,6 +17,7 @@ import { GROUP, interactionGroups } from '../groups.js';
 import * as K from './kit.js';
 import { car80, Fleet, materials, kinds } from './cars80.js';
 import { People } from './people.js';
+import { Mist } from './mist.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S, building } = K;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
@@ -87,7 +88,8 @@ for (const [a, h, b] of [[AX, H, SZ], [SZ, H, AX]]) for (const s of [-1, 1]) {
 	}
 	for (const t of [-1, 1]) for (const e of [-1, 1]) for (let o = -8.4; o < 8.6; o += 1.2) put2(.6, 2.8, o, t * b + e * (h + 2.4));
 }
-for (let i = 0; i < 9; i++) put(new THREE.CircleGeometry(.42, 20).rotateX(-Math.PI / 2), darkM, (i % 2 ? 1 : -1) * AX + 1.7, .024, -42 + i * 11, 0, false);
+const holes = Array.from({ length: 9 }, (_, i) => [(i % 2 ? 1 : -1) * AX + 1.7, -42 + i * 11]);
+for (const [x, z] of holes) put(new THREE.CircleGeometry(.42, 20).rotateX(-Math.PI / 2), darkM, x, .024, z, 0, false);
 K.flush(false);
 
 // ---- Buildings
@@ -296,7 +298,7 @@ for (const c of fleetList) {
 
 // The getaway car and the cruisers share the game's driving model, with new bodies on top
 function makeCar(kind, color, opts) {
-	const c = new Car(scene, world, { x: 0, y: 1, z: 0 }, new THREE.Group(), opts), g = car80(kind, color, { number: opts?.number });
+	const c = new Car(scene, world, { x: 0, y: 1, z: 0 }, new THREE.Group(), opts), g = car80(kind, color, { number: opts?.number, crew: opts?.police ? [{ top: 0x1c2740, cap: 0x18213a }, { top: 0x1c2740, cap: 0x18213a }] : [{ top: 0x2a2a2e, mask: 0x151517 }, { top: 0x7a2a22, mask: 0x8f2f28 }, { top: 0x33503f, mask: 0x2f5a44 }, { top: 0x3a3f58, mask: 0xc9a03a }] });
 	g.scale.setScalar(1 / 1.5); g.position.y = -.02 / 1.5;
 	c.model.add(g); c.body80 = g; c.wheels = g.userData.wheels; c.kind = kind;
 	c.collider.setHalfExtents({ x: .88, y: .3, z: kinds[kind].L / 2 - .06 });
@@ -310,6 +312,11 @@ function makeCar(kind, color, opts) {
 const car = makeCar('coupe', 0xb8240e);
 const cops = [0, 1].map((i) => ({ car: makeCar('cruiser', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
 const copLight = [0xff2222, 0x2a55ff].map((c) => { const l = new THREE.PointLight(c, 0, 14, 1.6); scene.add(l); return l; });
+Object.assign(copLight[0].shadow.camera, { near: .3, far: 26 }); copLight[0].shadow.mapSize.setScalar(512); copLight[0].shadow.bias = -.014; copLight[0].shadow.normalBias = .06;
+// In high detail the two nearest street lamps throw real shadows
+const lampSpots = [0, 1].map(() => { const l = new THREE.SpotLight(0xffb45e, 0, 24, 1.2, .55, 1.5); Object.assign(l.shadow.camera, { near: 1, far: 24 }); l.shadow.mapSize.setScalar(1024); l.shadow.bias = -.0006; l.shadow.normalBias = .07; scene.add(l, l.target); return l; });
+car.headlight.position.set(0, .5, -2.75); car.headlight.shadow.mapSize.setScalar(1024); Object.assign(car.headlight.shadow.camera, { near: .4, far: 34 }); car.headlight.shadow.bias = -.003; car.headlight.shadow.normalBias = .10;
+const mist = new Mist(scene);
 
 // ---- People, signs, light
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84);
@@ -343,24 +350,54 @@ const beam = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 16, 32, 1, true).tr
 beam.layers.set(1); scene.add(beam);
 
 // ---- Changing the look
-let lookAt = -1, wetTo = 1, envMap = null;
-const pmrem = new THREE.PMREMGenerator(renderer), cubeRT = new THREE.WebGLCubeRenderTarget(low ? 128 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cube = new THREE.CubeCamera(.5, 600, cubeRT);
-scene.add(cube);
+let lookAt = -1, high = false;
+const pmrem = new THREE.PMREMGenerator(renderer), SIZE = low ? 128 : 256;
+// Two copies of the street in the round: one being photographed while the other is on show
+const views = [0, 1].map(() => { const rt = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(.5, 300, rt); scene.add(cam); return { rt, cam, env: null }; });
+shared.uStreet.value = views[0].rt.texture;
 const shiny = new Set();
 for (const k of Object.keys(kinds)) for (const m of Object.values(materials(k))) shiny.add(m);
 for (const c of [car, ...cops.map((u) => u.car)]) c.body80.traverse((m) => { if (m.isMesh && m.material.isMeshStandardMaterial) shiny.add(m.material); });
 for (const m of shiny) m.userData.env = m.envMapIntensity;
+let back = 1, face = 0;
+function snapFaces(v, faces, hide) {
+	const hidden = hide.filter((o) => o?.visible), auto = renderer.shadowMap.autoUpdate, old = renderer.getRenderTarget(), cams = v.cam.children, mips = v.rt.texture.generateMipmaps;
+	hidden.forEach((o) => { o.visible = false; });
+	renderer.shadowMap.autoUpdate = false;
+	for (const f of faces) { v.rt.texture.generateMipmaps = f === 5; renderer.setRenderTarget(v.rt, f); renderer.clear(); renderer.render(scene, cams[f]); }
+	v.rt.texture.generateMipmaps = mips;
+	renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(old);
+	hidden.forEach((o) => { o.visible = true; });
+}
+const mine = [car.group, beam, mist.mesh];
+function show(v) {
+	v.env = pmrem.fromCubemap(v.rt.texture, v.env);
+	for (const m of shiny) { if (!m.envMap) m.needsUpdate = true; m.envMap = v.env.texture; m.envMapIntensity = m.userData.env * (1 + look.t.night * .8); }
+	shared.uStreet.value = v.rt.texture;
+}
+function place(v, at) { v.cam.position.set(at.x, 2.2, at.z); if (v.cam.coordinateSystem !== renderer.coordinateSystem) { v.cam.coordinateSystem = renderer.coordinateSystem; v.cam.updateCoordinateSystem(); } v.cam.updateMatrixWorld(); }
 function reflectStreet(at) {
 	// Car paint and glass mirror the real street, photographed from where you are
-	const hidden = [car.group, ...cops.map((u) => u.car.group), beam, ...fleetList.flatMap((c) => c.meshes), look.mirror].filter((o) => o?.visible);
-	hidden.forEach((o) => { o.visible = false; });
-	cube.position.set(at.x, 2.4, at.z);
-	cube.update(renderer, scene);
-	hidden.forEach((o) => { o.visible = true; });
-	const old = envMap;
-	envMap = pmrem.fromCubemap(cubeRT.texture);
-	for (const m of shiny) { if (!m.envMap) m.needsUpdate = true; m.envMap = envMap.texture; m.envMapIntensity = m.userData.env * (1 + look.t.night * .8); }
-	old?.dispose();
+	const v = views[back];
+	place(v, at);
+	snapFaces(v, [0, 1, 2, 3, 4, 5], [...mine, look.mirror]);
+	show(v); back = 1 - back; face = 0;
+}
+// High detail: keep photographing it, one side of the cube per frame
+function reflectLive(at) {
+	const v = views[back];
+	if (face === 0) place(v, at);
+	snapFaces(v, [face], [...mine, look.mirror]);
+	if (++face === 6) { show(v); back = 1 - back; face = 0; }
+}
+function setHigh(on) {
+	high = on && !low;
+	if (look.bounce) look.bounce.enabled = high;
+	shared.uLive.value = high ? 1 : 0;
+	for (const l of [copLight[0], ...lampSpots, car.headlight]) l.castShadow = high;
+	for (const l of lampSpots) l.visible = high;
+	$('detail').textContent = low ? '' : `H: high detail ${high ? 'on' : 'off'}`;
+	look.setTime(LOOKS[Math.max(0, lookAt)][0]);
 }
 function setLook(i) {
 	lookAt = (i + LOOKS.length) % LOOKS.length;
@@ -373,6 +410,7 @@ function setLook(i) {
 	for (const k of Object.keys(kinds)) { const M = materials(k); M.head.emissiveIntensity = 0; M.tail.emissiveIntensity = lit ? .35 : 0; }
 	bulbM[0].color.setHex(0xff2a16).multiplyScalar(1 + 2 * n); bulbM[1].color.setHex(0x3a2606); bulbM[2].color.setHex(0x08351c);
 	if (look.sky.parent) { shared.uSunDir.value.set(...t.sunDir).normalize(); reflectStreet(car.group.position); }
+	if (look.bounce) look.bounce.u.strength.value = 2.4 + n * .8;
 }
 
 // ---- The job loop
@@ -393,12 +431,13 @@ function sendCops() {
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
 	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; });
 }
+function mend() { car.body80.userData.repair(); for (const u of cops) u.car.body80.userData.repair(); fleet.repair(); lastV.clear(); }
 function clearCops() { for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
 	if (!keep) { state.cash = 0; state.drops = 0; }
 	clearCops(); state.bag = 0;
 	car.place(-AX - 5.1, -24, Math.PI);
-	recent.length = 0; skPos.fill(0); skG.attributes.position.needsUpdate = true; effects.clear();
+	recent.length = 0; skPos.fill(0); skG.attributes.position.needsUpdate = true; effects.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
 	props.reset(); startFleet();
 	state.at = null; goal('pickup');
@@ -411,6 +450,7 @@ addEventListener('keydown', (e) => {
 	if (e.repeat || fade) return;
 	if (e.code === 'KeyR') restart();
 	if (e.code === 'KeyT') setLook(lookAt + 1);
+	if (e.code === 'KeyH') setHigh(!high);
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
 addEventListener('blur', () => { for (const k in input) input[k] = false; });
@@ -491,7 +531,15 @@ function step(dt) {
 	world.step();
 	car.sync(); for (const u of cops) if (u.on) u.car.sync();
 	props.update();
-	for (const c of fleetList) if (!c.body.isSleeping()) showFleet(c);
+	for (const c of fleetList) if (!c.body.isSleeping()) {
+		showFleet(c);
+		const q = c.body.rotation(), k = knock(c, c.body, 2 * Math.atan2(q.y, q.w));
+		if (k && !fade && (!c.lane || c.off || k.deep > .2)) fleet.dent(c, k.at, k.deep);
+	}
+	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) {
+		const f = c.forward(), k = knock(c, c.body, Math.atan2(f.x, f.z));
+		if (k && !fade) c.body80.userData.dent(k.at, k.dir, k.deep);
+	}
 
 	// Crashes
 	cool -= dt;
@@ -501,7 +549,7 @@ function step(dt) {
 		effects.bits(p.clone().addScaledVector(car.forward(), 2.2).setY(.8), new V3(0, 4, 0), Math.round(lost), 0x8a8d90);
 		if (lost > 12) slow = .5;
 	}
-	if (car.drifting) { skT += dt; if (skT > .05) { skT = 0; rubber(); if (shared.uWet.value < .5 || Math.random() < .35) for (const x of [-.8, .8]) effects.drift(car.group.localToWorld(new V3(x, -.2, 1.6))); } } else skLast = null;
+	if (car.drifting) { skT += dt; if (skT > .05) { skT = 0; rubber(); if (shared.uWet.value < .5 || Math.random() < .35) { const w = shared.uWet.value; for (const x of [-.8, .8]) mist.puff(car.group.localToWorld(new V3(x + rnd() * .3, -.1, 1.6)), { x: rnd() * 1.6, y: .7 + Math.random() * .7, z: rnd() * 1.6 }, { size: .5, grow: 2.4, life: 1.3 + Math.random() * .8, alpha: w > .5 ? .34 : .62, bright: 1.5 }); } } } else skLast = null;
 	smokeT += dt; if (smokeT > .09) { smokeT = 0; for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
 	job(dt, p);
 }
@@ -516,7 +564,7 @@ function job(dt, p) {
 		if (there && speed < 9) {
 			state.cash += state.bag; state.drops++;
 			const next = (lookAt + 1) % LOOKS.length;
-			cutTo(`DROP ${state.drops} MADE  +$${state.bag}`, `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); goal('pickup'); props.reset(); startFleetAway(); setLook(next); });
+			cutTo(`DROP ${state.drops} MADE  +$${state.bag}`, `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); mend(); goal('pickup'); props.reset(); startFleetAway(); setLook(next); });
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2;
@@ -527,7 +575,37 @@ function job(dt, p) {
 // Put the street back without dropping a car on top of you
 function startFleetAway() { startFleet(); const p = car.group.position; for (const c of traffic) { let n = 0; while (n++ < 20) { const [x, z] = along(c.lane, c.s); if (Math.hypot(x - p.x, z - p.z) > 16) break; c.s += 9; } const [x, z] = along(c.lane, c.s), [ax, az] = along(c.lane, c.s + 1), yaw = Math.atan2(ax - x, az - z); c.body.setTranslation({ x, y: HY, z }, true); c.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); showFleet(c); } }
 
-let hole = 0;
+let hole = 0, tick = 0, sprayT = 0, steamT = 0;
+const white = new THREE.Color(0xffffff), flashCol = new THREE.Color(), rnd = () => Math.random() - .5;
+function vapour(dt, lead, n) {
+	const wet = shared.uWet.value, tail = car.group.localToWorld(new V3(0, .5, 2.5));
+	// Tyres lift the water off the road behind every moving car
+	sprayT += dt;
+	if (wet > .4 && sprayT > .035) {
+		sprayT = 0;
+		for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) {
+			const v = c.body.linvel(), s = Math.hypot(v.x, v.z); if (s < 5 || onWalk(c.group.position.x, c.group.position.z)) continue;
+			for (const x of [-.75, .75]) mist.puff(c.group.localToWorld(new V3(x + rnd() * .3, -.15, 1.9)), { x: v.x * .42 + rnd() * 1.5, y: .5 + s * .07, z: v.z * .42 + rnd() * 1.5 }, { size: .35, grow: 1.1 + s * .06, life: .55 + s * .018, alpha: .14 + s * .016, bright: 1.7 });
+		}
+		for (const c of traffic) { if (c.off || (c.v ?? 0) < 5 || Math.random() < .55) continue; const t = c.body.translation(), v = c.body.linvel(), q = Math.hypot(v.x, v.z) || 1; mist.puff({ x: t.x - v.x / q * 2.1, y: .25, z: t.z - v.z / q * 2.1 }, { x: v.x * .4, y: .7, z: v.z * .4 }, { size: .6, grow: 1.4, life: .7, alpha: .26, bright: 1.6 }); }
+	}
+	// Steam from the manholes
+	steamT += dt;
+	if (steamT > .16 && look.timeName !== 'noon') { steamT = 0; for (const [x, z] of holes) if (Math.hypot(x - chase.focus.x, z - chase.focus.z) < 60) mist.puff({ x: x + rnd() * .4, y: .1, z: z + rnd() * .4 }, { x: .5 + rnd() * .4, y: 1.5 + Math.random(), z: .25 + rnd() * .4 }, { size: .4, grow: 2.6, life: 2.4 + Math.random(), alpha: .24, bright: 1.4, drag: .5 }); }
+	flashCol.copy(lead?.car.bar[0].on ? copLight[0].color.clone().setHex(0xff3a2a) : white.clone().setHex(0x3a66ff));
+	mist.update(dt, look.t, [lead ? lead.car.group.position : tail, lead ? .25 + 1.1 * n : 0, flashCol], [tail, input.handbrake || input.down ? .9 : .35 * n]);
+}
+// Which side of a car took a knock. push: the change in speed it was given.
+function dentAt(push, k) { const l = Math.hypot(push.x, push.z) || 1, x = -push.x / l, z = -push.z / l, t = Math.min(.9 / Math.max(.001, Math.abs(x)), 2.42 / Math.max(.001, Math.abs(z))); return { at: new V3(x * t, .62, z * t), dir: new V3(-x, 0, -z), deep: THREE.MathUtils.clamp(k, 0, .38) }; }
+const lastV = new Map();
+function knock(c, body, yaw80) {
+	// yaw80: which way the model's nose points
+	const v = body.linvel(), was = lastV.get(c) ?? { x: v.x, z: v.z }, dx = v.x - was.x, dz = v.z - was.z, hit = Math.hypot(dx, dz);
+	lastV.set(c, { x: v.x, z: v.z });
+	if (hit < 2.6) return null;
+	const s = Math.sin(yaw80), k = Math.cos(yaw80);
+	return dentAt({ x: dx * k - dz * s, z: dx * s + dz * k }, (hit - 1.5) * .045);
+}
 function draw(dt) {
 	shared.uTime.value += dt;
 	const n = look.t.night, p = car.group.position;
@@ -540,6 +618,8 @@ function draw(dt) {
 	const lead = cops.filter((u) => u.on && !u.dead).sort((a, b) => a.car.group.position.distanceTo(p) - b.car.group.position.distanceTo(p))[0];
 	for (const u of cops) if (u.on) { u.car.animate(dt, {}, 0); if (!u.dead) u.car.siren(dt, n); else for (const b of u.car.bar) { b.halo.scale.setScalar(.01); b.bulb.material.color.setHex(0x1a1a1e); } u.car.body80.userData.head.emissiveIntensity = n > .2 && !u.dead ? 3 : 0; }
 	copLight.forEach((l, i) => { l.intensity = lead && lead.car.bar[i].on ? 10 + 55 * n : 0; if (lead) l.position.copy(lead.car.group.position).setY(2.6); });
+	if (high) { const red = lead?.car.bar[0].on; copLight[0].color.setHex(red ? 0xff2222 : 0x2a55ff); copLight[0].intensity = lead ? 14 + 80 * n : 0; copLight[0].distance = 26; copLight[1].intensity = 0; } else { copLight[0].color.setHex(0xff2222); copLight[0].distance = 14; }
+	vapour(dt, lead, n);
 	people.update(dt, [car, ...cops.filter((u) => u.on).map((u) => u.car), ...traffic.map((c) => ({ body: c.body, group: { position: c.body.translation() } }))].map((c) => { const v = c.body.linvel(), q = c.group.position; return { x: q.x, z: q.z, vx: v.x, vz: v.z, you: c === car }; }), (who, c) => { if (c.you) { chase.shake(.25); state.cash = Math.max(0, state.cash - 25); say('WATCH IT!  -$25', true); } });
 	effects.update(dt);
 	chase.update(dt, car, [], false, null);
@@ -552,10 +632,21 @@ function draw(dt) {
 	shared.uCar.value.copy(p);
 	if (dirty) { dirty = false; paintGlow(); }
 	K.cull(chase.focus);
-	air.update(chase.focus, renderer.domElement.height, look.t.rain);
-	const rush = Math.max(0, (car.horizontalSpeed() - 14) / 9); look.grade.uniforms.rush.value += (rush - look.grade.uniforms.rush.value) * Math.min(1, dt * 4);
+	air.update(chase.focus, renderer.domElement.height, look.t.rain); air.motes.visible = false;
+	
 	look.update(chase.focus, chase.dir, dt);
-	for (const l of look.lampLights) { l.intensity = 105 * n; l.distance = 22; }
+	look.lampLights.forEach((l, i) => {
+		l.intensity = 105 * n; l.distance = 22;
+		if (!high || i > 1) return;
+		// Fade between the plain and the shadow-casting light, so it never pops as you pass
+		const d = (q) => Math.hypot(q.position.x - chase.focus.x, q.position.z - chase.focus.z), k = THREE.MathUtils.clamp((d(look.lampLights[2]) - d(l)) / 7, 0, 1), s = lampSpots[i], moved = s.position.distanceToSquared(l.position) > .01;
+		s.position.copy(l.position); s.target.position.set(l.position.x, 0, l.position.z); s.intensity = 230 * n * k; l.intensity *= 1 - .8 * k;
+		s.shadow.autoUpdate = false; s.shadow.needsUpdate = n > 0 && k > 0 && (moved || (tick & 1) === i);
+	});
+	copLight[0].shadow.autoUpdate = false; copLight[0].shadow.needsUpdate = high && !!lead && (tick & 1) === 0;
+	car.headlight.shadow.autoUpdate = false; car.headlight.shadow.needsUpdate = high && n > .2;
+	tick++;
+	if (high) reflectLive(car.group.position);
 	look.render();
 	hud();
 }
@@ -584,8 +675,8 @@ function frame(real) {
 	frames++; since += real;
 	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps`; frames = since = 0; }
 }
-setLook(0); restart(); setLook(Number(params.get('look') ?? 0));
+setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => { if (!window.game?.paused) frame(Math.min(clock.getDelta(), .1)); });
-window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

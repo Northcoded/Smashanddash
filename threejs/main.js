@@ -340,8 +340,8 @@ function draw(dt) {
 	if (town.stale) { town.stale = false; town.repaint(); }
 	folk.update(dt, shared.uTime.value, cars(), chase.focus);
 	air.update(chase.focus, renderer.domElement.height, look.t.rain);
-	const rush = Math.max(0, (car.horizontalSpeed() - 14) / 9) * (1 - chase.wide);
-	look.grade.uniforms.rush.value += (rush - look.grade.uniforms.rush.value) * Math.min(1, dt * 4);
+	
+	
 	look.update(chase.focus, chase.dir, dt);
 	look.render();
 }

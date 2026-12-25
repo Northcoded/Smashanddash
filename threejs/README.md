@@ -116,6 +116,9 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 
 - The loop: stop at the green light, load the bag, lose the cops, make the drop at the gold light. Every drop changes the time of day and weather.
 - `block.js` streets, traffic, cops, the job loop and the four looks (`LOOKS`). `kit.js` buildings and materials. `signs.js` shop signs. `cars80.js` cars. `people.js` people.
+- High detail is on by default. Press H to switch it, or open with `?q=normal`. It adds bounced light (`../bounce.js`), live reflections, and shadows from headlights, sirens and street lamps.
+- The picture is deliberately crisp: no film grain, no motion blur, no lens blur. Please keep it that way.
+- `mist.js` tyre smoke, road spray and steam. Cars dent where they're hit and stay dented until the next job.
 - Buildings keep their size. When one hides your car, a clean round window opens in it (`cutaway` in `kit.js`).
 - Not carried over yet: crew, robbing on foot, gadgets, garage, arrests, breakable buildings.
 - Textures and building parts in `block/assets/` are from Poly Haven (CC0).
