@@ -15,7 +15,7 @@ export class BouncePass extends Pass {
 		this.color = rt(THREE.NearestFilter); this.normal = rt(THREE.NearestFilter); this.a = rt(THREE.LinearFilter); this.b = rt(THREE.LinearFilter);
 		this.u = {
 			tScene: { value: null }, tDepth: { value: null }, tColor: { value: this.color.texture }, tNormal: { value: this.normal.texture }, tLight: { value: null },
-			near: { value: 1 }, far: { value: 900 }, lens: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2(2 / w, 2 / h) }, jump: { value: 1 }, strength: { value: 1 },
+			near: { value: 1 }, far: { value: 900 }, lens: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2(2 / w, 2 / h) }, jump: { value: 1 }, strength: { value: 3 },
 		};
 		const quad = (body, extra = {}) => new FullScreenQuad(new THREE.ShaderMaterial({
 			uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: VERT, ...extra,

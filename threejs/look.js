@@ -4,7 +4,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TIMES } from './presets.js';
@@ -68,18 +67,29 @@ export class Look {
 		const rt = new THREE.WebGLRenderTarget(size.x, size.y, {
 			type: THREE.HalfFloatType, samples: low ? 0 : 4, depthTexture: new THREE.DepthTexture(size.x, size.y),
 		});
-		const c = this.composer = new EffectComposer(renderer, rt);
-		c.addPass(new RenderPass(scene, camera));
+		// The street is drawn four samples to a pixel, for smooth edges, and boiled down once. Everything after works on
+		// the finished picture: the big buffer used to be redrawn and boiled down again by every pass that followed.
+		const c = this.composer = new EffectComposer(renderer, low ? rt : new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false }));
+		const street = new RenderPass(scene, camera);
+		if (!low) {
+			this.street = rt;
+			const draw = street.render.bind(street);
+			street.render = (r, w) => draw(r, w, rt);
+			street.setSize = (w, h) => rt.setSize(w, h);
+		}
+		c.addPass(street);
 		if (!low) {
 			// Contact shadows. Reads the main pass's depth, so the scene isn't drawn twice.
 			const ao = this.ao = new GTAOPass(scene, camera, size.x, size.y);
-			ao.setGBuffer(c.readBuffer.depthTexture);
+			ao.setGBuffer(rt.depthTexture);
 			ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.1, thickness: 1.6, scale: 1.45, samples: 16 });
 			ao.updatePdMaterial({ lumaPhi: 40, depthPhi: 2, normalPhi: 3, radius: 14, radiusExponent: 1, rings: 3, samples: 16 });   // smooth enough that no speckle survives
 			const full = ao.setSize.bind(ao);   // worked out at half size, then smoothed back up
 			ao.setSize = (w, h) => full(w >> 1, h >> 1);
 			ao.setSize(size.x, size.y);
 			ao.blendIntensity = 1;
+			const mix = ao.render.bind(ao);
+			ao.render = (r, w) => mix(r, w, rt);   // takes the street, leaves the picture the other passes work on
 			c.addPass(ao);
 		}
 		// Light bouncing from surface to surface. Off until setHigh(true).
@@ -87,13 +97,13 @@ export class Look {
 		if (!low) c.addPass(this.finish = new FinishPass(camera, this.sun, size.x, size.y));
 		this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.55, 1);
 		c.addPass(this.bloom);
-		c.addPass(new OutputPass());
+		const out = new OutputPass();
 		// Final grade: cool shadows, warm highlights, a little contrast. Deliberately crisp: no grain, no motion blur, no lens blur.
-		c.addPass(this.grade = new ShaderPass({
-			uniforms: { tDiffuse: { value: null }, sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() } },
-			vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-			fragmentShader: `uniform sampler2D tDiffuse;uniform vec3 sunCol;uniform vec3 sunAt;varying vec2 v;void main(){
-				vec3 c=texture2D(tDiffuse,v).rgb;
+		// Done in the same go as the output, to save a trip over the whole picture.
+		this.grade = {
+			uniforms: { sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() } },
+			head: 'uniform vec3 sunCol;uniform vec3 sunAt;\n',
+			body: `vec2 v=vUv;vec3 c=gl_FragColor.rgb;
 				// Warm haze washing in from the sun's side of the frame
 				float wash=pow(max(0.,1.-length((v-sunAt.xy)*vec2(1.,.75))*.78),2.)*sunAt.z;
 				c=1.-(1.-c)*(1.-sunCol*wash*.42);
@@ -102,8 +112,12 @@ export class Look {
 				c=mix(c,c*c*(3.-2.*c),.25);
 				c+=mix(vec3(-.003,.0,.010),vec3(.022,.008,-.022),smoothstep(.1,.8,l));
 				c*=1.-.32*pow(length((v-.5)*vec2(1.1,.9))*1.2,3.);
-				gl_FragColor=vec4(c,1.);}`,
-		}));
+				gl_FragColor=vec4(c,1.);`,
+		};
+		Object.assign(out.uniforms, this.grade.uniforms);
+		const f = out.material.fragmentShader, main = f.indexOf('void main'), end = f.lastIndexOf('}');
+		out.material.fragmentShader = f.slice(0, main) + this.grade.head + f.slice(main, end) + this.grade.body + '\n}';
+		c.addPass(out);
 	}
 
 	// quads: [x, z, width, depth] patches of asphalt that mirror the scene.
@@ -120,7 +134,7 @@ export class Look {
 		geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
 		geo.setIndex(idx);
 		const m = this.mirror = new Reflector(geo, {
-			textureWidth: 960, textureHeight: 540, multisample: 0,
+			textureWidth: 480, textureHeight: 270, multisample: 4,   // it's about to be blurred: half the size with smooth edges gives the same smear
 			shader: {
 				name: 'WetRoad',
 				uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0 } },
@@ -139,10 +153,10 @@ export class Look {
 		pic.generateMipmaps = true; pic.minFilter = THREE.LinearMipmapLinearFilter;
 		// Wet roads smear what they mirror. The smear is the same wherever you look, so it's done once for the whole
 		// reflection, in two sweeps, instead of again for every pixel of road.
-		const rt = () => new THREE.WebGLRenderTarget(960, 540, { type: THREE.HalfFloatType, depthBuffer: false }), one = rt(), two = rt();
+		const rt = () => new THREE.WebGLRenderTarget(480, 270, { type: THREE.HalfFloatType, depthBuffer: false }), one = rt(), two = rt();
 		const sweep = (n, step, soft, lod) => new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
 			fragmentShader: `uniform sampler2D t;varying vec2 v;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-${n};i<=${n};i++){float g=exp(-float(i*i)*${soft});c+=min(textureLod(t,v+vec2(${step})*float(i),${lod}).rgb,vec3(3.))*g;w+=g;}gl_FragColor=vec4(c/w,1.);}` }));
-		const down = sweep(8, '0.,.0052', '.0384615', '1.8'), across = sweep(1, '.0024,0.', '.5', '0.'), shoot = m.onBeforeRender;
+		const down = sweep(8, '0.,.0052', '.0384615', '.8'), across = sweep(1, '.0024,0.', '.5', '0.'), shoot = m.onBeforeRender;
 		m.onBeforeRender = function (r, s, c) {
 			shoot.call(this, r, s, c);
 			const back = r.getRenderTarget();
@@ -246,7 +260,8 @@ export class Look {
 		for (const f of this.onNight ?? []) f(t.night);
 		shared.uGrass.value.setHex(t.grass);
 		for (const [k, c] of [['uSkyTop', t.skyTop], ['uSkyMid', t.skyMid], ['uSkyLow', t.horizon]]) shared[k].value.setHex(c);
-		if (this.finish) { this.finish.u.sunDir.value.set(...t.sunDir).normalize(); this.finish.u.sunCol.value.setHex(t.sun); this.finish.u.strength.value = t.shafts; }
+		// The .18 keeps the sunlit haze thin, so the street stays clear
+		if (this.finish) { this.finish.u.sunDir.value.set(...t.sunDir).normalize(); this.finish.u.sunCol.value.setHex(t.sun); this.finish.u.strength.value = t.shafts * .18; }
 		if (this.ground) this.ground.color.setHex(t.grass);
 		this.hills?.color.setHex(t.hills);
 		shared.uSunDir.value.set(...t.sunDir).normalize();
@@ -291,13 +306,13 @@ export class Look {
 
 	render(timer) {
 		if (this.ao) {
-			const d = this.composer.readBuffer.depthTexture;
+			const d = this.street.depthTexture;
 			this.ao.gtaoMaterial.uniforms.tDepth.value = d;
 			this.ao.pdMaterial.uniforms.tDepth.value = d;
 			this.finish.u.tDepth.value = d;
 			this.bounce.u.tDepth.value = d;
 		}
-		if (timer) this.composer.passes.forEach((p, i) => { p.plain ??= p.render; const name = ['scene', 'corners', 'bounce', 'shafts', 'bloom', 'output', 'grade'][i] ?? i; p.render = function (...a) { return timer.run(name, () => this.plain(...a)); }; });
+		if (timer) this.composer.passes.forEach((p, i) => { p.plain ??= p.render; const name = ['scene', 'corners', 'bounce', 'shafts', 'bloom', 'output'][i] ?? i; p.render = function (...a) { return timer.run(name, () => this.plain(...a)); }; });
 		else for (const p of this.composer.passes) if (p.plain) { p.render = p.plain; p.plain = undefined; }
 		this.composer.render();
 	}

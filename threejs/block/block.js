@@ -70,7 +70,7 @@ for (const [x0, x1] of spans(AX, H)) for (const [z0, z1] of spans(SZ, H)) {
 const onWalk = (x, z) => Math.abs(Math.abs(x) - AX) > H && Math.abs(Math.abs(z) - SZ) > H;
 
 // Painted lines, worn through in places
-const paintM = new THREE.MeshStandardMaterial({ color: 0xc9c6bc, roughness: .6, transparent: true, opacity: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), yelM = paintM.clone();
+const paintM = new THREE.MeshStandardMaterial({ color: 0xc9c6bc, roughness: .6, transparent: true, depthWrite: false, opacity: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), yelM = paintM.clone();
 yelM.color.setHex(0xcf9826);
 for (const m of [paintM, yelM]) m.onBeforeCompile = (h) => {
 	Object.assign(h.uniforms, shared);
@@ -436,7 +436,7 @@ function setHigh(on) {
 	shared.uLive.value = high ? 1 : 0;
 	for (const l of [copLight[0], ...lampSpots, car.headlight]) l.castShadow = high;
 	for (const l of lampSpots) l.visible = high;
-	$('detail').textContent = low ? '' : `H: high detail ${high ? 'on' : 'off'}`;
+	$('detail').textContent = `${low ? '' : `H: high detail ${high ? 'on' : 'off'}   `}P: timings`;
 	look.setTime(LOOKS[Math.max(0, lookAt)][0]);
 }
 function setLook(i) {
@@ -735,24 +735,31 @@ function frame(real) {
 	acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
 	draw(dt);
 	frames++; since += real; card.read();
-	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join(''); frames = since = 0; }
+	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + `, computer ${busy.toFixed(1)} ms` + (card.ext ? Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join('') : stages ? ', this browser hides card times' : '') + (stages ? ` | ${cardName}` : ''); frames = since = 0; }
 }
 setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
 // P lists how long the graphics card spends on each part of the picture
 const card = new CardTimer(renderer);
 let stages = false;
-let slowness = 1 / 60, wait = 3, ceiling = SHARPEST, easy = 0;
+const cardName = (() => { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER); })();
+let slowness = 1 / 60, wait = 3, ceiling = SHARPEST, easy = 0, tried = null, hold = 0, busy = 0;
+const LEAST = SHARPEST * .65;
+function sharpen(to) { sharp = to; easy = 0; renderer.setPixelRatio(sharp); look.resize(innerWidth, innerHeight); wait = 1.6; }
 function pace(real) {
 	if (real > .2 || document.hidden) return;
-	slowness += (real - slowness) * .04;
+	slowness += (real - slowness) * .04; hold -= real;
 	if ((wait -= real) > 0) return;
-	if (slowness > 1 / 54 && sharp > .65) { ceiling = Math.max(.65, sharp * .95); sharp = Math.max(.65, sharp * .88); easy = 0; }
-	else if (slowness < 1 / 58.5 && sharp < ceiling * .98 && ++easy > 5) { sharp = Math.min(ceiling, sharp * 1.07); easy = 0; }
-	else { if (slowness < 1 / 58.5 && ++easy > 40) { ceiling = SHARPEST; easy = 0; } wait = 1; return; }
-	renderer.setPixelRatio(sharp); look.resize(innerWidth, innerHeight); wait = 1.6;
+	const late = slowness > 1 / 54, smooth = slowness < 1 / 58.5, ms = card.ms.card;
+	// Did the last step down buy any speed? If not, something else is slow, so give the sharpness straight back and leave it be
+	if (tried) { const t = tried; tried = null; if (late && slowness > t.slowness * .975) { hold = 30; return sharpen(t.sharp); } }
+	// Where the browser says how long the card took, only blame the card when it really is the slow part
+	if (late && hold <= 0 && sharp > LEAST * 1.01 && !(ms < 13)) { tried = { sharp, slowness }; ceiling = Math.max(LEAST, sharp * .95); return sharpen(Math.max(LEAST, sharp * .88)); }
+	if (smooth && sharp < ceiling * .98 && ++easy > 5) return sharpen(Math.min(ceiling, sharp * 1.07));
+	if (smooth && ceiling < SHARPEST && ++easy > 40) { ceiling = SHARPEST; easy = 0; }
+	wait = 1;
 }
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); frame(Math.min(real, .1)); });
+renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); const t = performance.now(); frame(Math.min(real, .1)); busy += (performance.now() - t - busy) * .05; });
 window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

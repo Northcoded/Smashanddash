@@ -121,9 +121,10 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 - `rain.js` rain, splashes and puddle rings, lit by whatever lights are nearby.
 - `birds.js` a few small groups of birds on the wires and roof edges. A fast car or a crash sends them up; they land somewhere else.
 - `mist.js` tyre smoke, road spray and steam. Cars dent where they're hit and stay dented until the next job.
-- The picture shrinks slightly by itself if frames run late, and sharpens again when there's room (`pace` in `block.js`). The corner shows fps and sharpness. Full sharpness is always the target; never lower the top end to suit slower machines. Press P for how long the graphics card spends on each part.
+- The picture shrinks slightly by itself if frames run late, and sharpens again when there's room (`pace` in `block.js`). The corner shows fps and sharpness. Full sharpness is always the target; never lower the top end to suit slower machines. Press P for how long the graphics card spends on each part. Sharpness only drops when that's shown to help; if the computer is the slow part it stays full.
 - `../faster.js` draws the same picture for less: lamps that add nothing are skipped, building shadows are kept, plain-coloured pieces are drawn together. Nothing in it may change how things look.
 - Sizes are real metres. Brick courses are 7.5 cm, cracks a centimetre or two. Oversized surface detail makes it look like a model.
 - Buildings keep their size. When one hides your car, a clean round window opens in it (`cutaway` in `kit.js`).
 - Not carried over yet: crew, robbing on foot, gadgets, garage, arrests, breakable buildings.
 - Textures and building parts in `block/assets/` are from Poly Haven (CC0).
+- Two render targets must never share a cloned depth texture: three gives both the same one on the card, and the later passes then read a wiped depth. That silently switched off bounced light until this was fixed.
