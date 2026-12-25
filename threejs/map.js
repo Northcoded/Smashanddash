@@ -7,18 +7,18 @@ import { GROUP, ALL, interactionGroups } from './groups.js';
 import { townMaterial } from './materials.js';
 
 const KIT = '../assets/kenney/';
-const TILE = 6;                 // metres per grid cell. A road piece fills one cell.
+export const TILE = 6;                 // metres per grid cell. A road piece fills one cell.
 const ROAD_Y = -0.045;          // sinks road pieces so the asphalt is level with the ground
 const LINES = [0, 4, 8, 14, 20]; // town streets run along these cells, both ways
 const DOWNTOWN = 8;             // cells from the centre
 const TOWN = 20;
 const RING = 34;                // the ring road
-const EDGE = 38;
+export const EDGE = 38;
 const CHUNK = 72;               // metres. Pieces are drawn in chunks so off-screen ones are skipped.
 
 const STATION_Z = -174;         // where the gas station meets the north road
 export const STORE_POS = new THREE.Vector3(13.5, 0, STATION_Z - 3.2);
-export const START_POS = new THREE.Vector3(-0.2, 1, STATION_Z - 5);
+export const START_POS = new THREE.Vector3(-0.2, 1, STATION_Z - 25);
 
 const letters = (s, prefix) => [...s].map((c) => prefix + c);
 const SKYSCRAPERS = letters('abcde', 'city-kit-commercial/building-skyscraper-');
@@ -43,7 +43,7 @@ function mulberry32(seed) {
 }
 
 const isLine = (n) => LINES.includes(Math.abs(n));
-function isRoad(i, j) {
+export function isRoad(i, j) {
 	const a = Math.abs(i), b = Math.abs(j);
 	if (a <= TOWN && b <= TOWN) return isLine(i) || isLine(j);
 	if ((i === 0 && b <= RING) || (j === 0 && a <= RING)) return true;
@@ -186,7 +186,7 @@ async function buildStation(scene, world, asphalt) {
 	g.position.set(0, 0, STATION_Z);
 	g.rotation.y = -Math.PI / 2;
 	scene.add(g);
-	const solid = [], onNight = [];
+	const solid = [], onNight = [], roof = [];
 	const box = (w, h, d, mat, x, y, z, hit = false) => {
 		const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat.isMaterial ? mat : paint(mat));
 		m.position.set(x, y, z);
@@ -220,9 +220,15 @@ async function buildStation(scene, world, asphalt) {
 	box(10, 0.12, 6, 0xb9a88e, X, 0.06, Z);
 	box(10, 3.2, 0.25, wall, X, 1.6, Z - 2.9);
 	for (const s of [-1, 1]) box(0.25, 3.2, 6, wall, X + s * 4.9, 1.6, Z);
-	box(10, 0.7, 0.25, 0xb5503c, X, 0.35, Z + 2.9);
+	// Low wall and glass either side of the doorway, which runs from X to X + 2.45
+	const glass = new THREE.MeshStandardMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.22, roughness: 0.05, envMapIntensity: 3 });
+	for (const [x, w] of [[-2.5, 5], [3.72, 2.55]]) {
+		box(w, 0.7, 0.25, 0xb5503c, X + x, 0.35, Z + 2.9);
+		box(w, 2.4, 0.06, glass, X + x, 1.95, Z + 2.9).castShadow = false;
+	}
 	for (const x of [-4.9, -2.45, 0, 2.45, 4.9]) box(0.2, 3.2, 0.3, 0x3b3f52, X + x, 1.6, Z + 2.9);
-	box(9.8, 2.4, 0.06, new THREE.MeshStandardMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.22, roughness: 0.05, envMapIntensity: 3 }), X, 1.95, Z + 2.9).castShadow = false;
+	// The roof and front signs lift away while you're inside.
+	const lid = g.children.length;
 	box(10.6, 0.3, 6.8, 0x4b4f63, X, 3.35, Z);
 	box(10.7, 0.75, 0.25, 0xf6efe0, X, 3.6, Z + 3.35);
 	box(10.75, 0.18, 0.27, 0xd93a3a, X, 3.42, Z + 3.36);
@@ -232,6 +238,7 @@ async function buildStation(scene, world, asphalt) {
 	sign('QUICK STOP', 5.4, 1.24, '#d93a3a', '#fff4d6', X, 4.7, Z + 3.37);
 	// Striped awning over the door
 	for (let k = 0; k < 6; k++) { const a = box(0.42, 0.07, 1.2, k % 2 ? 0xfff6e6 : 0xd93a3a, X + 0.18 + k * 0.42, 2.75, Z + 3.7); a.rotation.x = 0.35; }
+	roof.push(...g.children.slice(lid));
 	box(1.5, 1.2, 0.8, 0xeef4fb, X - 3.7, 0.65, Z + 3.7);          // ice box
 	sign('ICE', 1.2, 0.55, '#2f7fd0', '#ffffff', X - 3.7, 0.8, Z + 4.12);
 	solid.push(box(10, 3.2, 6, new THREE.MeshBasicMaterial({ visible: false }), X, 1.6, Z));
@@ -246,7 +253,7 @@ async function buildStation(scene, world, asphalt) {
 	};
 	await Promise.all([
 		shelf('shelf-boxes', -3, 0.6, 0), shelf('shelf-bags', -1.2, 0.6, 0), shelf('freezers-standing', -3, -2.1, 0), shelf('freezers-standing', -1, -2.1, 0),
-		shelf('cash-register', 3, 0.8, 0), shelf('character-employee', 3, -0.6, 0), shelf('display-fruit', 0.6, 1.4, 0),
+		shelf('cash-register', 3, 0.8, 0), shelf('character-employee', 3, -0.6, 0), shelf('display-fruit', 4.1, 2, 0),
 	]);
 	const inside = new THREE.PointLight(0xffd9a0, 0, 13, 1.6);
 	inside.position.set(X, 2.6, Z + 1);
@@ -276,7 +283,34 @@ async function buildStation(scene, world, asphalt) {
 	}
 	g.updateMatrixWorld(true);
 	for (const m of solid) addBoxCollider(world, m);
-	return onNight;
+	// What the robbery needs to know. Positions are in the station's own frame, with the road along X.
+	const V = (x, z) => new THREE.Vector3(x, 0, z);
+	const layout = {
+		roof,
+		toWorld: (v) => new THREE.Vector3(-v.z, 0, v.x + STATION_Z),
+		toLocal: (v) => new THREE.Vector3(v.z - STATION_Z, 0, -v.x),
+		parkAt: V(-3.4, -6.2),
+		canPark: (p) => p.x > -12 && p.x < 12 && p.z > -11 && p.z < 3.2,
+		inside: (p) => p.z < Z + 2.9 && p.z > Z - 3 && p.x > X - 5 && p.x < X + 5,
+		doorIn: V(X + 1.22, Z + 1.9), doorOut: V(X + 1.22, Z + 4.1),
+		clerk: V(X + 3, Z - 0.6), aisle: V(X + 0.6, Z + 0.6),
+		walls: [
+			[X - 5, X + 5, Z - 3.1, Z - 2.75], [X - 5.1, X - 4.75, Z - 3, Z + 3], [X + 4.75, X + 5.1, Z - 3, Z + 3],
+			[X - 5, X + 0.05, Z + 2.75, Z + 3.05], [X + 2.4, X + 5, Z + 2.75, Z + 3.05],
+			[X - 3.8, X - 0.4, Z + 0.1, Z + 1.1], [X - 4.4, X - 0.1, Z - 2.8, Z - 1.7], [X + 2, X + 4.8, Z + 0.3, Z + 1.2],
+			[X - 4.5, X - 2.9, Z + 3.3, Z + 4.1], [3.0, 3.8, -7.3, -6.7], [5.4, 6.2, -7.3, -6.7], [1.75, 2.05, -7.15, -6.85], [7.15, 7.45, -7.15, -6.85],
+		],
+		// Cash: where it sits, how high, how many bundles, and where you stand to take it
+		cash: [
+			{ at: V(X + 2.4, Z + 0.75), y: 1.15, count: 4, stand: V(X + 2.6, Z + 1.75) },
+			{ at: V(X + 1.1, Z - 2.35), y: 0.25, count: 4, stand: V(X + 1.1, Z - 1.6) },
+			{ at: V(X - 3, Z + 1.0), y: 1.2, count: 2, stand: V(X - 3, Z + 1.7) },
+			{ at: V(X - 1.2, Z + 1.0), y: 1.2, count: 2, stand: V(X - 1.2, Z + 1.7) },
+			{ at: V(X - 3, Z - 1.6), y: 1.1, count: 2, stand: V(X - 3, Z - 1) },
+			{ at: V(5.8, -7), y: 1.55, count: 2, stand: V(5.8, -6.2) },
+		],
+	};
+	return { onNight, layout };
 }
 
 function buildFarm(scene, world, bales, barns) {
@@ -368,7 +402,7 @@ export async function buildTown(scene, world) {
 	scene.add(plane);
 	fixedBox(world, 0, -5, 0, 260, 5, 260);
 
-	const onNight = await buildStation(scene, world, plan.asphalt);
+	const { onNight, layout } = await buildStation(scene, world, plan.asphalt);
 	buildFarm(scene, world, plan.bales, plan.barns);
-	return { ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight };
+	return { ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout };
 }

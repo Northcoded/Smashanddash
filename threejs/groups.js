@@ -2,7 +2,7 @@
 // Each collider has a membership (the group it's in) and a filter (the groups it collides with).
 // Two colliders collide only when each one's filter includes the other's membership.
 //   World: collides with everything.
-//   Car:   collides with the world only, so crew pass through it.
+//   Car:   collides with the world and other cars. Crew pass through it.
 //   Crew:  collides with the world only, so ragdoll parts don't tangle with each other or the car.
 export const GROUP = { WORLD: 1, CAR: 2, CREW: 4 };
 export const ALL = GROUP.WORLD | GROUP.CAR | GROUP.CREW;

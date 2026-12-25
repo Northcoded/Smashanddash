@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { GROUP, interactionGroups } from './groups.js';
 
-export const STATE = { HELD: 'held', FLYING: 'flying', DAZED: 'dazed', GETTING_UP: 'getting_up', STANDING: 'standing' };
+export const STATE = { HELD: 'held', FLYING: 'flying', DAZED: 'dazed', GETTING_UP: 'getting_up', STANDING: 'standing', WALKING: 'walking' };
 
 const DAZE_AFTER = 1.2;     // seconds in the air before they can daze
 const GET_UP_AFTER = 3.0;   // seconds dazed before they get up
@@ -221,6 +221,49 @@ export class Crew {
 		return true;
 	}
 
+	// Robbing: out of the car on their own two feet.
+	stepOut() {
+		this.state = STATE.WALKING;
+		this.stride = 0;
+		this.belted = false;   // belts come off when they get out
+	}
+
+	stepIn() {
+		this.state = STATE.HELD;
+		this._pose(this._car, true);
+	}
+
+	// Poses the body at a spot on the ground, legs and arms swinging. carrying holds both arms out.
+	walk(pos, yaw, moving, carrying, dt) {
+		this.stride += dt * (moving ? 13 : 0);
+		const swing = moving ? Math.sin(this.stride) * 0.85 : 0;
+		const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+		const base = new THREE.Vector3(pos.x, 1.05 + (moving ? Math.abs(Math.cos(this.stride)) * 0.09 : 0), pos.z);
+		const bend = { legL: swing, legR: -swing, armL: carrying ? -1.45 : -swing, armR: carrying ? -1.45 : swing };
+		for (const [key, def] of Object.entries(PART_DEFS)) {
+			const local = new THREE.Vector3(...def.offset), tilt = new THREE.Quaternion();
+			if (bend[key]) {
+				// Swing the limb about its joint.
+				tilt.setFromAxisAngle(new THREE.Vector3(1, 0, 0), bend[key]);
+				const joint = new THREE.Vector3(...JOINTS[key].torsoPivot);
+				local.sub(joint).applyQuaternion(tilt).add(joint);
+			}
+			const at = local.applyQuaternion(turn).add(base), q = turn.clone().multiply(tilt);
+			this.parts[key].setNextKinematicTranslation(at);
+			this.parts[key].setNextKinematicRotation(q);
+		}
+	}
+
+	// Back in the seat, whatever they were doing.
+	putBack(car) {
+		this._car = car;
+		this._setKinematic(true);
+		this.state = STATE.HELD;
+		this.timer = 0;
+		this.belted = false;
+		this._pose(car, true);
+	}
+
 	_startGetUp() {
 		this._setKinematic(true);
 		this.getUpFrom = {};
@@ -280,5 +323,6 @@ export class Crew {
 		const now = this.clock;
 		this.marker.position.set(torso.x, torso.y + 2.3 + Math.sin(now * 5) * 0.2, torso.z);
 		this.marker.rotation.y = now * 2;
+		this.marker.scale.setScalar(this.state === STATE.WALKING ? 0.55 : 1);
 	}
 }

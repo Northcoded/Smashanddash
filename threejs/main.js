@@ -8,6 +8,9 @@ import { Effects } from './effects.js';
 import { ChaseCamera } from './camera.js';
 import { Look } from './look.js';
 import { TIMES } from './presets.js';
+import { Cops } from './cops.js';
+import { Job } from './job.js';
+import { Hud } from './hud.js';
 
 const STEP = 1 / 60;                 // fixed physics step, same as Godot's 60 Hz
 const CRASH_SPEED_DROP = 9.0;        // m/s lost within CRASH_WINDOW counts as a crash
@@ -68,16 +71,18 @@ function addSkid(car, localX) {
 // Build everything
 const world = await createPhysics();
 world.timestep = STEP;
-const [town, carModel, jobs] = await Promise.all([
+const [town, carModel, copModel, jobs] = await Promise.all([
 	buildTown(scene, world),
 	loadModel('car-kit/sedan-sports'),
+	loadModel('car-kit/police'),
 	fetch('../data/jobs.json').then((r) => r.json()),
 ]);
 look.ground = town.ground;
 look.onNight = town.onNight;
 look.addRoadReflections(town.asphalt);
 look.addLamps(town.lamps);
-look.setTime(jobs.jobs.find((j) => j.id === 'corner_store')?.time_of_day ?? 'dusk');
+const def = jobs.jobs.find((j) => j.id === 'corner_store');
+look.setTime(def.time_of_day);
 const car = new Car(scene, world, START_POS, carModel);
 const effects = new Effects(scene);
 
@@ -91,6 +96,19 @@ const crew = CREW_SEATS.map((s) => new Crew(scene, world, s.seat, s.shirt));
 
 car.sync();
 const chase = new ChaseCamera(camera, car);
+const cops = new Cops(scene, world, copModel, def.police.initial_units);
+const job = new Job({ scene, def, starRules: jobs.star_rules, station: town.station, car, crew, cops, hud: new Hud() });
+const PARKED = { handbrake: true };
+
+function restart() {
+	for (const c of crew) c.putBack(car);
+	car.place(START_POS.x, START_POS.z, Math.PI);
+	for (const c of crew) c.putBack(car);
+	recent.length = 0;
+	chase.dir.copy(car.forward());
+	look.setTime(def.time_of_day);
+	job.reset();
+}
 
 // Key handling. Edge-triggered, so a held key doesn't repeat.
 window.addEventListener('keydown', (e) => {
@@ -99,7 +117,9 @@ window.addEventListener('keydown', (e) => {
 		e.preventDefault();
 	}
 	if (e.repeat) return;
-	if (e.code === GRAB_KEY) {
+	if (e.code === 'KeyE') job.action();
+	if (e.code === 'KeyR') restart();
+	if (e.code === GRAB_KEY && !job.robbing) {
 		for (const c of crew) {
 			if (c.tryGrab(car)) break;
 		}
@@ -130,7 +150,7 @@ function crash() {
 	const before = recent[0];
 	const carry = { x: before.x * 0.4, y: 0, z: before.z * 0.4 };
 	for (const c of crew) {
-		if (!c.belted) c.launch(car, carry);
+		if (!c.belted && !c.isOut) c.launch(car, carry);
 	}
 	effects.crashSparks(car.group.position);
 }
@@ -140,13 +160,18 @@ function stepPhysics(dt) {
 	recent.push({ x: v.x, z: v.z, speed: Math.hypot(v.x, v.z) });
 	if (recent.length > CRASH_WINDOW) recent.shift();
 
-	car.update(input, dt);
+	// You drive unless you're on foot, waiting for the crew, or the job's over.
+	const driving = job.phase === 'arrive' || job.phase === 'escape';
+	car.update(driving ? input : PARKED, dt);
+	cops.update(dt, car);
 	for (const c of crew) c.update(dt, car);
+	job.update(dt, input, chase.dir);
 	world.step();
 	car.sync();
+	for (const u of cops.units) if (cops.active) u.car.sync();
 
 	// Losing a lot of speed very quickly means a crash.
-	if (recent[0].speed - car.horizontalSpeed() > CRASH_SPEED_DROP && crashCooldown <= 0) {
+	if (recent[0].speed - car.horizontalSpeed() > CRASH_SPEED_DROP && crashCooldown <= 0 && !job.robbing) {
 		crash();
 		crashCooldown = CRASH_COOLDOWN;
 	}
@@ -181,19 +206,21 @@ function animate() {
 
 function draw(dt) {
 	for (const c of crew) c.syncVisual();
-	car.animate(dt, input, look.t.night);
+	car.animate(dt, job.robbing ? {} : input, look.t.night);
+	cops.draw(dt, look.t.night);
+	job.draw(dt);
 	effects.update(dt);
 	const outside = crew.filter((c) => c.isOut).map((c) => {
 		const t = c.torsoBody.translation();
 		return new THREE.Vector3(t.x, t.y, t.z);
 	});
-	chase.update(dt, car, outside);
+	chase.update(dt, car, outside, job.robbing);
 	look.update(chase.focus, chase.dir);
 	look.render();
 }
 animate();
 
 // Handy in the console for tuning, and used by automated checks.
-window.game = { car, crew, world, scene, renderer, stepPhysics, draw, input, look, chase };
+window.game = { car, crew, world, scene, renderer, stepPhysics, draw, input, look, chase, job, cops, restart };
 
 document.getElementById('loading')?.remove();

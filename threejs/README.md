@@ -22,15 +22,28 @@ Then open the address it prints, with `/threejs/` on the end (usually http://loc
 
 | Action | Key |
 | --- | --- |
-| Drive | Arrow keys or W A S D |
+| Drive, or run when on foot | Arrow keys or W A S D |
 | Handbrake (drift) | Space |
-| Grab a crew member | G |
+| Get out and rob, or get back in | E |
+| Grab a crew member who was thrown out | G |
+| Restart the job | R |
 | Buckle or unbuckle a seat (driver, mechanic, lookout, gunner) | 1, 2, 3, 4 |
 | Change time of day (for testing) | T |
 
 Seatbelt status isn't shown on screen, on purpose.
 
 If it runs slowly, add `?q=low` to the address. That turns off road reflections, contact shadows and the edge blur.
+
+## The corner store job
+
+1. Pull in at the Quick Stop and press E. Everyone jumps out.
+2. You run one person. The other three grab cash on their own. Walk over cash to pick it up (up to three bundles), and run it to the car.
+3. If nobody is near the clerk for 7 seconds, they hit the alarm and the cops come sooner.
+4. Get in with E. The rest of the crew run back.
+5. There's always a chase. The cops can keep up for the first 20 seconds, then you can shake them. Stay slow next to one for 5 seconds and you're busted.
+6. Stars follow `star_rules` in `../data/jobs.json`: one for escaping, two with a bonus, three with every bonus.
+
+Everyone gets back in unbuckled.
 
 ## The look
 
@@ -49,9 +62,14 @@ If it runs slowly, add `?q=low` to the address. That turns off road reflections,
 - `materials.js`: town materials, lit windows and the squashing buildings
 - `map.js`: streets, gas station, farms and countryside
 - `car.js`, `crew.js`, `effects.js`: the car, the ragdolls, sparks and tyre smoke
+- `job.js`: the robbery, from pulling in to the stars
+- `cops.js`: police driving and arrivals
+- `hud.js`: everything on screen, and the saved best score
 - `physics.js`, `groups.js`: Rapier setup and collision groups
 
 ## Still open
 
 - Frame rate and handling haven't been judged on a real graphics card.
-- No robbery, bag, timer, cops or stars yet.
+- Only the corner store job is playable.
+- No sound yet.
+- One player only. Couch co-op with gamepads comes later.

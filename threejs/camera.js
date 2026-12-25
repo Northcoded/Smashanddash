@@ -18,7 +18,8 @@ export class ChaseCamera {
 	}
 
 	// outside: positions of everyone not in the car.
-	update(dt, car, outside) {
+	// close: a tighter view for robbing on foot.
+	update(dt, car, outside, close = false) {
 		const carPos = car.group.position;
 		const out = outside.length > 0;
 		this.wide += ((out ? 1 : 0) - this.wide) * (1 - Math.exp(-(out ? PULL_BACK_SPEED : RETURN_SPEED) * dt));
@@ -39,7 +40,9 @@ export class ChaseCamera {
 
 		const at = (base, back, up) => base.clone().addScaledVector(this.dir, -back).setY(up);
 		const chase = at(carPos, CHASE.back, CHASE.up);
-		const wide = at(this.mid, WIDE.back + this.spread * WIDE.perSpread, WIDE.up + this.spread * WIDE.perSpread);
+		this.tight = (this.tight ?? 0) + ((close ? 1 : 0) - (this.tight ?? 0)) * ease;
+		const pull = this.spread * (WIDE.perSpread - 0.25 * this.tight);
+		const wide = at(this.mid, WIDE.back - 5 * this.tight + pull, WIDE.up - 7 * this.tight + pull);
 		const k = this.wide * this.wide * (3 - 2 * this.wide);
 		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));

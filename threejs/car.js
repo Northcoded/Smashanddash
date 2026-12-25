@@ -21,8 +21,10 @@ const DRIFT_LATERAL = 4.0;   // m/s sideways before it counts as a drift
 const DRIFT_FORWARD = 6.0;   // m/s forward before it counts as a drift
 
 export class Car {
-	constructor(scene, world, start, model) {
+	constructor(scene, world, start, model, { tune = {}, police = false } = {}) {
 		this.world = world;
+		this.tune = { ...CAR, ...tune };
+		this.police = police;
 
 		// The group follows the physics body. The body model sits inside it and leans.
 		this.group = new THREE.Group();
@@ -62,8 +64,8 @@ export class Car {
 		this.body.setEnabledRotations(false, true, false, true);
 		this.collider = world.createCollider(
 			RAPIER.ColliderDesc.cuboid(1.0, 0.3, 2.0)
-				.setMass(CAR.mass)
-				.setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD)),
+				.setMass(this.tune.mass)
+				.setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR)),
 			this.body
 		);
 
@@ -82,6 +84,20 @@ export class Car {
 		this.brakeGlow.position.set(0, 0.5, 2.6);
 		this.group.add(this.headlight, this.headlight.target, this.brakeGlow);
 
+		if (this.police) {
+			// Cruisers skip the costly headlight and carry a light bar instead.
+			this.group.remove(this.headlight, this.headlight.target, this.brakeGlow);
+			this.bar = [[0xff2222, -1], [0x2a55ff, 1]].map(([color, side]) => {
+				const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.24, 0.34), new THREE.MeshBasicMaterial({ color }));
+				bulb.position.set(side * 0.34, 1.98, 0.1);
+				const light = new THREE.PointLight(color, 0, 13, 1.7);
+				light.position.set(side * 1.2, 2.2, 0);
+				this.lean.add(bulb);
+				this.group.add(light);
+				return { bulb, light, color: new THREE.Color(color) };
+			});
+		}
+
 		// Visible headlight beams.
 		this.beamU = { strength: { value: 0 } };
 		const mat = new THREE.ShaderMaterial({
@@ -92,10 +108,10 @@ export class Car {
 		const cone = new THREE.ConeGeometry(1.25, 7.5, 24, 1, true).translate(0, -3.75, 0).rotateX(Math.PI / 2);
 		for (const x of [-0.6, 0.6]) {
 			const beam = new THREE.Mesh(cone, mat);
-			beam.position.set(x, 0.5, -1.9);
+			beam.position.set(x, 0.5, this.police ? -2.1 : -1.9);
 			this.group.add(beam);
 			const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.06), this.tailMat ??= new THREE.MeshBasicMaterial());
-			tail.position.set(x, 0.62, 1.93);
+			tail.position.set(x, 0.62, this.police ? 2.2 : 1.93);
 			this.lean.add(tail);
 		}
 	}
@@ -118,6 +134,24 @@ export class Car {
 		this.beamU.strength.value = 0.4 * night;
 		this.brakeGlow.intensity = braking ? 16 : 5 * night;
 		this.tailMat.color.setRGB(braking ? 4 : 0.5 + 1.2 * night, 0.05, 0.05);
+	}
+
+	siren(dt, night) {
+		this.flash = (this.flash ?? Math.random()) + dt * 3.2;
+		this.bar.forEach((b, i) => {
+			const on = (this.flash + i * 0.5) % 1 < 0.5;
+			b.bulb.material.color.copy(b.color).multiplyScalar(on ? 5 : 0.35);
+			b.light.intensity = on ? 22 + 34 * night : 0;
+		});
+	}
+
+	// Puts the car somewhere, at rest. A yaw of 0 faces -Z.
+	place(x, z, yaw, y = 0.3) {
+		this.body.setTranslation({ x, y, z }, true);
+		this.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+		this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+		this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+		this.sync();
 	}
 
 	// The car's forward direction on the ground. Local forward is -Z.
@@ -143,7 +177,7 @@ export class Car {
 	}
 
 	// One physics step of driving. Rapier keeps forces until they're reset, so clear last step's first.
-	update(input, dt, mass = CAR.mass) {
+	update(input, dt, mass = this.tune.mass) {
 		this.body.resetForces(true);
 		const fwd = this.forward();
 		const v = this.body.linvel();
@@ -159,27 +193,27 @@ export class Car {
 		// Ground check: a short ray straight down from the centre.
 		const t = this.body.translation();
 		const ray = new RAPIER.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
-		const hit = this.world.castRay(ray, CAR.groundRayLength, true, undefined, undefined, this.collider);
+		const hit = this.world.castRay(ray, this.tune.groundRayLength, true, undefined, undefined, this.collider);
 		this.grounded = hit !== null;
 
 		if (this.grounded) {
 			// Throttle, brake, and reverse.
 			let accel = 0;
-			if (input.up && fs < CAR.maxSpeed) accel += CAR.engineAccel;
+			if (input.up && fs < this.tune.maxSpeed) accel += this.tune.engineAccel;
 			if (input.down) {
-				if (fs > 0.5) accel -= CAR.brakeDecel;
-				else if (fs > -CAR.maxReverse) accel -= CAR.engineAccel * 0.5;
+				if (fs > 0.5) accel -= this.tune.brakeDecel;
+				else if (fs > -this.tune.maxReverse) accel -= this.tune.engineAccel * 0.5;
 			}
 			this.body.addForce({ x: fwd.x * accel * mass, y: 0, z: fwd.z * accel * mass }, true);
 		}
 
 		// Sideways grip pulls the car back in line. The handbrake drops it so the car slides.
-		const grip = input.handbrake ? CAR.driftGrip : CAR.grip;
+		const grip = input.handbrake ? this.tune.driftGrip : this.tune.grip;
 		this.body.addForce({ x: -latX * grip * mass, y: 0, z: -latZ * grip * mass }, true);
 
 		// Steering sets the turn rate directly, and only matters while moving.
 		const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
 		const turnScale = Math.max(-1, Math.min(1, fs / 6));
-		this.body.setAngvel({ x: 0, y: steer * CAR.steerRate * turnScale, z: 0 }, true);
+		this.body.setAngvel({ x: 0, y: steer * this.tune.steerRate * turnScale, z: 0 }, true);
 	}
 }
