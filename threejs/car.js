@@ -17,6 +17,18 @@ export const CAR = {
 	groundRayLength: 1.0,
 };
 
+let halo = null;
+function haloTexture() {
+	if (halo) return halo;
+	const c = document.createElement('canvas');
+	c.width = c.height = 128;
+	const g = c.getContext('2d'), G = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+	G.addColorStop(0, 'rgba(255,255,255,.95)'); G.addColorStop(0.16, 'rgba(255,255,255,.4)'); G.addColorStop(0.5, 'rgba(255,255,255,.09)'); G.addColorStop(1, 'rgba(255,255,255,0)');
+	g.fillStyle = G; g.fillRect(0, 0, 128, 128);
+	halo = new THREE.CanvasTexture(c);
+	return halo;
+}
+
 const DRIFT_LATERAL = 4.0;   // m/s sideways before it counts as a drift
 const DRIFT_FORWARD = 6.0;   // m/s forward before it counts as a drift
 
@@ -90,11 +102,11 @@ export class Car {
 			this.bar = [[0xff2222, -1], [0x2a55ff, 1]].map(([color, side]) => {
 				const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.24, 0.34), new THREE.MeshBasicMaterial({ color }));
 				bulb.position.set(side * 0.34, 1.98, 0.1);
-				const light = new THREE.PointLight(color, 0, 13, 1.7);
-				light.position.set(side * 1.2, 2.2, 0);
+				const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+				halo.position.set(side * 0.5, 2.1, 0.1);
 				this.lean.add(bulb);
-				this.group.add(light);
-				return { bulb, light, color: new THREE.Color(color) };
+				this.lean.add(halo);
+				return { bulb, halo, side, color: new THREE.Color(color) };
 			});
 		}
 
@@ -141,7 +153,9 @@ export class Car {
 		this.bar.forEach((b, i) => {
 			const on = (this.flash + i * 0.5) % 1 < 0.5;
 			b.bulb.material.color.copy(b.color).multiplyScalar(on ? 5 : 0.35);
-			b.light.intensity = on ? 22 + 34 * night : 0;
+			b.on = on;
+			b.halo.scale.setScalar(on ? 3 + 2.6 * night : 0.01);
+			b.halo.material.opacity = 0.35 + 0.4 * night;
 		});
 	}
 

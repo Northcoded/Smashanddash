@@ -20,11 +20,22 @@ export class Look {
 		scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 		scene.fog = new THREE.FogExp2(0xffffff, 0.005);
 
-		this.skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
+		this.skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, uTime: shared.uTime, uNight: shared.uNight };
 		this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
 			uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
 			vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-			fragmentShader: 'uniform vec3 top,mid,low;varying vec3 d;void main(){float h=normalize(d).y;vec3 c=mix(low,mid,smoothstep(0.,.14,h));c=mix(c,top,smoothstep(.1,.45,h));gl_FragColor=vec4(c,1.);}',
+			fragmentShader: `uniform vec3 top,mid,low,sunCol,sunDir;uniform float uTime,uNight;varying vec3 d;
+				float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+				float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+				void main(){vec3 v=normalize(d);float h=v.y;
+					vec3 c=mix(low,mid,smoothstep(0.,.14,h));c=mix(c,top,smoothstep(.1,.45,h));
+					float s=max(dot(v,sunDir),0.);
+					c+=sunCol*(pow(s,6.)*.25+pow(s,60.)*.5+smoothstep(.9975,.9985,s)*2.5)*(1.-uNight*.6);
+					vec2 p=v.xz/(h+.18)*1.6+vec2(uTime*.006,0.);
+					float cl=smoothstep(.5,.68,n1(p)*.55+n1(p*2.2)*.3+n1(p*4.7)*.15)*smoothstep(.02,.12,h);
+					c=mix(c,mix(low,vec3(1.),.45)*(1.-uNight*.75),cl*.75);
+					float st=step(.9965,h1(floor(v.xz/(h+.4)*170.)))*smoothstep(.1,.3,h)*max(0.,uNight*2.-1.);
+					gl_FragColor=vec4(c+st*(1.-cl),1.);}`,
 		}));
 		this.sky.renderOrder = -10;
 		this.sky.frustumCulled = false;
@@ -98,11 +109,16 @@ export class Look {
 			shader: {
 				name: 'WetRoad',
 				uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0 } },
-				vertexShader: 'uniform mat4 textureMatrix;varying vec4 u;varying float far;void main(){u=textureMatrix*vec4(position,1.);vec4 p=modelViewMatrix*vec4(position,1.);far=-p.z;gl_Position=projectionMatrix*p;}',
-				fragmentShader: `uniform sampler2D tDiffuse;uniform float strength;varying vec4 u;varying float far;void main(){
+				vertexShader: 'uniform mat4 textureMatrix;varying vec4 u;varying float far;varying vec2 g;void main(){g=vec2(position.x,-position.y);u=textureMatrix*vec4(position,1.);vec4 p=modelViewMatrix*vec4(position,1.);far=-p.z;gl_Position=projectionMatrix*p;}',
+				fragmentShader: `uniform sampler2D tDiffuse;uniform float strength;varying vec4 u;varying float far;varying vec2 g;
+				float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+				float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+				void main(){
 					vec2 q=u.xy/u.w;vec3 c=vec3(0.);float w=0.;
 					for(int i=-8;i<=8;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/26.-float(j*j)*.5);c+=min(texture2D(tDiffuse,q+vec2(float(j)*.0024,float(i)*.0052)).rgb,vec3(3.))*g;w+=g;}
-					gl_FragColor=vec4(c/w*strength*(1.-smoothstep(60.,150.,far)),1.);}`,
+					// Puddles mirror strongly, dry road only faintly.
+					float wet=smoothstep(.5,.6,n(g*.21)*.7+n(g*.62)*.3);
+					gl_FragColor=vec4(c/w*strength*mix(.42,1.55,wet)*(1.-smoothstep(60.,150.,far)),1.);}`,
 			},
 		});
 		m.material.transparent = true;
@@ -130,6 +146,17 @@ export class Look {
 			bulbs.setMatrixAt(i, m.makeTranslation(h.x, h.y, h.z));
 			pools.setMatrixAt(i, m.makeTranslation(h.x, 0.1, h.z));
 		});
+		// Soft cones of light hanging under each lamp at night.
+		this.coneU = { k: { value: 0 } };
+		const cones = this.cones = new THREE.InstancedMesh(new THREE.ConeGeometry(2.5, 4.7, 20, 1, true).translate(0, -2.35, 0), new THREE.ShaderMaterial({
+			uniforms: this.coneU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+			vertexShader: 'varying float t;varying vec3 n,v;void main(){t=-position.y/4.7;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+			fragmentShader: 'uniform float k;varying float t;varying vec3 n,v;void main(){float e=pow(clamp(abs(dot(n,v)),.0001,1.),2.2);gl_FragColor=vec4(vec3(1.,.72,.38)*e*pow(clamp(1.-t,.0001,1.),1.3)*k,1.);}',
+		}), heads.length);
+		heads.forEach((h, i) => cones.setMatrixAt(i, m.makeTranslation(h.x, h.y, h.z)));
+		cones.frustumCulled = false;
+		cones.layers.set(1);
+		this.scene.add(cones);
 		bulbs.frustumCulled = pools.frustumCulled = false;
 		this.bulbs = bulbs;
 		this.pools = pools;
@@ -143,7 +170,8 @@ export class Look {
 		if (on) this.dead.delete(h); else this.dead.add(h);
 		this.bulbs.setMatrixAt(i, on ? m.makeTranslation(h.x, h.y, h.z) : m.makeScale(0, 0, 0));
 		this.pools.setMatrixAt(i, on ? m.makeTranslation(h.x, 0.1, h.z) : m.makeScale(0, 0, 0));
-		this.bulbs.instanceMatrix.needsUpdate = this.pools.instanceMatrix.needsUpdate = true;
+		this.cones.setMatrixAt(i, on ? m.makeTranslation(h.x, h.y, h.z) : m.makeScale(0, 0, 0));
+		this.cones.instanceMatrix.needsUpdate = this.bulbs.instanceMatrix.needsUpdate = this.pools.instanceMatrix.needsUpdate = true;
 	}
 
 	setTime(name) {
@@ -152,6 +180,8 @@ export class Look {
 		this.skyU.top.value.setHex(t.skyTop);
 		this.skyU.mid.value.setHex(t.skyMid);
 		this.skyU.low.value.setHex(t.horizon);
+		this.skyU.sunCol.value.setHex(t.sun);
+		this.skyU.sunDir.value.set(...t.sunDir).normalize();
 		this.scene.fog.color.setHex(t.fog);
 		this.scene.fog.density = t.fogDensity;
 		this.sun.color.setHex(t.sun);
@@ -169,7 +199,8 @@ export class Look {
 		if (this.bulbs) {
 			this.bulbs.material.color.setHex(t.night ? 0xffc070 : 0xd8d8de).multiplyScalar(t.night ? 1 + 2 * t.night : 1);
 			this.pools.material.color.setHex(0xffa850).multiplyScalar(0.22 * t.night);
-			this.pools.visible = t.night > 0;
+			this.pools.visible = this.cones.visible = t.night > 0;
+			this.coneU.k.value = 0.34 * t.night;
 		}
 	}
 

@@ -217,7 +217,7 @@ async function buildStation(scene, wreck, asphalt) {
 	};
 
 	// Forecourt
-	const lot = new THREE.Mesh(new THREE.PlaneGeometry(20, 9), paint(0x5d667e, { roughness: 0.6 }));
+	const lot = new THREE.Mesh(new THREE.PlaneGeometry(20, 9), townMaterial(new THREE.MeshStandardMaterial({ color: 0x5d667e }), { road: true }));
 	lot.rotation.x = -Math.PI / 2;
 	lot.position.set(0, 0.012, -7.4);
 	lot.receiveShadow = true;
@@ -363,7 +363,7 @@ async function buildStation(scene, wreck, asphalt) {
 	return { onNight, layout };
 }
 
-function buildFarm(scene, wreck, bales, barns) {
+function buildFarm(scene, wreck, bales, barns, town) {
 	const straw = paint(0xe0b84e), roll = new THREE.CylinderGeometry(0.85, 0.85, 1.3, 14).rotateZ(Math.PI / 2).translate(0, 0.85, 0);
 	for (const [x, z, yaw] of bales) {
 		const m = new THREE.Mesh(roll, straw);
@@ -395,6 +395,7 @@ function buildFarm(scene, wreck, bales, barns) {
 		g.position.set(x, 0, z);
 		scene.add(g);
 		g.updateMatrixWorld(true);
+		(town.barns ??= []).push(g);
 		for (const silo of [false, true]) {
 			const meshes = g.children.filter((m) => (m.position.x < -5) === silo), bounds = new THREE.Box3();
 			for (const m of meshes) bounds.expandByObject(m);
@@ -424,7 +425,8 @@ export async function buildTown(scene, world, wreck) {
 		at.scale.set(p.scale[0], p.scale[1] ?? p.scale[0], p.scale[2] ?? p.scale[0]);
 		at.updateMatrix();
 		model.updateMatrixWorld(true);
-		const opts = { windows: /city-kit-(com|sub)/.test(p.name), seeThrough: !p.road && !p.cover && !/light|fence/.test(p.name) };
+		const opts = { windows: /city-kit-(com|sub)/.test(p.name), seeThrough: !p.road && !p.cover && !/light|fence/.test(p.name),
+			road: !!p.road, sway: p.trunk ? 0.0042 : p.cover ? 0.09 : /crop/.test(p.name) ? 0.045 : /bush/.test(p.name) ? 0.08 : 0 };
 		const tint = p.solid ? Math.abs(Math.sin(p.x * 12.7 + p.z * 4.1)) % 1 : 0, copies = [], parts = [];
 		const chunk = `${Math.round(p.x / CHUNK)},${Math.round(p.z / CHUNK)}`;
 		const bounds = new THREE.Box3();
@@ -454,8 +456,18 @@ export async function buildTown(scene, world, wreck) {
 		if (p.solid) {
 			wreck.addBuilding({ parts, bounds, tint, hide, show, tough: /skyscraper/.test(p.name) ? 2.2 : 1 });
 		} else {
-			const kind = p.trunk ? 'tree' : /light/.test(p.name) ? 'lamp' : /fence/.test(p.name) ? 'fence' : /bush/.test(p.name) ? 'bush' : null;
-			if (kind) wreck.addProp(kind, new THREE.Vector3(p.x, 0, p.z), p.yaw, {
+			const kind = p.trunk ? 'tree' : /light/.test(p.name) ? 'lamp' : /fence/.test(p.name) ? 'fence' : /bush/.test(p.name) ? 'bush' : /crop/.test(p.name) ? 'crop' : null;
+			if (kind === 'crop') {
+				// Crops get mown flat rather than knocked loose.
+				wreck.addCrop(p.x, p.z, /corn/.test(p.name) ? 0x86b944 : 0xe6bd4f, (flat) => {
+					for (const c of copies) {
+						const m = c.m.clone();
+						if (flat) m.scale(new THREE.Vector3(1.5, 0.09, 1.5));
+						c.batch.mesh.setMatrixAt(c.i, m);
+						c.batch.mesh.instanceMatrix.needsUpdate = true;
+					}
+				});
+			} else if (kind) wreck.addProp(kind, new THREE.Vector3(p.x, 0, p.z), p.yaw, {
 				hide, show, collider: p.trunk ? new THREE.Box3(new THREE.Vector3(p.x - 0.25, 0, p.z - 0.25), new THREE.Vector3(p.x + 0.25, 3, p.z + 0.25)) : null,
 				make: () => {
 					const g = new THREE.Group(), back = new THREE.Matrix4().makeRotationY(-p.yaw).multiply(new THREE.Matrix4().makeTranslation(-p.x, 0, -p.z));
@@ -507,6 +519,6 @@ export async function buildTown(scene, world, wreck) {
 	fixedBox(world, 0, -5, 0, 260, 5, 260);
 
 	const { onNight, layout } = await buildStation(scene, wreck, plan.asphalt);
-	buildFarm(scene, wreck, plan.bales, plan.barns);
+	buildFarm(scene, wreck, plan.bales, plan.barns, town);
 	return Object.assign(town, { cover, ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout });
 }

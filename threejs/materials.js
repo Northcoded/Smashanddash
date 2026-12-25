@@ -4,6 +4,7 @@ import * as THREE from 'three';
 // Uniforms every town material shares. look.js updates them.
 export const shared = {
 	uNight: { value: 0 },                      // 0 day, 1 night
+	uTime: { value: 0 },
 	uFocus: { value: new THREE.Vector3() },     // what the camera is looking after
 	uAhead: { value: new THREE.Vector3(0, 0, 1) }, // the way the camera faces, along the ground
 };
@@ -17,16 +18,22 @@ export const ROOFS = [0xc9573c, 0x3f8f8a, 0x53658f, 0xd99a3a, 0x4d9a63, 0x8b6472
 export const WALLS = [0xf6ead2, 0xf2d9a6, 0xcfe3ec, 0xf3cdbd, 0xd5e6cc, 0xe9e4f2, 0xe8b99a, 0xfaf6ec];
 const glslColors = (name, list) => `const vec3 ${name}[${list.length}] = vec3[](${list.map((h) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }).join(',')});`;
 
+const NOISE = `
+	float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+	float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+	// Big soft cloud shadows drifting over the map.
+	float cloud(vec2 p){p=p*.011+vec2(uTime*.012,uTime*.007);return mix(1.,.72,smoothstep(.5,.72,n2(p)*.65+n2(p*2.3)*.35)*(1.-uNight));}\n`;
+
 const cache = new Map();
-export function townMaterial(src, { windows = false, seeThrough = false, broken = false } = {}) {
-	const key = `${src.uuid}|${windows}|${seeThrough}|${broken}`;
+export function townMaterial(src, { windows = false, seeThrough = false, broken = false, sway = 0, road = false } = {}) {
+	const key = `${src.uuid}|${windows}|${seeThrough}|${broken}|${sway}|${road}`;
 	if (cache.has(key)) return cache.get(key);
 	const color = src.color.clone();
 	for (const [re, c] of PAINT) if (re.test(src.name)) { color.setHex(c); break; }
 	const m = new THREE.MeshStandardMaterial({ color, map: src.map ?? null, roughness: 0.85, metalness: 0, side: broken ? THREE.DoubleSide : THREE.FrontSide });
 	m.onBeforeCompile = (s) => {
 		Object.assign(s.uniforms, shared);
-		s.vertexShader = `varying vec3 vWorld;uniform vec3 uFocus;uniform vec3 uAhead;
+		s.vertexShader = `varying vec3 vWorld;uniform float uTime;uniform vec3 uFocus;uniform vec3 uAhead;
 			${seeThrough ? 'attribute float tall;' : ''}
 			${windows ? 'attribute float tint;varying float vTint;' : ''}\n` + s.vertexShader.replace('#include <project_vertex>', `
 			${windows ? 'vTint = tint;' : ''}
@@ -35,6 +42,13 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 				wp = instanceMatrix * wp;
 			#endif
 			wp = modelMatrix * wp;
+			${sway ? `{
+				// Bend in the wind, more toward the top, with gusts rolling across the map.
+				float gust = .55 + .45 * sin(uTime * .7 + wp.x * .03 + wp.z * .045);
+				float lift = max(wp.y, 0.) * max(wp.y, 0.) * ${sway.toFixed(4)};
+				wp.x += lift * gust * (sin(uTime * 1.9 + wp.x * .35 + wp.z * .2) + .6);
+				wp.z += lift * gust * sin(uTime * 1.5 + wp.z * .4) * .6;
+			}` : ''}
 			${seeThrough ? `
 			// Pop-up city: anything between the camera and the action squashes down out of the way.
 			#ifdef USE_INSTANCING
@@ -47,7 +61,7 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 			vWorld = wp.xyz;
 			vec4 mvPosition = viewMatrix * wp;
 			gl_Position = projectionMatrix * mvPosition;`);
-		s.fragmentShader = `uniform float uNight;varying vec3 vWorld;
+		s.fragmentShader = `uniform float uNight;uniform float uTime;varying vec3 vWorld;${NOISE}
 			${windows ? `varying float vTint;${glslColors('ROOF', ROOFS)}${glslColors('WALL', WALLS)}` : ''}\n` + s.fragmentShader;
 		if (windows) {
 			// Repaint the kit's one green roof and one grey-white wall.
@@ -62,6 +76,21 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 					float dark = (1. - pale) * (1. - green) * step(abs(c.r - c.b), .12);
 					c = mix(c, c * mix(vec3(1.), WALL[(pick / 8) % ${WALLS.length}] * 1.25, .55), dark);
 					diffuseColor.rgb = c;
+				}`);
+		}
+		s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= cloud(vWorld.xz);');
+		if (road) {
+			// Worn asphalt: grain, patched areas, darker tyre lines and hairline cracks.
+			s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+				{
+					vec2 p = vWorld.xz;
+					float asphalt = 1. - smoothstep(.28, .42, diffuseColor.r);
+					float grain = n2(p * 9.) * .5 + n2(p * 21.) * .5;
+					float patchy = n2(p * .22);
+					float crack = 1. - smoothstep(.0, .035, abs(n2(p * .55 + n2(p * 1.7) * 1.3) - .5));
+					vec3 c = diffuseColor.rgb * mix(.82, 1.12, grain) * mix(.8, 1.1, smoothstep(.3, .7, patchy));
+					c *= 1. - .4 * crack * smoothstep(.45, .65, n2(p * .13 + 4.));
+					diffuseColor.rgb = mix(diffuseColor.rgb * mix(.9, 1.03, grain), c, asphalt);
 				}`);
 		}
 		if (broken) {
@@ -85,7 +114,7 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 				diffuseColor.rgb *= 1. - .8 * glass;`);
 		}
 	};
-	m.customProgramCacheKey = () => `town${windows}${seeThrough}${broken}`;
+	m.customProgramCacheKey = () => `town${windows}${seeThrough}${broken}${sway}${road}`;
 	cache.set(key, m);
 	return m;
 }
@@ -116,14 +145,14 @@ export function grassMaterial() {
 	const m = new THREE.MeshStandardMaterial({ color: 0x7fb556, roughness: 1 });
 	m.onBeforeCompile = (s) => {
 		s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-		s.fragmentShader = `varying vec3 vW;
-			float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-			float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}\n` + s.fragmentShader.replace('#include <map_fragment>', `
+		Object.assign(s.uniforms, shared);
+		s.fragmentShader = `varying vec3 vW;uniform float uTime;uniform float uNight;${NOISE}\n` + s.fragmentShader.replace('#include <map_fragment>', `
 			float big = n2(vW.xz * .045) * .6 + n2(vW.xz * .13) * .4;
 			float fine = n2(vW.xz * 1.1);
 			float country = smoothstep(122., 135., max(abs(vW.x), abs(vW.z)));
 			diffuseColor.rgb *= mix(.9, 1.07, smoothstep(.1, .9, big)) * mix(.97, 1.03, smoothstep(.35, .65, fine));
-			diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.06, .8), country * smoothstep(.45, .9, n2(vW.xz * .03 + 9.)));`);
+			diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.06, .8), country * smoothstep(.45, .9, n2(vW.xz * .03 + 9.)));
+			diffuseColor.rgb *= cloud(vW.xz);`);
 	};
 	return m;
 }

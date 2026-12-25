@@ -1,7 +1,7 @@
 // Three.js build: scene setup, crash comedy, skids, controls and the main loop.
 import * as THREE from 'three';
 import { createPhysics } from './physics.js';
-import { buildTown, loadModel, START_POS } from './map.js';
+import { buildTown, loadModel, START_POS, isRoad, TILE } from './map.js';
 import { Car } from './car.js';
 import { Crew } from './crew.js';
 import { Effects } from './effects.js';
@@ -12,7 +12,7 @@ import { Cops } from './cops.js';
 import { Job } from './job.js';
 import { Hud } from './hud.js';
 import { Wreckage } from './destruct.js';
-import { ROOFS } from './materials.js';
+import { ROOFS, shared } from './materials.js';
 
 const STEP = 1 / 60;                 // fixed physics step, same as Godot's 60 Hz
 const CRASH_SPEED_DROP = 9.0;        // m/s lost within CRASH_WINDOW counts as a crash
@@ -103,12 +103,15 @@ const cops = new Cops(scene, world, copModel, def.police.initial_units);
 const job = new Job({ scene, def, starRules: jobs.star_rules, station: town.station, car, crew, cops, hud: new Hud() });
 town.onLamp = (i, on) => look.lampOn(i, on);
 const cars = () => [car, ...(cops.active ? cops.units.map((u) => u.car) : [])];
-wreck.onExplode = (at, radius) => wreck.explode(at, radius, cars(), crew);
+let slow = 0;   // seconds of slow motion left
+wreck.onExplode = (at, radius) => { slow = Math.max(slow, 0.55); wreck.explode(at, radius, cars(), crew); };
 wreck.onShake = (power, at) => chase.shake(power * THREE.MathUtils.clamp(1.4 - at.distanceTo(car.group.position) / 50, 0, 1));
 const PARKED = { handbrake: true };
 
 function restart() {
 	wreck.reset();
+	effects.clear();
+	slow = 0;
 	skidPos.fill(0);
 	for (const c of crew) c.putBack(car);
 	car.place(START_POS.x, START_POS.z, Math.PI);
@@ -153,6 +156,7 @@ window.addEventListener('resize', () => {
 const recent = [];   // the car's last few velocities, oldest first
 let crashCooldown = 0;
 let skidTimer = 0;
+let turf = 0;
 
 // Bits of bodywork fly off in a crash.
 const partModels = await Promise.all(['debris-door', 'debris-bumper', 'debris-tire', 'debris-plate-a', 'debris-plate-small-a', 'debris-bolt'].map((n) => loadModel(`car-kit/${n}`)));
@@ -176,6 +180,7 @@ function crash() {
 	}
 	effects.crashSparks(car.group.position);
 	chase.shake(0.9);
+	slow = 0.75;
 	scatterParts(before);
 }
 
@@ -212,6 +217,17 @@ function stepPhysics(dt) {
 			for (const x of [-0.8, 0.8, 0]) effects.drift(car.group.localToWorld(new THREE.Vector3(x, -0.2, 1.5)));
 		}
 	} else lastEdges = null;
+
+	// Off the road, the wheels throw up dirt and grass.
+	const cp = car.group.position, speed = car.horizontalSpeed();
+	if (speed > 9 && !job.robbing && !isRoad(Math.round(cp.x / TILE), Math.round(cp.z / TILE))) {
+		turf += dt;
+		if (turf > 0.05) {
+			turf = 0;
+			const v = car.body.linvel(), back = new THREE.Vector3(-v.x * 0.12, 1.5, -v.z * 0.12);
+			for (const x of [-0.8, 0.8]) effects.bits(car.group.localToWorld(new THREE.Vector3(x, 0, 1.4)), back, 1, Math.random() < 0.5 ? 0x6b4a30 : 0x5f8f42);
+		}
+	}
 }
 
 // Main loop: fixed physics steps, then visuals.
@@ -220,7 +236,13 @@ let acc = 0;
 function animate() {
 	requestAnimationFrame(animate);
 	if (window.game?.paused) return;
-	const dt = Math.min(clock.getDelta(), 0.1);
+	frame(Math.min(clock.getDelta(), 0.1));
+}
+
+function frame(real) {
+	// Big hits play out in slow motion, then ease back to full speed.
+	slow = Math.max(0, slow - real);
+	const dt = real * (1 - 0.72 * Math.min(1, slow / 0.3));
 	acc += dt;
 	while (acc >= STEP) {
 		stepPhysics(STEP);
@@ -230,6 +252,11 @@ function animate() {
 }
 
 function draw(dt) {
+	shared.uTime.value += dt;
+	// Widen the view a little with speed.
+	const wide = 38 + 7 * Math.min(1, car.horizontalSpeed() / 32) ** 2;
+	camera.fov += (wide - camera.fov) * (1 - Math.exp(-3 * dt));
+	camera.updateProjectionMatrix();
 	for (const c of crew) c.syncVisual();
 	car.animate(dt, job.robbing ? {} : input, look.t.night);
 	cops.draw(dt, look.t.night);
@@ -240,6 +267,8 @@ function draw(dt) {
 		return new THREE.Vector3(t.x, t.y, t.z);
 	});
 	chase.update(dt, car, outside, job.robbing);
+	// Barns squash out of the way like the rest of the town.
+	for (const b of town.barns) b.scale.y = THREE.MathUtils.lerp(0.3, 1, THREE.MathUtils.smoothstep(b.position.clone().sub(chase.focus).dot(chase.dir), -10, 6));
 	for (const m of town.cover) m.visible = m.boundingSphere.center.distanceTo(chase.focus) < 105 + m.boundingSphere.radius * 0.5;
 	look.update(chase.focus, chase.dir);
 	look.render();
@@ -247,6 +276,6 @@ function draw(dt) {
 animate();
 
 // Handy in the console for tuning, and used by automated checks.
-window.game = { car, crew, world, scene, renderer, stepPhysics, draw, input, look, chase, job, cops, restart, wreck, effects };
+window.game = { car, crew, world, scene, renderer, stepPhysics, draw, frame, input, look, chase, job, cops, restart, wreck, effects };
 
 document.getElementById('loading')?.remove();

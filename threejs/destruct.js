@@ -291,6 +291,12 @@ export class Wreckage {
 		this._index(p, pos.x - 1, pos.x + 1, pos.z - 1, pos.z + 1);
 	}
 
+	addCrop(x, z, color, set) {
+		const c = { crop: true, pos: new THREE.Vector3(x, 0, z), color, set, up: true };
+		this.props.push(c);
+		this._index(c, x, x, z, z);
+	}
+
 	colorOf(tint) { return this.palette?.[Math.floor(tint * this.palette.length) % this.palette.length] ?? 0xd8c8b0; }
 
 	addLoose(group, box, pos, quat, velocity, spin, { mass, own = false }) {
@@ -343,6 +349,14 @@ export class Wreckage {
 			return Math.abs(local.x) < 1 + r && Math.abs(local.z) < 1.95 + r + lead && ahead > -1.5;
 		};
 		for (const o of this.near(p, 5)) {
+			if (o.crop) {
+				if (o.up && touching(o.pos.x, o.pos.z, 0.5)) {
+					o.up = false;
+					o.set(true);
+					this.effects.bits(o.pos.clone().setY(0.8), vel, 3, o.color);
+				}
+				continue;
+			}
 			if (o.prop) {
 				if (o.up && speed > o.min && touching(o.pos.x, o.pos.z, o.radius)) { this.knock(o, vel); keep *= 1 - o.slow; }
 				continue;
@@ -375,7 +389,9 @@ export class Wreckage {
 		this.effects.explosion(at, radius);
 		this.shake(1.2, at);
 		for (const o of this.near(at, radius)) {
-			if (o.prop) {
+			if (o.crop) {
+				if (o.up && o.pos.distanceTo(at) < radius) { o.up = false; o.set(true); }
+			} else if (o.prop) {
 				const away = o.pos.clone().sub(at).setY(0), d = away.length();
 				if (o.up && d < radius) this.knock(o, away.normalize().multiplyScalar(16 * (1.2 - d / radius)));
 			} else if (o.bounds.distanceToPoint(at) < radius * 0.8) {
@@ -424,6 +440,6 @@ export class Wreckage {
 		this.loose = [];
 		this.pending = [];
 		for (const b of this.buildings) b.restore();
-		for (const p of this.props) if (!p.up) { p.up = true; p.show(); if (p.collider) p.body = this.box(p.collider); }
+		for (const p of this.props) if (!p.up) { p.up = true; if (p.crop) { p.set(false); continue; } p.show(); if (p.collider) p.body = this.box(p.collider); }
 	}
 }

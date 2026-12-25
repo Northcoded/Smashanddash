@@ -3,6 +3,44 @@
 // Each effect is a short one-shot system: a single burst at time 0, then the system is
 // removed once its particles have finished.
 import * as THREE from 'three';
+// Smoke with soft edges: solid in the middle, fading out where the surface turns away.
+function softSmoke() {
+	const m = new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0x4a4652, emissiveIntensity: 0.45, transparent: true, depthWrite: false });
+	m.onBeforeCompile = (s) => {
+		s.vertexShader = 'attribute float fade;varying float vFade;varying vec3 vL;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+			vFade = fade; vL = position;
+			vec3 q = position * 2.3 + instanceMatrix[3].xyz * .7;
+			transformed *= 1. + .16 * (sin(q.x * 2.1) + sin(q.y * 2.7 + 1.) + sin(q.z * 2.4 + 2.));`);
+		s.fragmentShader = 'varying float vFade;varying vec3 vL;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+			float rim = abs(dot(normalize(normal), normalize(vViewPosition)));
+			diffuseColor.a = smoothstep(.02, .62, rim) * vFade;
+			outgoingLight *= mix(.8, 1.08, smoothstep(-.8, .8, vL.y));
+			#include <opaque_fragment>`);
+	};
+	return m;
+}
+
+// Flames: white-yellow heart, orange body, dark red ragged edge.
+function flame() {
+	const m = new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false });
+	m.onBeforeCompile = (s) => {
+		s.vertexShader = 'varying vec3 vN;varying vec3 vE;varying vec3 vL;\n' + s.vertexShader.replace('#include <project_vertex>', `
+			vec3 q = position * 2.6 + instanceMatrix[3].xyz * 1.3;
+			transformed *= 1. + .24 * (sin(q.x * 2.3) + sin(q.y * 2.9 + 1.) + sin(q.z * 2.5 + 2.));
+			#include <project_vertex>
+			vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vE = normalize(-mvPosition.xyz); vL = q;`);
+		s.fragmentShader = 'varying vec3 vN;varying vec3 vE;varying vec3 vL;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+			float core = clamp(abs(dot(vN, vE)) + .16 * sin(vL.x * 3.1 + vL.y * 2.3) * sin(vL.z * 3.7), 0., 1.);
+			float heat = diffuseColor.g / max(diffuseColor.r, .01);   // the colour cools as the flame ages
+			vec3 hot = mix(vec3(1., .3, .02), vec3(2.1, 1.35, .42), smoothstep(.12, .5, heat));
+			vec3 edge = mix(vec3(.16, .03, .02), vec3(1.05, .24, .02), smoothstep(.12, .45, heat));
+			outgoingLight = mix(edge, hot, smoothstep(.35, .95, core)) * clamp(diffuseColor.r * 1.1, .25, 1.4);
+			diffuseColor.a = smoothstep(.08, .5, core);
+			#include <opaque_fragment>`);
+	};
+	return m;
+}
+
 import {
 	BatchedRenderer,
 	ParticleSystem,
@@ -14,7 +52,7 @@ import {
 
 const SPARK_LIFE = 0.6;   // seconds a spark lives, at most
 const PUFFS = 320;        // most smoke and dust puffs alive at once
-const FLAMES = 90;
+const FLAMES = 140;
 const CHIPS = 700;        // little bricks, leaves and splinters
 
 // A soft round sprite, so particles don't draw as hard squares.
@@ -46,10 +84,31 @@ export class Effects {
 			map,
 			blending: THREE.AdditiveBlending,
 		});
-		const ball = new THREE.IcosahedronGeometry(1, 2);
-		this.puffs = this._pool(ball, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, emissive: 0x4a4652, emissiveIntensity: 0.5 }), PUFFS, true);
-		this.fire = this._pool(ball, new THREE.MeshBasicMaterial({ fog: false }), FLAMES);
+		const ball = new THREE.IcosahedronGeometry(1, 3);
+		this.puffs = this._pool(ball, softSmoke(), PUFFS);
+		this.fire = this._pool(ball, flame(), FLAMES);
 		this.chips = this._pool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8 }), CHIPS, true);
+		this.puffs.fade = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS), 1);
+		this.puffs.mesh.geometry = ball.clone();
+		this.puffs.mesh.geometry.setAttribute('fade', this.puffs.fade);
+		this.puffs.mesh.renderOrder = 3;
+
+		// Shockwave ring, and burn marks left on the ground.
+		this.wave = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+		this.wave.visible = false;
+		scene.add(this.wave);
+		const c = document.createElement('canvas');
+		c.width = c.height = 128;
+		const g = c.getContext('2d');
+		for (let i = 0; i < 70; i++) {
+			const a = Math.random() * 7, d = Math.random() ** 0.7 * 34, R = 8 + Math.random() * 20, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d;
+			const G = g.createRadialGradient(x, y, 0, x, y, R);
+			G.addColorStop(0, 'rgba(18,14,14,.3)'); G.addColorStop(1, 'rgba(18,14,14,0)');
+			g.fillStyle = G; g.fillRect(0, 0, 128, 128);
+		}
+		this.scorchMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+		this.scorches = [];
+		this.burning = [];
 		this.flash = new THREE.PointLight(0xffa040, 0, 45, 1.4);
 		scene.add(this.flash);
 	}
@@ -122,6 +181,11 @@ export class Effects {
 		}
 	}
 
+	smokeFade() {
+		this.puffs.items.forEach((p, i) => { const u = Math.min(1, p.age / p.life); this.puffs.fade.array[i] = Math.min(1, u * 8) * (1 - u) ** 1.3 * 0.92; });
+		this.puffs.fade.needsUpdate = true;
+	}
+
 	// Little bouncing pieces.
 	bits(at, velocity, count, color) {
 		const r = () => Math.random() - 0.5, c = new THREE.Color(color);
@@ -129,6 +193,24 @@ export class Effects {
 			this._spawn(this.chips, at.clone().add(new THREE.Vector3(r(), r(), r())), velocity.clone().multiplyScalar(0.4 + Math.random() * 0.6).add(new THREE.Vector3(r() * 6, 2 + Math.random() * 4, r() * 6)),
 				0.08 + Math.random() * 0.17, 1.6 + Math.random() * 1.8, c.clone().multiplyScalar(0.75 + Math.random() * 0.5));
 		}
+	}
+
+	scorch(at, size) {
+		const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this.scorchMat);
+		m.position.set(at.x, 0.05 + this.scorches.length % 5 * 0.004, at.z);
+		m.rotation.y = Math.random() * 6;
+		this.scene.add(m);
+		this.scorches.push(m);
+		if (this.scorches.length > 24) this.scene.remove(this.scorches.shift());
+	}
+
+	// Wipes marks and fires, for a restart.
+	clear() {
+		for (const m of this.scorches) this.scene.remove(m);
+		this.scorches = [];
+		this.burning = [];
+		for (const pool of [this.puffs, this.fire, this.chips]) for (const p of pool.items) p.age = p.life;
+		this.flash.intensity = 0;
 	}
 
 	explosion(at, radius) {
@@ -143,6 +225,12 @@ export class Effects {
 		}
 		this.bits(at, new THREE.Vector3(0, 5, 0), 60, 0x4a4650);
 		for (let i = 0; i < 3; i++) this.crashSparks(at);
+		this.wave.position.copy(at).setY(0.3);
+		this.waveAge = 0;
+		this.waveSize = radius * 1.7;
+		this.scorch(at, radius * 1.5);
+		// Fires keep burning, with smoke rising off them.
+		for (let i = 0; i < 6; i++) this.burning.push({ at: at.clone().add(new THREE.Vector3(r() * radius * 0.5, 0.2, r() * radius * 0.5)).setY(0.2), left: 7 + Math.random() * 7, size: 0.4 + Math.random() * 0.5 });
 		this.flash.position.copy(at).setY(3);
 		this.flash.intensity = 260;
 	}
@@ -157,7 +245,29 @@ export class Effects {
 			return false;
 		});
 		this.batch.update(dt);
-		this.flash.intensity *= Math.exp(-7 * dt);
+		if (this.waveAge !== undefined && this.waveAge < 0.5) {
+			this.waveAge += dt;
+			const u = Math.min(1, this.waveAge / 0.5);
+			this.wave.visible = u < 1;
+			this.wave.scale.setScalar(this.waveSize * (1 - (1 - u) ** 3));
+			this.wave.material.opacity = 0.7 * (1 - u) ** 1.5;
+		}
+		let burn = 0;
+		this.burning = this.burning.filter((f) => {
+			f.left -= dt;
+			f.next = (f.next ?? 0) - dt;
+			const k = Math.min(1, f.left / 2) * f.size;
+			burn = Math.max(burn, k);
+			if (f.next <= 0) {
+				f.next = 0.07;
+				const j = () => (Math.random() - 0.5) * f.size;
+				this._spawn(this.fire, f.at.clone().add(new THREE.Vector3(j(), 0, j())), new THREE.Vector3(j(), 2.6 + Math.random() * 1.6, j()), k * (0.45 + Math.random() * 0.5), 0.4 + Math.random() * 0.25, 0xffffff);
+				if (Math.random() < 0.3) this._spawn(this.puffs, f.at.clone().setY(1.3), new THREE.Vector3(1 + j(), 3 + Math.random(), j()), k * (0.7 + Math.random() * 0.7), 2 + Math.random(), 0x4a4550);
+			}
+			return f.left > 0;
+		});
+		if (this.burning.length && this.flash.intensity < 30) this.flash.position.copy(this.burning[0].at).setY(1.6);
+		this.flash.intensity = Math.max(this.flash.intensity * Math.exp(-7 * dt), burn * (22 + Math.random() * 12));
 		const m = new THREE.Matrix4(), hot = new THREE.Color();
 		const each = (pool, step) => {
 			pool.items.forEach((p, i) => {
@@ -175,7 +285,9 @@ export class Effects {
 		};
 		// Swell fast, then shrink away.
 		const swell = (u) => Math.min(1, u * 5) * (1 + u * 0.6) * (1 - u * u);
-		each(this.puffs, (p, u) => { p.vel.multiplyScalar(1 - 1.4 * dt); return swell(u); });
+		// Smoke spreads out and thins instead of shrinking.
+		each(this.puffs, (p, u) => { p.vel.multiplyScalar(1 - 1.4 * dt); return Math.min(1, u * 6 + 0.2) * (0.8 + u * 1.1); });
+		this.smokeFade();
 		each(this.fire, (p, u) => {
 			p.vel.multiplyScalar(1 - 5 * dt);
 			// White hot, then orange, then dying red.

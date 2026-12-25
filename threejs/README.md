@@ -50,6 +50,8 @@ Everyone gets back in unbuckled.
 - Clean toy shapes and bright colours, with movie lighting: long shadows by day, lit windows, headlight beams and glossy roads at night.
 - **Chase camera:** behind and above the car, looking well up the road.
 - **Pull-back:** when anyone is out of the car, thrown out or robbing, the camera pulls back and up to fit the car and everyone outside. It returns when they're all in.
+- **Weather and wear:** wind in the trees and crops, drifting cloud shadows by day, cracked asphalt, and puddles that catch the lights.
+- **Slow motion:** big crashes and explosions slow down for a moment.
 - **Pop-up city:** buildings between the camera and the action squash down flat, then spring back up.
 
 ## Destruction
@@ -60,9 +62,12 @@ Everyone gets back in unbuckled.
 - Gas pumps explode, and take most things nearby with them.
 - Restarting the job (R) rebuilds the town.
 
-## Next: arrests
+## Next: arrests and gadgets
 
-When you crash and someone is thrown out, a cop gets out and tries to cuff them. Another player has to run over and pull them free before they're dragged to the police car. If everyone is cuffed, you're busted.
+- When you crash and someone is thrown out, a cop gets out and cuffs them. Another player has to break them free before they're dragged to the police car.
+- Anyone put in a police car is gone for the job, unless that car crashes. Then they fly out and can be picked up.
+- The aim is to get rid of the cops. You earn things to throw out of the car: oil slicks first, then stranger ones.
+- If everyone is caught, you're busted.
 
 ## Files
 

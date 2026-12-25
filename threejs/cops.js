@@ -40,6 +40,8 @@ export class Cops {
 	constructor(scene, world, model, count) {
 		this.active = false;
 		this.clock = 0;
+		// The flashing lights exist from the start, switched off, so the game doesn't stall when cops arrive.
+		this.lights = Array.from({ length: count * 2 }, () => { const l = new THREE.PointLight(0xffffff, 0, 14, 1.7); scene.add(l); return l; });
 		this.units = Array.from({ length: count }, (_, n) => {
 			const car = new Car(scene, world, new THREE.Vector3(20 * n, -40, 0), model.clone(true), { tune: COP_TUNE, police: true });
 			car.body.setEnabled(false);
@@ -172,7 +174,16 @@ export class Cops {
 	}
 
 	draw(dt, night) {
-		if (!this.active) return;
-		for (const u of this.units) { u.car.animate(dt, u.input, night); u.car.siren(dt, night); }
+		if (!this.active) { for (const l of this.lights) l.intensity = 0; return; }
+		this.units.forEach((u, n) => {
+			u.car.animate(dt, u.input, night);
+			u.car.siren(dt, night);
+			u.car.bar.forEach((b, k) => {
+				const l = this.lights[n * 2 + k];
+				l.color.copy(b.color);
+				l.position.copy(u.car.group.localToWorld(new THREE.Vector3(b.side * 1.3, 2.1, 0)));
+				l.intensity = b.on ? 24 + 34 * night : 0;
+			});
+		});
 	}
 }
