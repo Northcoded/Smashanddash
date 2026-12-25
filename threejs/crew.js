@@ -2,6 +2,7 @@
 // joined by ball joints. Seated, they're kinematic and follow the seat. Thrown, they become dynamic.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { addXray } from './xray.js';
 import { RAPIER } from './physics.js';
 import { GROUP, interactionGroups } from './groups.js';
 
@@ -78,6 +79,7 @@ export class Crew {
 
 		for (const [key, def] of Object.entries(PART_DEFS)) {
 			const mesh = dress(key, shirtColor);
+			addXray(mesh, shirtColor);
 			scene.add(mesh);
 			this.meshes[key] = mesh;
 

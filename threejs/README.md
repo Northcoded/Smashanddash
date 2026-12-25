@@ -52,6 +52,7 @@ Everyone gets back in unbuckled.
 - **Pull-back:** when anyone is out of the car, thrown out or robbing, the camera pulls back and up to fit the car and everyone outside. It returns when they're all in.
 - **Weather and wear:** wind in the trees and crops, drifting cloud shadows by day, cracked asphalt, and puddles that catch the lights.
 - **Slow motion:** big crashes and explosions slow down for a moment.
+- **Silhouettes:** crew and cars glow through anything that hides them, each in their own colour.
 - **Pop-up city:** buildings between the camera and the action squash down flat, then spring back up.
 
 ## Destruction
@@ -76,6 +77,7 @@ Everyone gets back in unbuckled.
 - `look.js`: sky, sun, road reflections, street lamps, post-processing
 - `presets.js`: day, dusk and night settings
 - `camera.js`: the chase and pull-back camera
+- `xray.js`: silhouettes for hidden crew and cars
 - `materials.js`: town materials, lit windows and the squashing buildings
 - `destruct.js`: breakable buildings, loose props and explosions
 - `map.js`: streets, gas station, farms and countryside

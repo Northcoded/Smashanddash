@@ -2,6 +2,7 @@
 // The physics body only moves through forces we apply each step, so the tuning below
 // matches the Godot numbers.
 import * as THREE from 'three';
+import { addXray } from './xray.js';
 import { RAPIER } from './physics.js';
 import { GROUP, interactionGroups } from './groups.js';
 
@@ -52,7 +53,7 @@ export class Car {
 		this.group.add(this.lean);
 		this.wheels = [];
 		model.traverse((o) => {
-			if (o.isMesh) {
+			if (o.isMesh && !o.userData.xray) {
 				o.castShadow = o.receiveShadow = true;
 				o.material = new THREE.MeshPhysicalMaterial({ map: o.material.map ?? null, roughness: 0.42, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.08 });
 			}
@@ -61,6 +62,7 @@ export class Car {
 				this.wheels.push(o);
 			}
 		});
+		addXray(model, police ? 0x3f7bff : 0xff5a3c);
 		this._addLights();
 
 		// Physics. A yaw of PI makes the car face +Z, as in the Godot version.
