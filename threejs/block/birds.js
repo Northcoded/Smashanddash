@@ -27,9 +27,11 @@ function bird() {
 
 export class Birds {
 	// perches: lists of places a flock can sit, each [{ x, y, z, yaw }, ...]
-	constructor(scene, perches, flocks, size) {
+	// sizes: how many birds in each little group
+	constructor(scene, perches, sizes) {
 		this.perches = perches;
-		const n = flocks * size, geo = bird();
+		const flocks = sizes.length, n = sizes.reduce((a, b) => a + b, 0), geo = bird();
+		let slot = 0;
 		this.act = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);   // wing beat, wings open, pecking
 		geo.setAttribute('act', this.act);
 		const wings = `attribute vec2 part;attribute vec3 act;varying float vS;
@@ -48,10 +50,10 @@ export class Birds {
 		const spare = perches.map((_, i) => i).sort(() => Math.random() - 0.5);
 		this.flocks = Array.from({ length: flocks }, (_, f) => {
 			const at = spare.pop(), crow = f % 4 === 3;
-			const birds = Array.from({ length: size }, (_, k) => {
-				const i = f * size + k, c = new THREE.Color(crow ? 0x15161c : [0x6d7480, 0x8a8f98, 0x565c68, 0xb9b6ae, 0x7a6a5e][Math.floor(Math.random() * 5)]);
+			const birds = Array.from({ length: sizes[f] }, () => {
+				const i = slot++, c = new THREE.Color(crow ? 0x15161c : [0x6d7480, 0x8a8f98, 0x565c68, 0xb9b6ae, 0x7a6a5e][Math.floor(Math.random() * 5)]);
 				mesh.setColorAt(i, c);
-				return { i, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, bank: 0, open: 0, beat: Math.random() * 6, peck: 0, next: Math.random() * 4, wait: -1, up: false, size: (crow ? 1.75 : 1.4) * (0.92 + Math.random() * 0.16), spin: Math.random() < 0.5 ? -1 : 1, r: 5 + Math.random() * 7, high: 1.5 + Math.random() * 4 };
+				return { i, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, bank: 0, open: 0, beat: Math.random() * 6, peck: 0, next: Math.random() * 4, wait: -1, up: false, size: (crow ? 0.95 : 0.72) * (0.92 + Math.random() * 0.16), spin: Math.random() < 0.5 ? -1 : 1, r: 5 + Math.random() * 7, high: 1.5 + Math.random() * 4 };
 			});
 			const flock = { at, birds, air: 0, home: new THREE.Vector3() };
 			this._seat(flock, at);
@@ -76,7 +78,7 @@ export class Birds {
 	startle(x, z, reach) {
 		for (const f of this.flocks) {
 			if (f.air > 0 || Math.hypot(f.home.x - x, f.home.z - z) > reach) continue;
-			f.air = 7 + Math.random() * 5;
+			f.air = 9 + Math.random() * 8;
 			f.centre = f.home.clone();
 			// The nearest one goes first and the rest follow in a ripple
 			for (const b of f.birds) { b.wait = 0.02 + Math.hypot(b.pos.x - x, b.pos.z - z) * 0.022 + Math.random() * 0.14; b.from = [x, z]; }

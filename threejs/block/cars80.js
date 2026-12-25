@@ -79,7 +79,7 @@ function decal(text,w,h,fg,bg){const c=document.createElement('canvas');c.width=
 
 // Paint that has lived: shut lines between the panels, dust along the sills, road dirt behind the wheels, faded roof.
 const LINES={sedan:[1.0,-.28,-1.2],coupe:[.95,-.72,-1.3],wagon:[1.0,-.28,-1.2],cruiser:[1.0,-.28,-1.2]};
-export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind];m.onBeforeCompile=h=>{h.uniforms.uWet=world.uWet;h.uniforms.uTime=world.uTime;h.vertexShader='varying vec3 vO;varying vec3 vNO;varying float vId;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vNO=normal;vId=0.;\n#ifdef USE_INSTANCING\nvId=fract(sin(float(gl_InstanceID)*12.9)*437.5);\n#endif');
+export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind];m.onBeforeCompile=h=>{h.uniforms.uWet=world.uWet;h.uniforms.uTime=world.uTime;h.vertexShader='varying vec3 vO;varying vec3 vNO;varying float vId;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vNO=normal;vId=0.;\n#ifdef USE_INSTANCING\nvId=dentA.y;\n#endif');
  h.fragmentShader=`varying vec3 vO;varying vec3 vNO;varying float vId;float grime;
  uniform float uWet,uTime;float ph(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y);}
  float seam(float a,float b){float w=max(fwidth(a),.004);return 1.-smoothstep(.004,.004+w*1.2,abs(a-b));}\n`+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -139,12 +139,22 @@ export function car80(kind,color,{number='',crew=null}={}){
 // Many cars at once: each part of each model is drawn for every car together.
 const NONE=new THREE.Matrix4().makeScale(0,0,0);
 export class Fleet{
- constructor(scene,list){this.lots={};this.list=list;
-  for(const c of list)(this.lots[c.kind]??=[]).push(c);
-  for(const[kind,l]of Object.entries(this.lots)){const G=cache[kind]??=parts(kind),M=materials(kind),meshes=[];const dents=['dentA','dentB'].map(()=>new THREE.InstancedBufferAttribute(new Float32Array(l.length*4),4));for(const[k,g0]of[...Object.entries(G),['driver',riders(kind,[{top:0x3c4654}])]]){const geo=g0.clone();geo.setAttribute('dentA',dents[0]);geo.setAttribute('dentB',dents[1]);const m=new THREE.InstancedMesh(geo,k==='driver'?riderM:M[k],l.length);m.userData.driver=k==='driver';m.castShadow=['paint','tyre','two'].includes(k);if(k==='glass')m.renderOrder=2;m.receiveShadow=true;m.frustumCulled=false;if(k==='paint'){l.forEach((c,i)=>m.setColorAt(i,new THREE.Color(c.color)))}if(['bolt','plate','rubber','seat','driver'].includes(k))m.layers.set(1);scene.add(m);meshes.push(m)}l.forEach((c,i)=>{c.meshes=meshes;c.i=i;c.dents=dents})}
+ constructor(scene,list){this.lots=[];this.list=list;const by={};for(const c of list){(by[c.kind]??=[]).push(c);c.matrix=new THREE.Matrix4();c.paint=new THREE.Color(c.color);c.d=new Float32Array(8)}
+  const block=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+  for(const[kind,l]of Object.entries(by)){const G=cache[kind]??=parts(kind),K=KINDS[kind],M=materials(kind),n=l.length,at=(s)=>new THREE.InstancedBufferAttribute(new Float32Array(n*s),s).setUsage(THREE.DynamicDrawUsage);
+   const lot={l,mat:at(16),near:at(16),col:at(3),a:at(4),b:at(4),big:[],small:[],drivers:null};l.forEach((c,i)=>{c.d[1]=(i*.618+kind.length*.37)%1});
+   const b=(w,h,d,x,y,z)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z),shade=mergeGeometries([b(1.66,.46,K.L-.22,0,.58,0),b(1.30,K.H-K.deck+.10,(K.base[0]-K.base[1])*.78,0,(K.H+K.deck)/2-.08,(K.base[0]+K.base[1])/2),...[1.52,-1.42].flatMap(z=>[-.79,.79].map(x=>b(.2,.5,.5,x,.27,z)))]);
+   const add=(k,g0,m,small)=>{const geo=g0.clone();geo.setAttribute('dentA',lot.a);geo.setAttribute('dentB',lot.b);const o=new THREE.InstancedMesh(geo,m,1);o.instanceMatrix=k==='driver'?lot.near:lot.mat;o.receiveShadow=k!=='shade';o.castShadow=k==='shade';o.frustumCulled=false;if(k==='paint')o.instanceColor=lot.col;if(k==='glass')o.renderOrder=2;if(small)o.layers.set(1);scene.add(o);(k==='driver'?(lot.drivers=[o],[]):small?lot.small:lot.big).push(o)};
+   for(const[k,g]of Object.entries(G))add(k,g,M[k],['bolt','plate','rubber','seat','chrome','amber'].includes(k));
+   add('driver',riders(kind,[{top:0x3c4654}]),riderM,true);add('shade',shade,block);
+   const meshes=[...lot.big,...lot.small,...lot.drivers];l.forEach(c=>{c.meshes=meshes});this.lots.push(lot)}
  }
  // at: where on the car it was hit. deep 0 to .4
- dent(c,at,deep){const[a,b]=c.dents;b.setXYZW(c.i,a.getX(c.i),0,a.getZ(c.i),a.getW(c.i));a.setXYZW(c.i,at.x,0,at.z,deep);a.needsUpdate=b.needsUpdate=true}
- repair(){for(const l of Object.values(this.lots))for(const d of l[0].dents){d.array.fill(0);d.needsUpdate=true}}
- set(c,matrix){for(const m of c.meshes){m.setMatrixAt(c.i,m.userData.driver&&(!c.lane||c.off)?NONE:matrix);m.instanceMatrix.needsUpdate=true}}
+ dent(c,at,deep){const d=c.d;d[4]=d[0];d[6]=d[2];d[7]=d[3];d[0]=at.x;d[2]=at.z;d[3]=deep}
+ repair(){for(const c of this.list)for(const i of[0,2,3,4,6,7])c.d[i]=0}
+ set(c,matrix){c.matrix.copy(matrix)}
+ // Packs the cars worth drawing to the front, nearest first; small trim only on the closest
+ sync(seen,x,z){for(const lot of this.lots){const v=[];for(const c of lot.l){const e=c.matrix.elements,d=Math.hypot(e[12]-x,e[14]-z);if(seen(e[12],.7,e[14],3,d))v.push([d,c])}v.sort((p,q)=>p[0]-q[0]);let small=0,dr=0;
+   v.forEach(([d,c],i)=>{c.matrix.toArray(lot.mat.array,i*16);c.paint.toArray(lot.col.array,i*3);lot.a.array.set(c.d.subarray(0,4),i*4);lot.b.array.set(c.d.subarray(4),i*4);if(d<48)small=i+1;if(d<60&&c.lane&&!c.off)c.matrix.toArray(lot.near.array,dr++*16)});
+   for(const a of[lot.mat,lot.col,lot.a,lot.b,lot.near])a.needsUpdate=true;for(const m of lot.big){m.count=v.length;m.visible=v.length>0}for(const m of lot.small){m.count=small;m.visible=small>0}lot.drivers[0].count=dr;lot.drivers[0].visible=dr>0}}
 }

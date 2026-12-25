@@ -280,6 +280,7 @@ export class Effects {
 				} else m.makeScale(0, 0, 0);
 				pool.mesh.setMatrixAt(i, m);
 			});
+			pool.mesh.visible = pool.items.some((p) => p.age < p.life);
 			pool.mesh.instanceMatrix.needsUpdate = true;
 			pool.mesh.instanceColor.needsUpdate = true;
 		};

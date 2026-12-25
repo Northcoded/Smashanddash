@@ -26,7 +26,7 @@ export class Look {
 		this.skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, uTime: shared.uTime, uNight: shared.uNight };
 		this.sky = new THREE.Mesh(new THREE.SphereGeometry(760, 24, 16), new THREE.ShaderMaterial({
 			uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
-			vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+			vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
 			fragmentShader: `uniform vec3 top,mid,low,sunCol,sunDir;uniform float uTime,uNight;varying vec3 d;
 				float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 				float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
@@ -70,8 +70,11 @@ export class Look {
 			// Contact shadows. Reads the main pass's depth, so the scene isn't drawn twice.
 			const ao = this.ao = new GTAOPass(scene, camera, size.x, size.y);
 			ao.setGBuffer(c.readBuffer.depthTexture);
-			ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.1, thickness: 1.6, scale: 1.45, samples: 24 });
-			ao.updatePdMaterial({ lumaPhi: 40, depthPhi: 2, normalPhi: 3, radius: 14, radiusExponent: 1, rings: 3, samples: 24 });   // smooth enough that no speckle survives
+			ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.1, thickness: 1.6, scale: 1.45, samples: 16 });
+			ao.updatePdMaterial({ lumaPhi: 40, depthPhi: 2, normalPhi: 3, radius: 14, radiusExponent: 1, rings: 3, samples: 16 });   // smooth enough that no speckle survives
+			const full = ao.setSize.bind(ao);   // worked out at half size, then smoothed back up
+			ao.setSize = (w, h) => full(w >> 1, h >> 1);
+			ao.setSize(size.x, size.y);
 			ao.blendIntensity = 1;
 			c.addPass(ao);
 		}

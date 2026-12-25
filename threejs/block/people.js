@@ -15,10 +15,10 @@ function piece(geo, slot, limb = 0) {
 	g.setAttribute('part', new THREE.Float32BufferAttribute(new Array(n).fill([slot, limb]).flat(), 2));
 	return g;
 }
-const lathe = (pts, sx, sz, seg = 14) => new THREE.LatheGeometry(pts.map(([r, y]) => V(r, y)), seg).scale(sx, 1, sz);
+const lathe = (pts, sx, sz, seg = 10) => new THREE.LatheGeometry(pts.map(([r, y]) => V(r, y)), seg).scale(sx, 1, sz);
 const tube = (r0, r1, y0, y1, x, z = 0) => {
 	const h = y0 - y1, pts = [[0.001, y1 - r1 * 0.6], [r1 * 0.75, y1 - r1 * 0.35], [r1, y1], [(r0 + r1) / 2 * 1.04, y1 + h * 0.5], [r0, y0], [r0 * 0.75, y0 + r0 * 0.4], [0.001, y0 + r0 * 0.6]];
-	return lathe(pts, 1, 1, 9).translate(x, 0, z);
+	return lathe(pts, 1, 1, 7).translate(x, 0, z);
 };
 
 function body(kind) {
@@ -134,7 +134,8 @@ export class People {
 				this.list.push({ mesh, gait, i, r, u: Math.random() * loop, loop, dir: Math.random() < 0.5 ? 1 : -1, off: (Math.random() - 0.5) * 1.9, size: 0.94 + Math.random() * 0.12, pace: 1.1 + Math.random() * 0.6, idle: Math.random() < 0.22,
 					stride: Math.random() * 6, pos: new THREE.Vector3(), yaw: Math.random() * 6, vel: null, dodge: new THREE.Vector3(), down: 0, tip: 0, roll: 0, flail: 0 });
 			}
-			return { mesh, gait };
+			const packs = ['cTop', 'cLegs', 'cSkin', 'cHair', 'cShoe', 'cInner', 'life'].map((k) => geo.getAttribute(k)).map((a) => ({ a, src: a.array.slice() }));
+			return { mesh, gait, packs, list: this.list.filter((p) => p.mesh === mesh) };
 		});
 		this.y = y;
 		this.update(0, []);
@@ -206,9 +207,19 @@ export class People {
 			p.k = (p.k ?? stride) + (stride - (p.k ?? stride)) * Math.min(1, dt * 8);
 			e.set(p.tip, p.yaw, 0);
 			m.compose(p.pos, q.setFromEuler(e), s.setScalar(p.size));
-			p.mesh.setMatrixAt(p.i, m);
-			p.gait.setXYZ(p.i, p.stride, p.k, p.flail);
+			(p.m ??= new THREE.Matrix4()).copy(m);
 		}
-		for (const { mesh, gait } of this.groups) { mesh.instanceMatrix.needsUpdate = true; gait.needsUpdate = true; }
+		for (const { mesh, gait, packs, list } of this.groups ?? []) {
+			let n = 0;
+			for (const p of list) {
+				if (this.seen && !this.seen(p.pos.x, 1, p.pos.z, 1.6)) continue;
+				mesh.setMatrixAt(n, p.m); gait.setXYZ(n, p.stride, p.k, p.flail);
+				for (const { a, src } of packs) { const s = a.itemSize; for (let j = 0; j < s; j++) a.array[n * s + j] = src[p.i * s + j]; }
+				n++;
+			}
+			mesh.count = n; mesh.visible = n > 0;
+			mesh.instanceMatrix.needsUpdate = gait.needsUpdate = true;
+			for (const { a } of packs) a.needsUpdate = true;
+		}
 	}
 }

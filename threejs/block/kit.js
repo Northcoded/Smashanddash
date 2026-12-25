@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { townMaterial, shared, NOISE, TOGETHER, HAZE } from '../materials.js';
 
-const A = new URL('./assets/', import.meta.url).href, CELL = 40;
+const A = new URL('./assets/', import.meta.url).href, CELL = 58;
 shared.uWet = { value: 1 };                          // 0 dry, 1 soaked
 shared.uStreet = { value: null }; shared.uLive = { value: 0 };   // the street, photographed from the car
 shared.uHole = { value: new THREE.Vector4() };       // see cutaway() below
@@ -30,18 +30,20 @@ const glowUp=(m,k)=>{m.onBeforeCompile=h=>{h.uniforms.uNight=shared.uNight;h.fra
 const poolTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),G=g.createRadialGradient(64,64,0,64,64,64);G.addColorStop(0,'#fff');G.addColorStop(.25,'#8a8a8a');G.addColorStop(.6,'#242424');G.addColorStop(1,'#000');g.fillStyle=G;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
 const poolM=glowUp(new THREE.MeshBasicMaterial({map:poolTex,color:0xff9c48,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'uNight*.62'),roofLampM=glowUp(new THREE.MeshBasicMaterial({color:0xffc88a}),'(.25+3.*uNight)');
 const skyM=new THREE.MeshStandardMaterial({color:0x5d6468,roughness:.25,emissive:0xffb765,emissiveIntensity:1});skyM.onBeforeCompile=h=>{h.uniforms.uNight=shared.uNight;h.fragmentShader='uniform float uNight;\n'+h.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=uNight*.85;')};skyM.customProgramCacheKey=()=>'skylight';
-const INFO={asphalt:4.04,walk:3.4,brickR:1.5,brickA:3,brickP:1.8,plaster:3,stucco:2.6,panel:3,conc:3.6,roof:2.6,b1:.85,b2:3,b3:1.5,b4:1.5,b5:1.5,b6:3,p1:3,p2:3,p3:3,p4:3,c1:3},TX={},tl=new THREE.TextureLoader();
+// A crack of a real width in metres: thins to a faint line in the distance instead of staying fat
+const HAIR='float hair(float f,float w){float px=max(length(fwidth(vW.xz)),.002),d=abs(f)/max(fwidth(f),1e-5)*px*.7,k=max(w*.5,px*.55);return min(1.,w*.5/(px*.55))*(1.-smoothstep(k*.6,k*1.5,d));}\n';
+const INFO={asphalt:4.04,walk:3.4,brickR:1.5,brickA:3,brickP:1.8,plaster:3,stucco:2.6,panel:3,conc:3.6,roof:2.6,b1:1.2,b2:1.45,b3:1.5,b4:.9,b5:1.5,b6:1.2,p1:3,p2:3,p3:3,p4:3,c1:3},TX={},tl=new THREE.TextureLoader();
 await Promise.all(Object.keys(INFO).flatMap(k=>['d','n','r'].map(async c=>{const t=await tl.loadAsync(A+k+'_'+c+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;if(c==='d')t.colorSpace=THREE.SRGBColorSpace;t.repeat.setScalar(3/INFO[k]);TX[k+c]=t})));
 const real=(m,k,bump=1)=>{m.normalMap=TX[k+'n'];m.normalScale=new THREE.Vector2(bump,bump);m.roughnessMap=TX[k+'r'];m.roughness=1;return m};
 const PB={};const pbr=(k,tint=0xffffff,gain=1.6)=>PB[k+tint+gain]??=real(townMaterial(new THREE.MeshStandardMaterial({color:new THREE.Color(tint).multiplyScalar(gain),map:TX[k+'d']})),k,1.3);
 // ground: real surface, broken up at large scale so it never looks tiled, plus the baked shade and light
-const ground=(k,tint,gain,wear)=>{const m=real(new THREE.MeshStandardMaterial({color:new THREE.Color(tint).multiplyScalar(gain),map:TX[k+'d']}),k,1);m.onBeforeCompile=h=>{Object.assign(h.uniforms,shared);h.vertexShader='varying vec3 vW;\n'+h.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');h.fragmentShader='varying vec3 vW;uniform float uTime;uniform float uNight;uniform float uWet;'+NOISE+TOGETHER+h.fragmentShader.replace('#include <map_fragment>',`vec4 ta=texture2D(map,vMapUv),tb=texture2D(map,vMapUv.yx*.37+.31);diffuseColor.rgb*=mix(ta.rgb,tb.rgb,.35);
+const ground=(k,tint,gain,wear)=>{const m=real(new THREE.MeshStandardMaterial({color:new THREE.Color(tint).multiplyScalar(gain),map:TX[k+'d']}),k,1);m.onBeforeCompile=h=>{Object.assign(h.uniforms,shared);h.vertexShader='varying vec3 vW;\n'+h.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');h.fragmentShader='varying vec3 vW;uniform float uTime;uniform float uNight;uniform float uWet;'+NOISE+TOGETHER+HAIR+h.fragmentShader.replace('#include <map_fragment>',`vec4 ta=texture2D(map,vMapUv),tb=texture2D(map,vMapUv.yx*.37+.31);diffuseColor.rgb*=mix(ta.rgb,tb.rgb,.35);
  float a1=n2(vW.xz*.11),a2=n2(vW.xz*vec2(.9,.16)+7.),a3=n2(vW.xz*.45+3.);diffuseColor.rgb*=mix(.76,1.18,a1)*mix(.86,1.1,a3);
  ${wear?`float lane=abs(fract((abs(vW.x))/3.4)-.5);diffuseColor.rgb*=1.-.26*smoothstep(.34,.14,abs(lane-.22))*mix(.5,1.,a2)*step(abs(vW.x),6.8);float oil=smoothstep(.12,.0,lane-.38+.0)*0.;
- float crack=1.-smoothstep(0.,.022,abs(n2(vW.xz*.42+n2(vW.xz*1.9)*.7)-.5));diffuseColor.rgb*=1.-.55*crack*smoothstep(.5,.62,n2(vW.xz*.09+4.));`:`float gum=step(.985,h2(floor(vW.xz*5.)))*smoothstep(.45,.2,length(fract(vW.xz*5.)-.5));diffuseColor.rgb*=1.-.4*gum;`}
- float pud=smoothstep(.545,.70,n2(vW.xz*vec2(.42,.12))*.50+n2(vW.xz*vec2(1.15,.42))*.38+n2(vW.xz*3.1)*.12)*step(vW.y,.12)*uWet;vec2 pc=floor(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.))),pf=fract(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.)));float pid=h2(pc);float seam=(1.-smoothstep(.012,.03,min(min(pf.x,1.-pf.x)*1.,min(pf.y,1.-pf.y)*2.)))*step(.45,pid);diffuseColor.rgb*=mix(1.,mix(.6,1.35,h2(pc+9.)),step(.45,pid)*.8);diffuseColor.rgb*=1.-.6*seam;diffuseColor.rgb*=mix(1.,.62,uWet)*mix(1.,.34,pud);
- vec2 ck=vW.xz*1.5+n2(vW.xz*3.)*.5,ci=floor(ck);float d1=9.,d2=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 q=ci+vec2(a,b),w=q+vec2(h2(q),h2(q+17.))-ck;float e=dot(w,w);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}
- float worn=smoothstep(.56,.68,n2(vW.xz*.13+11.)*.6+n2(vW.xz*.7)*.4);diffuseColor.rgb*=1.-worn*(.16+.6*(1.-smoothstep(.0,.07,sqrt(d2)-sqrt(d1))))*${wear?'1.':'.25'};
+ float crack=hair(n2(vW.xz*.42+n2(vW.xz*1.9)*.7)-.5,.022);diffuseColor.rgb*=1.-.75*crack*smoothstep(.5,.62,n2(vW.xz*.09+4.));`:`float gum=step(.985,h2(floor(vW.xz*5.)))*smoothstep(.45,.2,length(fract(vW.xz*5.)-.5));diffuseColor.rgb*=1.-.4*gum;`}
+ float pud=smoothstep(.545,.70,n2(vW.xz*vec2(.42,.12))*.50+n2(vW.xz*vec2(1.15,.42))*.38+n2(vW.xz*3.1)*.12)*step(vW.y,.12)*uWet;vec2 pc=floor(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.))),pf=fract(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.)));float pid=h2(pc);float jd=min(min(pf.x,1.-pf.x)/.26,min(pf.y,1.-pf.y)/.13),jp=max(length(fwidth(vW.xz)),.002);float seam=min(1.,.02/(jp*.7))*(1.-smoothstep(max(.014,jp*.5),max(.026,jp),jd))*step(.45,pid);diffuseColor.rgb*=mix(1.,mix(.6,1.35,h2(pc+9.)),step(.45,pid)*.8);diffuseColor.rgb*=1.-.6*seam;diffuseColor.rgb*=mix(1.,.62,uWet)*mix(1.,.34,pud);
+ vec2 ck=vW.xz*3.1+n2(vW.xz*5.)*.45,ci=floor(ck);float d1=9.,d2=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 q=ci+vec2(a,b),w=q+vec2(h2(q),h2(q+17.))-ck;float e=dot(w,w);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}
+ float worn=smoothstep(.56,.68,n2(vW.xz*.13+11.)*.6+n2(vW.xz*.7)*.4);diffuseColor.rgb*=1.-worn*(.14+.8*hair(sqrt(d2)-sqrt(d1),.014))*${wear?'1.':'.25'};
  float stain=smoothstep(.62,.78,n2(vW.xz*.55+31.));diffuseColor.rgb*=1.-.3*stain;
  diffuseColor.rgb*=1.-.62*texture2D(uContact,mapUv(vW)).r;totalEmissiveRadiance+=(diffuseColor.rgb*.9+.012)*spill(vW)*2.1+pud*spill(vW)*spill(vW)*.62*mix(.3,1.5,n2(vW.xz*vec2(3.,.9)));`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor=mix(mix(roughnessFactor,roughnessFactor*.52,uWet),.07,pud);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+'normal=normalize(mix(normal,normalize(vNormal),pud*.92));').replace('#include <fog_fragment>',HAZE('vW'))};return m};
 const M={};const mat=(color,map=null,o={})=>typeof map==='string'?pbr(map,color,o.gain??1.6):M[color+'|'+(map?.uuid??'')+JSON.stringify(o)]??=townMaterial(new THREE.MeshStandardMaterial({color,map}),o);
@@ -73,6 +75,7 @@ let building=function(x0,x1,z0,z1,floors,style,o={}){
   const at=(u,out,y)=>[fx+t.x*u+f.x*out,y,fz+t.z*u+f.z*out];
   for(let k=1;k<floors;k++){const y=G+(k-.5)*F+.25;
    for(let i=0;i<bays;i++){const u=-len/2+(i+.5)*bw;
+    if(o.plain||floors>8){inst('tp',pane,win.frame,...at(u,.02,y),ry,win.w+.24,win.h+.24);inst('g',pane,glassM,...at(u,.07,y),ry,win.w,win.h);continue}
     inst('g',pane,glassM,...at(u,.02,y),ry,win.w,win.h);
     for(const s of[-1,1]){inst('t',unit,win.frame,...at(u+s*win.w/2,.05,y),ry,.12,win.h+.2,.2);inst('t',unit,win.frame,...at(u,.05,y+s*win.h/2),ry,win.w+.2,.12,.2)}
     if(win.w>1.6)inst('t',unit,win.frame,...at(u,.04,y),ry,.08,win.h,.12);
@@ -188,7 +191,7 @@ export function flush(cut){
  for(const{m,cast,l}of Object.values(lots)){const o=new THREE.Mesh(mergeGeometries(l),m);o.castShadow=cast;o.receiveShadow=true;stage.add(o);if(cut)cutaway(m)}
  for(const[key,{geo,m,l,name}]of Object.entries(bag)){const k=new THREE.InstancedMesh(geo,m,l.length),o=new THREE.Object3D();l.forEach(([x,y,z,ry,a,b,c],i)=>{o.position.set(x,y,z);o.rotation.y=ry;o.scale.set(a,b,c);o.updateMatrix();k.setMatrixAt(i,o.matrix)});k.computeBoundingSphere();const fine=name.startsWith('kit:window');const mid=k.boundingSphere.center,out=Math.abs(mid.x)>78||Math.abs(mid.z)>98;k.castShadow=geo!==pane&&!name.startsWith('kit:')&&!m.transparent&&!out;if(out&&geo===unit)k.layers.set(1);k.receiveShadow=true;
   // small scanned parts: left out of puddle reflections, and hidden far away
-  if(name.startsWith('kit:')||['drip','soot','pap'].includes(name)){k.layers.set(1);details.push([k,fine||name==='drip'?52:85])}
+  if(name.startsWith('kit:')||['drip','soot','pap'].includes(name)){k.layers.set(1);details.push([k,fine||name==='drip'?46:74])}
   stage.add(k);if(cut)cutaway(m);delete bag[key]}}
 export function cull(at){for(const[m,far]of details){const c=m.boundingSphere;m.visible=Math.hypot(c.center.x-at.x,c.center.z-at.z)<far+c.radius}}
 export {R,pick,boxes,trunks,lights,signs,put,box,wall,inst,unit,pane,mat,darkM,metalM,fabric,S,building,ground,wallMat,decalM,cv,tags,uvFix,pbr};

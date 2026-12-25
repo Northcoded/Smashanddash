@@ -7,7 +7,6 @@ import { Look } from '../look.js';
 import { TIMES } from '../presets.js';
 import { shared, NOISE, TOGETHER } from '../materials.js';
 import { bakeContact, bakeGlow } from '../ground.js';
-import { Air } from '../life.js';
 import { buildSigns } from './signs.js';
 import { Effects } from '../effects.js';
 import { Car } from '../car.js';
@@ -19,6 +18,7 @@ import { car80, Fleet, materials, kinds } from './cars80.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
 import { Birds } from './birds.js';
+import { Rain } from './rain.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S, building } = K;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
@@ -35,7 +35,9 @@ for (const [k, , t] of LOOKS) TIMES[k] = t;
 
 // ---- Setting up
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
-renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
+const SHARPEST = low ? 1 : Math.min(devicePixelRatio, 1.5);
+let sharp = Math.min(SHARPEST, 1.25);
+renderer.setPixelRatio(sharp);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -317,7 +319,7 @@ Object.assign(copLight[0].shadow.camera, { near: .3, far: 26 }); copLight[0].sha
 // In high detail the two nearest street lamps throw real shadows
 const lampSpots = [0, 1].map(() => { const l = new THREE.SpotLight(0xffb45e, 0, 24, 1.2, .55, 1.5); Object.assign(l.shadow.camera, { near: 1, far: 24 }); l.shadow.mapSize.setScalar(1024); l.shadow.bias = -.0006; l.shadow.normalBias = .07; scene.add(l, l.target); return l; });
 car.headlight.position.set(0, .5, -2.75); car.headlight.shadow.mapSize.setScalar(1024); Object.assign(car.headlight.shadow.camera, { near: .4, far: 34 }); car.headlight.shadow.bias = -.003; car.headlight.shadow.normalBias = .10;
-const mist = new Mist(scene);
+const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
 
 // ---- People, signs, light
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84);
@@ -346,7 +348,7 @@ const perches = [];
 		perches.push(Array.from({ length: n }, (_, i) => { const u = (i + 2) / (n + 3); return { x: x0 + (x1 - x0) * u - ox * .12, y: b.max.y + 1.2, z: z0 + (z1 - z0) * u - oz * .12, yaw: Math.atan2(ox, oz) }; }));
 	}
 }
-const birds = new Birds(scene, perches, low ? 9 : 17, 9);
+const birds = new Birds(scene, perches, [5, 3, 1, 4, 2]);
 K.flush(false);
 props.build();
 buildSigns(scene, K.signs, K.cutaway);
@@ -358,8 +360,7 @@ paintGlow();
 look.addLamps(heads);
 look.addRoadReflections([...[-AX, AX].map((x) => [x, 0, 2 * H, 300]), ...[-SZ, SZ].flatMap((z) => [[0, z, 2 * (AX - H), 2 * H], [-AX - H - 40, z, 80, 2 * H], [AX + H + 40, z, 80, 2 * H]])]);
 if (look.mirror) { const f = look.mirror.material; f.fragmentShader = f.fragmentShader.replace(/float wet=smoothstep\([^;]*;/, 'float wet=smoothstep(.545,.70,n(g*vec2(.42,.12))*.50+n(g*vec2(1.15,.42))*.38+n(g*3.1)*.12);').replace('mix(.42,1.55,wet)', 'mix(.20,1.05,wet)'); }
-const air = new Air(scene);
-air.splash.material.vertexShader = air.splash.material.vertexShader.replace('(.15+t*.75)', '(.06+t*.26)');
+if (look.mirror) rain.ripple(look.mirror);
 
 // Skid marks: one strip per rear wheel
 const SK = 1400, skPos = new Float32Array(SK * 18), skG = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(skPos, 3));
@@ -389,7 +390,7 @@ scene.add(beam);
 let lookAt = -1, high = false;
 const pmrem = new THREE.PMREMGenerator(renderer), SIZE = low ? 128 : 256;
 // Two copies of the street in the round: one being photographed while the other is on show
-const views = [0, 1].map(() => { const rt = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(.5, 300, rt); scene.add(cam); return { rt, cam, env: null }; });
+const views = [0, 1].map(() => { const rt = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(.5, 300, rt); scene.add(cam); for (const c of cam.children) { c.far = 130; c.updateProjectionMatrix(); } return { rt, cam, env: null }; });
 shared.uStreet.value = views[0].rt.texture;
 const shiny = new Set();
 for (const k of Object.keys(kinds)) for (const m of Object.values(materials(k))) shiny.add(m);
@@ -440,7 +441,6 @@ function setLook(i) {
 	const [name, , t] = LOOKS[lookAt], n = t.night;
 	look.setTime(name);
 	shared.uWet.value = t.wet;
-	air.u.rain.value = t.rain ? 1 : 0;
 	if (look.mirror) look.mirror.visible = t.reflect > .2;
 	const lit = n > .2;
 	for (const k of Object.keys(kinds)) { const M = materials(k); M.head.emissiveIntensity = 0; M.tail.emissiveIntensity = lit ? .35 : 0; }
@@ -503,8 +503,17 @@ const chase = new ChaseCamera(camera, car);
 
 // Is anything built between two points on the ground?
 function blocked(a, b, y = 1, yb = y, grow = 1.4) {
-	const d = new V3(b.x - a.x, yb - y, b.z - a.z), o = new V3(a.x, y, a.z), len = d.length(), ray = new THREE.Ray(o, d.normalize()), hit = new V3();
-	return near.some((n) => { const e = n.clone().expandByVector(new V3(grow, 0, grow)); return ray.intersectBox(e, hit) && hit.distanceTo(o) < len || e.containsPoint(o); });
+	const dx = b.x - a.x, dy = yb - y, dz = b.z - a.z;
+	for (const n of near) {
+		// Does the line cross this box, slab by slab?
+		let t0 = 0, t1 = 1;
+		for (const [o, d, lo, hi] of [[a.x, dx, n.min.x - grow, n.max.x + grow], [y, dy, n.min.y, n.max.y], [a.z, dz, n.min.z - grow, n.max.z + grow]]) {
+			if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) t0 = 2; } else { const p = (lo - o) / d, q = (hi - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
+			if (t0 > t1) break;
+		}
+		if (t0 <= t1) return true;
+	}
+	return false;
 }
 function driveCop(u, dt) {
 	const c = u.car, p = c.group.position, you = car.group.position;
@@ -612,6 +621,24 @@ function job(dt, p) {
 // Put the street back without dropping a car on top of you
 function startFleetAway() { startFleet(); const p = car.group.position; for (const c of traffic) { let n = 0; while (n++ < 20) { const [x, z] = along(c.lane, c.s); if (Math.hypot(x - p.x, z - p.z) > 16) break; c.s += 9; } const [x, z] = along(c.lane, c.s), [ax, az] = along(c.lane, c.s + 1), yaw = Math.atan2(ax - x, az - z); c.body.setTranslation({ x, y: HY, z }, true); c.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); showFleet(c); } }
 
+// Is a thing worth drawing? Always if it's close, since it may cast a shadow or be mirrored; otherwise only if on screen.
+const frustum = new THREE.Frustum(), sight = new THREE.Matrix4(), orb = new THREE.Sphere();
+function seen(x, y, z, r, d = Math.hypot(x - chase.focus.x, z - chase.focus.z)) { if (d < 26) return true; if (d > 105) return false; orb.center.set(x, y, z); orb.radius = r; return frustum.intersectsSphere(orb); }
+people.seen = seen;
+// The siren's shadow is drawn in six directions, so only cars and people go into it
+{
+	const draw6 = renderer.shadowMap.render, siren = copLight[0];
+	let still = null;
+	renderer.shadowMap.render = function (lights, s, c) {
+		const mineToo = lights.includes(siren);
+		draw6.call(this, mineToo ? lights.filter((l) => l !== siren) : lights, s, c);
+		if (!mineToo || !siren.shadow.needsUpdate) return;
+		if (!still) { const live = new Set(people.groups.map((g) => g.mesh)); for (const l of fleet.lots) for (const m of l.big) live.add(m); for (const u of [car, ...cops.map((q) => q.car)]) u.group.traverse((m) => live.add(m)); still = []; scene.traverse((m) => { if (m.isMesh && m.castShadow && !live.has(m)) still.push(m); }); }
+		for (const m of still) m.castShadow = false;
+		draw6.call(this, [siren], s, c);
+		for (const m of still) m.castShadow = true;
+	};
+}
 let hole = 0, tick = 0, sprayT = 0, steamT = 0;
 const white = new THREE.Color(0xffffff), flashCol = new THREE.Color(), rnd = () => Math.random() - .5;
 function vapour(dt, lead, n) {
@@ -659,6 +686,8 @@ function draw(dt) {
 	vapour(dt, lead, n);
 	const moving = [car, ...cops.filter((u) => u.on && !u.dead).map((u) => u.car)].map((c) => { const v = c.body.linvel(); return { x: c.group.position.x, z: c.group.position.z, vx: v.x, vz: v.z }; });
 	birds.update(dt, moving);
+	camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+	fleet.sync(seen, chase.focus.x, chase.focus.z);
 	people.update(dt, [car, ...cops.filter((u) => u.on).map((u) => u.car), ...traffic.map((c) => ({ body: c.body, group: { position: c.body.translation() } }))].map((c) => { const v = c.body.linvel(), q = c.group.position; return { x: q.x, z: q.z, vx: v.x, vz: v.z, you: c === car }; }), (who, c) => { if (c.you) { chase.shake(.25); state.cash = Math.max(0, state.cash - 25); say('WATCH IT!  -$25', true); } });
 	effects.update(dt);
 	chase.update(dt, car, [], false, null);
@@ -671,21 +700,21 @@ function draw(dt) {
 	shared.uCar.value.copy(p);
 	if (dirty) { dirty = false; paintGlow(); }
 	K.cull(chase.focus);
-	air.update(chase.focus, renderer.domElement.height, look.t.rain); air.motes.visible = false;
+	rain.update(chase.focus, renderer.domElement.height, !!look.t.rain);
 	
 	look.update(chase.focus, chase.dir, dt);
 	look.lampLights.forEach((l, i) => {
 		l.intensity = 105 * n; l.distance = 22;
 		if (!high || i > 1) return;
 		// Fade between the plain and the shadow-casting light, so it never pops as you pass
-		const d = (q) => Math.hypot(q.position.x - chase.focus.x, q.position.z - chase.focus.z), k = THREE.MathUtils.clamp((d(look.lampLights[2]) - d(l)) / 7, 0, 1), s = lampSpots[i], moved = s.position.distanceToSquared(l.position) > .01;
+		const d = (q) => Math.hypot(q.position.x - chase.focus.x, q.position.z - chase.focus.z), k = THREE.MathUtils.clamp((d(look.lampLights[2]) - d(l)) / 7, 0, 1), s = lampSpots[i];
 		s.position.copy(l.position); s.target.position.set(l.position.x, 0, l.position.z); s.intensity = 230 * n * k; l.intensity *= 1 - .8 * k;
-		s.shadow.autoUpdate = false; s.shadow.needsUpdate = n > 0 && k > 0 && (moved || (tick & 1) === i);
+		s.shadow.autoUpdate = false; s.shadow.needsUpdate = n > 0 && k > 0 && true;
 	});
 	copLight[0].shadow.autoUpdate = false; copLight[0].shadow.needsUpdate = high && !!lead && (tick & 1) === 0;
 	car.headlight.shadow.autoUpdate = false; car.headlight.shadow.needsUpdate = high && n > .2;
 	tick++;
-	if (high) reflectLive(car.group.position);
+	if (high && tick & 1) reflectLive(car.group.position);
 	look.render();
 	hud();
 }
@@ -712,10 +741,21 @@ function frame(real) {
 	acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
 	draw(dt);
 	frames++; since += real;
-	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps`; frames = since = 0; }
+	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness`; frames = since = 0; }
 }
 setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
+// Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
+let slowness = 1 / 60, wait = 3, ceiling = SHARPEST, easy = 0;
+function pace(real) {
+	if (real > .2 || document.hidden) return;
+	slowness += (real - slowness) * .04;
+	if ((wait -= real) > 0) return;
+	if (slowness > 1 / 54 && sharp > .65) { ceiling = Math.max(.65, sharp * .95); sharp = Math.max(.65, sharp * .88); easy = 0; }
+	else if (slowness < 1 / 58.5 && sharp < ceiling * .98 && ++easy > 5) { sharp = Math.min(ceiling, sharp * 1.07); easy = 0; }
+	else { if (slowness < 1 / 58.5 && ++easy > 40) { ceiling = SHARPEST; easy = 0; } wait = 1; return; }
+	renderer.setPixelRatio(sharp); look.resize(innerWidth, innerHeight); wait = 1.6;
+}
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { if (!window.game?.paused) frame(Math.min(clock.getDelta(), .1)); });
-window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); frame(Math.min(real, .1)); });
+window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();
