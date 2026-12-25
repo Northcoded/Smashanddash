@@ -21,19 +21,32 @@ const DRIFT_LATERAL = 4.0;   // m/s sideways before it counts as a drift
 const DRIFT_FORWARD = 6.0;   // m/s forward before it counts as a drift
 
 export class Car {
-	constructor(scene, world, start) {
+	constructor(scene, world, start, model) {
 		this.world = world;
 
-		// Visuals: a box hull plus headlights and tail lights. The group follows the physics body.
+		// The group follows the physics body. The body model sits inside it and leans.
 		this.group = new THREE.Group();
 		scene.add(this.group);
 
-		const hull = new THREE.Mesh(
-			new THREE.BoxGeometry(2.0, 0.6, 4.0),
-			new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.4, metalness: 0.1 })
-		);
-		hull.castShadow = true;
-		this.group.add(hull);
+		// The kit car faces +Z, so turn it round. Its wheels rest on the ground at y = 0.
+		this.model = model;
+		model.scale.setScalar(1.5);
+		model.rotation.y = Math.PI;
+		model.position.y = -0.28;
+		this.lean = new THREE.Group();
+		this.lean.add(model);
+		this.group.add(this.lean);
+		this.wheels = [];
+		model.traverse((o) => {
+			if (o.isMesh) {
+				o.castShadow = o.receiveShadow = true;
+				o.material = new THREE.MeshStandardMaterial({ map: o.material.map ?? null, roughness: 0.3, envMapIntensity: 3 });
+			}
+			if (o.name.startsWith('wheel')) {
+				o.rotation.order = 'YXZ';
+				this.wheels.push(o);
+			}
+		});
 		this._addLights();
 
 		// Physics. A yaw of PI makes the car face +Z, as in the Godot version.
@@ -43,6 +56,7 @@ export class Car {
 				.setRotation({ x: 0, y: 1, z: 0, w: 0 })
 				.setLinearDamping(0.05)
 				.setAngularDamping(0.4)
+				.setCcdEnabled(true)   // stops fast hits pushing the car into things
 		);
 		// Only yaw: the car can't tip over, same as the Godot axis locks.
 		this.body.setEnabledRotations(false, true, false, true);
@@ -61,25 +75,49 @@ export class Car {
 	}
 
 	_addLights() {
-		const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff6d5, emissive: 0xfff1c2, emissiveIntensity: 3 });
-		const tailMat = new THREE.MeshStandardMaterial({ color: 0x551111, emissive: 0xff2a2a, emissiveIntensity: 2 });
+		this.headlight = new THREE.SpotLight(0xfff0cc, 0, 30, 0.42, 0.8, 1.2);
+		this.headlight.position.set(0, 0.6, -2.0);
+		this.headlight.target.position.set(0, -0.5, -12);
+		this.brakeGlow = new THREE.PointLight(0xff3030, 0, 7, 2);
+		this.brakeGlow.position.set(0, 0.5, 2.6);
+		this.group.add(this.headlight, this.headlight.target, this.brakeGlow);
+
+		// Visible headlight beams.
+		this.beamU = { strength: { value: 0 } };
+		const mat = new THREE.ShaderMaterial({
+			uniforms: this.beamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+			vertexShader: 'varying float d;varying vec3 n,v;void main(){d=-position.z/7.5;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+			fragmentShader: 'uniform float strength;varying float d;varying vec3 n,v;void main(){float e=pow(clamp(abs(dot(n,v)),.0001,1.),1.6);gl_FragColor=vec4(vec3(1.,.86,.6)*pow(clamp(1.-d,.0001,1.),1.6)*e*strength,1.);}',
+		});
+		const cone = new THREE.ConeGeometry(1.25, 7.5, 24, 1, true).translate(0, -3.75, 0).rotateX(Math.PI / 2);
 		for (const x of [-0.6, 0.6]) {
-			const spot = new THREE.SpotLight(0xfff1d0, 60, 40, Math.PI / 7, 0.4, 1);
-			spot.position.set(x, 0.1, -2.05);
-			spot.target.position.set(x, -0.5, -12);
-			this.group.add(spot, spot.target);
-			const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.15, 0.05), bulbMat);
-			bulb.position.set(x, 0.1, -2.06);
-			this.group.add(bulb);
+			const beam = new THREE.Mesh(cone, mat);
+			beam.position.set(x, 0.5, -1.9);
+			this.group.add(beam);
+			const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.06), this.tailMat ??= new THREE.MeshBasicMaterial());
+			tail.position.set(x, 0.62, 1.93);
+			this.lean.add(tail);
 		}
-		for (const x of [-0.7, 0.7]) {
-			const tail = new THREE.PointLight(0xff3030, 4, 6, 2);
-			tail.position.set(x, 0.1, 2.1);
-			this.group.add(tail);
-			const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.05), tailMat);
-			bulb.position.set(x, 0.1, 2.06);
-			this.group.add(bulb);
+	}
+
+	// Visual touches only: rolling wheels, body lean, brake lights. night is 0 to 1.
+	animate(dt, input, night) {
+		const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+		const ease = 1 - Math.exp(-10 * dt);
+		const braking = (input.down && this.forwardSpeed > 0.5) || input.handbrake;
+		this.roll = (this.roll ?? 0) + ((this.forwardSpeed * dt) / 0.45);
+		this.steerShown = (this.steerShown ?? 0) + (steer * 0.45 - (this.steerShown ?? 0)) * ease;
+		for (const w of this.wheels) {
+			w.rotation.x = this.roll;
+			if (w.name.includes('front')) w.rotation.y = this.steerShown;
 		}
+		const pace = Math.min(1, Math.abs(this.forwardSpeed) / 15);
+		this.lean.rotation.z += (-steer * 0.09 * pace - this.lean.rotation.z) * ease;
+		this.lean.rotation.x += ((braking ? -0.035 : input.up ? 0.025 : 0) * pace - this.lean.rotation.x) * ease;
+		this.headlight.intensity = 170 * night;
+		this.beamU.strength.value = 0.4 * night;
+		this.brakeGlow.intensity = braking ? 16 : 5 * night;
+		this.tailMat.color.setRGB(braking ? 4 : 0.5 + 1.2 * night, 0.05, 0.05);
 	}
 
 	// The car's forward direction on the ground. Local forward is -Z.

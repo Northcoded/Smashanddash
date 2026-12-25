@@ -1,0 +1,49 @@
+// Chase camera. Sits behind the car looking well up the road. When anyone is out of the car,
+// thrown out or robbing, it pulls back and up until the car and everyone outside fit in frame.
+import * as THREE from 'three';
+
+const CHASE = { back: 25, up: 16, ahead: 12 };
+const WIDE = { back: 15, up: 20, perSpread: 1.35, maxSpread: 45 };
+const PULL_BACK_SPEED = 2.6;   // per second
+const RETURN_SPEED = 1.5;
+
+export class ChaseCamera {
+	constructor(camera, car) {
+		this.camera = camera;
+		this.dir = car.forward();
+		this.wide = 0;       // 0 chasing, 1 fully pulled back
+		this.spread = 0;
+		this.mid = car.group.position.clone();
+		this.focus = new THREE.Vector3();
+	}
+
+	// outside: positions of everyone not in the car.
+	update(dt, car, outside) {
+		const carPos = car.group.position;
+		const out = outside.length > 0;
+		this.wide += ((out ? 1 : 0) - this.wide) * (1 - Math.exp(-(out ? PULL_BACK_SPEED : RETURN_SPEED) * dt));
+
+		// Turn with the car, slower when pulled back so the view stays calm.
+		const turn = 1 - Math.exp(-(out ? 0.6 : 3.2) * dt);
+		this.dir.lerp(car.forward(), turn).setY(0);
+		if (this.dir.lengthSq() < 0.01) this.dir.copy(car.forward());
+		this.dir.normalize();
+
+		// Centre and size of the group that has to stay on screen.
+		const box = new THREE.Box3().setFromPoints([carPos, ...outside]);
+		const mid = box.getCenter(new THREE.Vector3()).setY(0);
+		const spread = Math.min(WIDE.maxSpread, box.getSize(new THREE.Vector3()).setY(0).length() / 2);
+		const ease = 1 - Math.exp(-4 * dt);
+		this.mid.lerp(out ? mid : carPos, out ? ease : 1 - Math.exp(-10 * dt));
+		this.spread += ((out ? spread : 0) - this.spread) * ease;
+
+		const at = (base, back, up) => base.clone().addScaledVector(this.dir, -back).setY(up);
+		const chase = at(carPos, CHASE.back, CHASE.up);
+		const wide = at(this.mid, WIDE.back + this.spread * WIDE.perSpread, WIDE.up + this.spread * WIDE.perSpread);
+		const k = this.wide * this.wide * (3 - 2 * this.wide);
+		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
+		this.camera.position.copy(chase.lerp(wide, k));
+		this.camera.lookAt(look);
+		this.focus.copy(carPos).lerp(this.mid, k);
+	}
+}

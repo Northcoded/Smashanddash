@@ -2,6 +2,7 @@
   "jobs": [
     {
       "id": "corner_store",
+      "time_of_day": "dusk",
       "name": "Corner Store",
       "district": "main_street",
       "type": "smash_and_grab",
@@ -33,6 +34,7 @@
     },
     {
       "id": "gas_station",
+      "time_of_day": "day",
       "name": "Gas Station",
       "district": "main_street",
       "type": "smash_and_grab",
@@ -67,6 +69,7 @@
     },
     {
       "id": "pawn_shop",
+      "time_of_day": "night",
       "name": "Pawn Shop",
       "district": "old_quarter",
       "type": "timed_hit",
@@ -100,6 +103,7 @@
     },
     {
       "id": "harvest_festival",
+      "time_of_day": "dusk",
       "name": "Harvest Festival",
       "district": "town_square",
       "type": "timed_hit",
@@ -134,6 +138,7 @@
     },
     {
       "id": "payroll_van",
+      "time_of_day": "day",
       "name": "Payroll Van",
       "district": "mill_road",
       "type": "interception",
@@ -169,6 +174,7 @@
     },
     {
       "id": "orchard_stand",
+      "time_of_day": "day",
       "name": "Orchard Farm Stand",
       "district": "orchard_lane",
       "type": "smash_and_grab",
@@ -197,6 +203,7 @@
     },
     {
       "id": "jeweller",
+      "time_of_day": "night",
       "name": "Jeweller",
       "district": "hilltop",
       "type": "timed_hit",
@@ -231,6 +238,7 @@
     },
     {
       "id": "armoured_convoy",
+      "time_of_day": "dusk",
       "name": "Armoured Convoy",
       "district": "lake_road",
       "type": "interception",
@@ -268,6 +276,7 @@
     },
     {
       "id": "hilltop_bank",
+      "time_of_day": "night",
       "name": "Hilltop Bank",
       "district": "hilltop_square",
       "type": "boss_heist",

@@ -39,6 +39,7 @@ export class Crew {
 		this.belted = false;        // everyone starts unbuckled
 		this.state = STATE.HELD;
 		this.timer = 0;
+		this.clock = Math.random() * 3;
 		this.parts = {};
 		this.meshes = {};
 		this.getUpFrom = null;
@@ -96,6 +97,15 @@ export class Crew {
 		this.dazedSprite.visible = false;
 		scene.add(this.dazedSprite);
 
+		// A bobbing pointer in their shirt colour, so you can spot them from the pulled-back view.
+		this.marker = new THREE.Mesh(
+			new THREE.ConeGeometry(0.45, 0.8, 4).rotateX(Math.PI),
+			new THREE.MeshBasicMaterial({ color: new THREE.Color(shirtColor).multiplyScalar(1.5), fog: false, depthTest: false, transparent: true })
+		);
+		this.marker.visible = false;
+		this.marker.renderOrder = 5;
+		scene.add(this.marker);
+
 		this._pose(this._car);
 	}
 
@@ -136,6 +146,7 @@ export class Crew {
 	// Called once per physics step, before the world steps.
 	update(dt, car) {
 		this._car = car;
+		this.clock += dt;
 		switch (this.state) {
 			case STATE.HELD:
 				this._pose(car);
@@ -171,6 +182,11 @@ export class Crew {
 	// Throws the crew member out of the car, unless they're belted in.
 	launch(car, carry) {
 		this._pose(car, true);
+		// Start at roof height, clear of the ground.
+		for (const body of Object.values(this.parts)) {
+			const t = body.translation();
+			body.setTranslation({ x: t.x, y: t.y + 1.3, z: t.z }, true);
+		}
 		this._setKinematic(false);
 		const side = Math.sign(this.seat.x) || 1;
 		for (const body of Object.values(this.parts)) {
@@ -242,8 +258,14 @@ export class Crew {
 		}
 	}
 
+	get isOut() {
+		return this.state !== STATE.HELD;
+	}
+
 	// Copies the physics poses onto the meshes. Call every frame.
 	syncVisual() {
+		// Seated crew are inside the car, out of sight.
+		for (const m of Object.values(this.meshes)) m.visible = this.isOut;
 		for (const key of Object.keys(PART_DEFS)) {
 			const body = this.parts[key];
 			const t = body.translation();
@@ -254,5 +276,9 @@ export class Crew {
 		const torso = this.parts.torso.translation();
 		this.dazedSprite.position.set(torso.x, torso.y + 1.2, torso.z);
 		this.dazedSprite.visible = this.state === STATE.DAZED;
+		this.marker.visible = this.isOut;
+		const now = this.clock;
+		this.marker.position.set(torso.x, torso.y + 2.3 + Math.sin(now * 5) * 0.2, torso.z);
+		this.marker.rotation.y = now * 2;
 	}
 }

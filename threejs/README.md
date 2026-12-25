@@ -1,4 +1,4 @@
-# Autumn Pursuit, Three.js build
+# Smash and Dash, Three.js build
 
 A browser version of the Godot prototype, built on:
 
@@ -6,7 +6,7 @@ A browser version of the Godot prototype, built on:
 - **Rapier** (`@dimforge/rapier3d-compat` 0.19.3) for physics: the car, the crew, the ragdoll joints, and the town colliders
 - **three.quarks** (0.16.0) for particles: crash sparks and drift dust
 
-The town models come from the Kenney kit in `../assets/kenney/`. The lighting presets come from `presets.js`, which mirrors the Godot `main.gd`.
+The town models come from the Kenney kit in `../assets/kenney/`. Each job picks its time of day in `../data/jobs.json`.
 
 ## Run it
 
@@ -26,27 +26,32 @@ Then open the address it prints, with `/threejs/` on the end (usually http://loc
 | Handbrake (drift) | Space |
 | Grab a crew member | G |
 | Buckle or unbuckle a seat (driver, mechanic, lookout, gunner) | 1, 2, 3, 4 |
+| Change time of day (for testing) | T |
 
 Seatbelt status isn't shown on screen, on purpose.
 
+If it runs slowly, add `?q=low` to the address. That turns off road reflections, contact shadows and the edge blur.
+
+## The look
+
+- Clean toy shapes and bright colours, with movie lighting: long shadows by day, lit windows, headlight beams and glossy roads at night.
+- **Chase camera:** behind and above the car, looking well up the road.
+- **Pull-back:** when anyone is out of the car, thrown out or robbing, the camera pulls back and up to fit the car and everyone outside. It returns when they're all in.
+- **Pop-up city:** buildings between the camera and the action squash down flat, then spring back up.
+
 ## Files
 
-- `index.html`: the import map (pinned library versions) and the HUD
-- `main.js`: scene, lights, post-processing, input, crash detection, skid marks, camera, main loop
-- `physics.js`: Rapier setup
-- `groups.js`: collision groups (world, car, crew)
-- `map.js`: the town, ported from `world_map.gd`
-- `car.js`: the car, with arcade forces ported from `car_controller.gd`
-- `crew.js`: the crew ragdolls, states, belts and grabbing, ported from `ragdoll.gd`
-- `effects.js`: three.quarks sparks and dust
-- `presets.js`: lighting presets
+- `index.html`: pinned library versions and the on-screen help
+- `main.js`: setup, controls, crash detection, skid marks, main loop
+- `look.js`: sky, sun, road reflections, street lamps, post-processing
+- `presets.js`: day, dusk and night settings
+- `camera.js`: the chase and pull-back camera
+- `materials.js`: town materials, lit windows and the squashing buildings
+- `map.js`: streets, gas station, farms and countryside
+- `car.js`, `crew.js`, `effects.js`: the car, the ragdolls, sparks and tyre smoke
+- `physics.js`, `groups.js`: Rapier setup and collision groups
 
-## Checked, and still open
+## Still open
 
-Run in headless Chrome on software rendering: it loads, drives to 32 m/s, drifts, crashes, throws out unbelted crew, keeps belted crew in, and thrown crew get back up.
-
-Still open:
-
-- **Frame rate and feel.** Neither has been judged on a real GPU with real hands on the keys.
-- **Look.** The car is still a plain box, and the sky is a flat colour.
-- **Game loop.** No robbery, bag, timer, cops or stars yet.
+- Frame rate and handling haven't been judged on a real graphics card.
+- No robbery, bag, timer, cops or stars yet.

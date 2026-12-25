@@ -1,0 +1,189 @@
+// Sky, sun, road reflections, street lamps and post-processing.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { TIMES } from './presets.js';
+import { shared } from './materials.js';
+
+const LAMP_LIGHTS = 6;   // real lights, handed to the lamps nearest the action
+
+export class Look {
+	constructor(renderer, scene, camera, { low = false } = {}) {
+		Object.assign(this, { renderer, scene, camera, low });
+		renderer.toneMapping = THREE.NeutralToneMapping;
+		scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+		scene.fog = new THREE.FogExp2(0xffffff, 0.005);
+
+		this.skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
+		this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
+			uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+			vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+			fragmentShader: 'uniform vec3 top,mid,low;varying vec3 d;void main(){float h=normalize(d).y;vec3 c=mix(low,mid,smoothstep(0.,.14,h));c=mix(c,top,smoothstep(.1,.45,h));gl_FragColor=vec4(c,1.);}',
+		}));
+		this.sky.renderOrder = -10;
+		this.sky.frustumCulled = false;
+		scene.add(this.sky);
+
+		this.sun = new THREE.DirectionalLight();
+		this.sun.castShadow = true;
+		this.sun.shadow.mapSize.setScalar(low ? 2048 : 4096);
+		Object.assign(this.sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 260 });
+		this.sun.shadow.normalBias = 0.05;
+		this.hemi = new THREE.HemisphereLight();
+		scene.add(this.sun, this.sun.target, this.hemi);
+
+		this.lamps = [];
+		this.lampLights = Array.from({ length: LAMP_LIGHTS }, () => {
+			const l = new THREE.PointLight(0xffb45e, 0, 14, 1.8);
+			scene.add(l);
+			return l;
+		});
+
+		const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+		const rt = new THREE.WebGLRenderTarget(size.x, size.y, {
+			type: THREE.HalfFloatType, samples: low ? 0 : 4, depthTexture: new THREE.DepthTexture(size.x, size.y),
+		});
+		const c = this.composer = new EffectComposer(renderer, rt);
+		c.addPass(new RenderPass(scene, camera));
+		if (!low) {
+			// Contact shadows. Reads the main pass's depth, so the scene isn't drawn twice.
+			const ao = this.ao = new GTAOPass(scene, camera, size.x, size.y);
+			ao.setGBuffer(c.readBuffer.depthTexture);
+			ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.2, thickness: 1, scale: 1.3, samples: 12 });
+			ao.blendIntensity = 0.85;
+			c.addPass(ao);
+		}
+		this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.55, 1);
+		c.addPass(this.bloom);
+		c.addPass(new OutputPass());
+		if (!low) {
+			// A gentle miniature blur at the top and bottom of the frame.
+			c.addPass(new ShaderPass({
+				uniforms: { tDiffuse: { value: null }, aspect: { value: 1.78 } },
+				vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+				fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 v;void main(){float b=smoothstep(.3,.56,abs(v.y-.5))*.0042;vec3 c=vec3(0.);float w=0.;for(int i=0;i<20;i++){float a=float(i)*2.39996,r=sqrt(float(i)/20.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b).rgb;w+=1.;}gl_FragColor=vec4(c/w,1.);}',
+			}));
+		}
+	}
+
+	// quads: [x, z, width, depth] patches of asphalt that mirror the scene.
+	addRoadReflections(quads) {
+		if (this.low) return;
+		const pos = [], idx = [];
+		quads.forEach(([x, z, w, d], i) => {
+			// The mirror is built upright and laid flat, so world z becomes minus y.
+			pos.push(x - w / 2, -z - d / 2, 0, x + w / 2, -z - d / 2, 0, x + w / 2, -z + d / 2, 0, x - w / 2, -z + d / 2, 0);
+			idx.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4));
+		});
+		const geo = new THREE.BufferGeometry();
+		geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+		geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
+		geo.setIndex(idx);
+		const m = this.mirror = new Reflector(geo, {
+			textureWidth: 960, textureHeight: 540, multisample: 0,
+			shader: {
+				name: 'WetRoad',
+				uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0 } },
+				vertexShader: 'uniform mat4 textureMatrix;varying vec4 u;varying float far;void main(){u=textureMatrix*vec4(position,1.);vec4 p=modelViewMatrix*vec4(position,1.);far=-p.z;gl_Position=projectionMatrix*p;}',
+				fragmentShader: `uniform sampler2D tDiffuse;uniform float strength;varying vec4 u;varying float far;void main(){
+					float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+					vec2 q=u.xy/u.w+vec2(jit*.003,jit*.0085);vec3 c=vec3(0.);float w=0.;
+					for(int i=-5;i<=5;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/11.-float(j*j)*.5);c+=min(texture2D(tDiffuse,q+vec2(float(j)*.0035,float(i)*.0085)).rgb,vec3(3.))*g;w+=g;}
+					gl_FragColor=vec4(c/w*strength*(1.-smoothstep(60.,150.,far)),1.);}`,
+			},
+		});
+		m.material.transparent = true;
+		m.material.depthWrite = false;
+		m.material.blending = THREE.AdditiveBlending;
+		m.rotation.x = -Math.PI / 2;
+		m.position.y = 0.03;
+		m.frustumCulled = false;
+		this.scene.add(m);
+	}
+
+	// heads: positions of every street lamp's bulb.
+	addLamps(heads) {
+		this.lamps = heads;
+		const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.1, 0.5), new THREE.MeshBasicMaterial(), heads.length);
+		const c = document.createElement('canvas');
+		c.width = c.height = 64;
+		const g = c.getContext('2d'), G = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+		G.addColorStop(0, '#fff'); G.addColorStop(0.5, '#555'); G.addColorStop(1, '#000');
+		g.fillStyle = G; g.fillRect(0, 0, 64, 64);
+		const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2),
+			new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }), heads.length);
+		const m = new THREE.Matrix4();
+		heads.forEach((h, i) => {
+			bulbs.setMatrixAt(i, m.makeTranslation(h.x, h.y, h.z));
+			pools.setMatrixAt(i, m.makeTranslation(h.x, 0.1, h.z));
+		});
+		bulbs.frustumCulled = pools.frustumCulled = false;
+		this.bulbs = bulbs;
+		this.pools = pools;
+		this.scene.add(bulbs, pools);
+	}
+
+	setTime(name) {
+		const t = this.t = TIMES[name] ?? TIMES.dusk;
+		this.timeName = name;
+		this.skyU.top.value.setHex(t.skyTop);
+		this.skyU.mid.value.setHex(t.skyMid);
+		this.skyU.low.value.setHex(t.horizon);
+		this.scene.fog.color.setHex(t.fog);
+		this.scene.fog.density = t.fogDensity;
+		this.sun.color.setHex(t.sun);
+		this.sun.intensity = t.sunIntensity;
+		this.hemi.color.setHex(t.skyLight);
+		this.hemi.groundColor.setHex(t.groundLight);
+		this.hemi.intensity = t.fill;
+		this.scene.environmentIntensity = t.env;
+		this.renderer.toneMappingExposure = t.exposure;
+		this.bloom.strength = t.bloom;
+		shared.uNight.value = t.night;
+		for (const f of this.onNight ?? []) f(t.night);
+		if (this.ground) this.ground.color.setHex(t.grass);
+		if (this.mirror) this.mirror.material.uniforms.strength.value = t.reflect;
+		if (this.bulbs) {
+			this.bulbs.material.color.setHex(t.night ? 0xffc070 : 0xd8d8de).multiplyScalar(t.night ? 1 + 2 * t.night : 1);
+			this.pools.material.color.setHex(0xffa850).multiplyScalar(0.22 * t.night);
+			this.pools.visible = t.night > 0;
+		}
+	}
+
+	update(focus, ahead) {
+		const t = this.t;
+		this.sky.position.copy(this.camera.position);
+		// The sun travels with the action. Whole-unit steps keep shadow edges from crawling.
+		const p = new THREE.Vector3(Math.round(focus.x), 0, Math.round(focus.z));
+		this.sun.target.position.copy(p);
+		this.sun.position.copy(p).add(new THREE.Vector3(...t.sunDir).setLength(120));
+		if (t.night > 0) {
+			const near = [...this.lamps].sort((a, b) => a.distanceToSquared(focus) - b.distanceToSquared(focus));
+			this.lampLights.forEach((l, i) => near[i] && l.position.copy(near[i]).setY(near[i].y - 0.4));
+		}
+		for (const l of this.lampLights) l.intensity = 46 * t.night;
+		shared.uFocus.value.copy(focus);
+		shared.uAhead.value.copy(ahead);
+	}
+
+	render() {
+		if (this.ao) {
+			const d = this.composer.readBuffer.depthTexture;
+			this.ao.gtaoMaterial.uniforms.tDepth.value = d;
+			this.ao.pdMaterial.uniforms.tDepth.value = d;
+		}
+		this.composer.render();
+	}
+
+	resize(w, h) {
+		this.renderer.setSize(w, h);
+		this.composer.setPixelRatio(this.renderer.getPixelRatio());
+		this.composer.setSize(w, h);
+	}
+}

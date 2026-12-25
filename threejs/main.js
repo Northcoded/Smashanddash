@@ -1,63 +1,34 @@
-// Autumn Pursuit, Three.js build. Ports main.gd: scene, lighting, crash comedy, skids, camera, controls.
+// Three.js build: scene setup, crash comedy, skids, controls and the main loop.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createPhysics } from './physics.js';
-import { buildTown, START_POS } from './map.js';
-import { Car, CAR } from './car.js';
-import { Crew, STATE } from './crew.js';
+import { buildTown, loadModel, START_POS } from './map.js';
+import { Car } from './car.js';
+import { Crew } from './crew.js';
 import { Effects } from './effects.js';
-import { PRESETS, PRESET_ACTIVE } from './presets.js';
+import { ChaseCamera } from './camera.js';
+import { Look } from './look.js';
+import { TIMES } from './presets.js';
 
 const STEP = 1 / 60;                 // fixed physics step, same as Godot's 60 Hz
-const CRASH_SPEED_DROP = 9.0;        // m/s lost in one step counts as a crash
+const CRASH_SPEED_DROP = 9.0;        // m/s lost within CRASH_WINDOW counts as a crash
+const CRASH_WINDOW = 6;              // physics steps, a tenth of a second. Full braking only loses 3 m/s in that.
 const CRASH_COOLDOWN = 3.0;
 const SKID_INTERVAL = 0.08;
 const SKID_MAX = 240;
 const GRAB_KEY = 'KeyG';
 const BELT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
-// Renderer, scene, camera
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Renderer, scene, camera. Add ?q=low to the address for a lighter version.
+const low = new URLSearchParams(location.search).get('q') === 'low';
+const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
+renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
-
 const scene = new THREE.Scene();
-const preset = PRESETS[PRESET_ACTIVE];
-scene.background = new THREE.Color(preset.sky_horizon);
-scene.fog = new THREE.FogExp2(new THREE.Color(preset.fog), preset.fog_density);
-
-// Reflections: a studio environment map gives the car and the windows something to reflect.
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.5;
-
-// Lights: a low sun for the dusk key light, plus a cool fill.
-const el = THREE.MathUtils.degToRad(preset.sun_elevation);
-const sun = new THREE.DirectionalLight(new THREE.Color(preset.key), 2.2);
-const sunOffset = new THREE.Vector3(-Math.cos(el) * 90, Math.sin(el) * 90, 45);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 200 });
-sun.shadow.bias = -0.0005;
-scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(new THREE.Color(preset.fill), new THREE.Color(preset.sky_top), 0.6));
-
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 800);
-
-// Post-processing: bloom for the headlights and sparks, then tone mapping out.
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.35, 0.5, 0.85));
-composer.addPass(new OutputPass());
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 1, 450);
+const look = new Look(renderer, scene, camera, { low });
 
 // Input
 const input = { up: false, down: false, left: false, right: false, handbrake: false };
@@ -72,12 +43,12 @@ const KEY_MAP = {
 // Skid marks
 const skidMat = new THREE.MeshStandardMaterial({
 	color: 0x2a1d14, transparent: true, opacity: 0.7, depthWrite: false,
-	polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+	polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
 });
 const skids = [];
 
 function addSkid(car, localX) {
-	const local = new THREE.Vector3(localX, -0.17, 1.4);   // under the rear wheel, car frame
+	const local = new THREE.Vector3(localX, -0.26, 1.1);   // under the rear wheel, car frame
 	const world = car.group.localToWorld(local);
 	const len = Math.max(0.6, car.horizontalSpeed() * 0.1);
 	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, len), skidMat);
@@ -97,8 +68,17 @@ function addSkid(car, localX) {
 // Build everything
 const world = await createPhysics();
 world.timestep = STEP;
-await buildTown(scene, world);
-const car = new Car(scene, world, START_POS);
+const [town, carModel, jobs] = await Promise.all([
+	buildTown(scene, world),
+	loadModel('car-kit/sedan-sports'),
+	fetch('../data/jobs.json').then((r) => r.json()),
+]);
+look.ground = town.ground;
+look.onNight = town.onNight;
+look.addRoadReflections(town.asphalt);
+look.addLamps(town.lamps);
+look.setTime(jobs.jobs.find((j) => j.id === 'corner_store')?.time_of_day ?? 'dusk');
+const car = new Car(scene, world, START_POS, carModel);
 const effects = new Effects(scene);
 
 const CREW_SEATS = [
@@ -109,10 +89,8 @@ const CREW_SEATS = [
 ];
 const crew = CREW_SEATS.map((s) => new Crew(scene, world, s.seat, s.shirt));
 
-// Start the camera behind the car
 car.sync();
-camera.position.copy(car.group.position).add(new THREE.Vector3(0, 18, 14));
-camera.lookAt(car.group.position);
+const chase = new ChaseCamera(camera, car);
 
 // Key handling. Edge-triggered, so a held key doesn't repeat.
 window.addEventListener('keydown', (e) => {
@@ -126,6 +104,10 @@ window.addEventListener('keydown', (e) => {
 			if (c.tryGrab(car)) break;
 		}
 	}
+	if (e.code === 'KeyT') {
+		const names = Object.keys(TIMES);
+		look.setTime(names[(names.indexOf(look.timeName) + 1) % names.length]);
+	}
 	const belt = BELT_KEYS.indexOf(e.code);
 	if (belt >= 0) crew[belt].toggleBelt();
 });
@@ -135,19 +117,18 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('resize', () => {
 	camera.aspect = window.innerWidth / window.innerHeight;
 	camera.updateProjectionMatrix();
-	renderer.setSize(window.innerWidth, window.innerHeight);
-	composer.setSize(window.innerWidth, window.innerHeight);
+	look.resize(window.innerWidth, window.innerHeight);
 });
 
 // Crash and drift state
-let prevSpeed = 0;
-let prevVel = { x: 0, y: 0, z: 0 };
+const recent = [];   // the car's last few velocities, oldest first
 let crashCooldown = 0;
 let skidTimer = 0;
 
 function crash() {
 	// Everyone who isn't belted in goes out the windows, carrying 40% of the car's speed.
-	const carry = { x: prevVel.x * 0.4, y: prevVel.y * 0.4, z: prevVel.z * 0.4 };
+	const before = recent[0];
+	const carry = { x: before.x * 0.4, y: 0, z: before.z * 0.4 };
 	for (const c of crew) {
 		if (!c.belted) c.launch(car, carry);
 	}
@@ -156,20 +137,19 @@ function crash() {
 
 function stepPhysics(dt) {
 	const v = car.body.linvel();
-	prevVel = { x: v.x, y: v.y, z: v.z };
+	recent.push({ x: v.x, z: v.z, speed: Math.hypot(v.x, v.z) });
+	if (recent.length > CRASH_WINDOW) recent.shift();
 
 	car.update(input, dt);
 	for (const c of crew) c.update(dt, car);
 	world.step();
 	car.sync();
 
-	// A big speed drop in one step means a crash.
-	const speed = car.horizontalSpeed();
-	if (prevSpeed - speed > CRASH_SPEED_DROP && crashCooldown <= 0) {
+	// Losing a lot of speed very quickly means a crash.
+	if (recent[0].speed - car.horizontalSpeed() > CRASH_SPEED_DROP && crashCooldown <= 0) {
 		crash();
 		crashCooldown = CRASH_COOLDOWN;
 	}
-	prevSpeed = speed;
 	crashCooldown -= dt;
 
 	// Skid marks and drift dust while drifting.
@@ -179,22 +159,9 @@ function stepPhysics(dt) {
 			skidTimer = 0;
 			addSkid(car, -0.9);
 			addSkid(car, 0.9);
-			const rear = car.group.localToWorld(new THREE.Vector3(0, 0.1, 1.4));
-			effects.drift(rear, 2);
+			for (const x of [-0.8, 0.8, 0]) effects.drift(car.group.localToWorld(new THREE.Vector3(x, -0.2, 1.5)));
 		}
 	}
-}
-
-// Camera follows the car from behind and above.
-function updateCamera(dt) {
-	const fwd = car.forward();
-	const target = car.group.position;
-	const desired = target.clone().addScaledVector(fwd, -14).add(new THREE.Vector3(0, 18, 0));
-	camera.position.lerp(desired, 1 - Math.exp(-6 * dt));
-	camera.lookAt(target);
-	// The sun travels with the car, so shadows work everywhere on the map.
-	sun.position.copy(target).add(sunOffset);
-	sun.target.position.copy(target);
 }
 
 // Main loop: fixed physics steps, then visuals.
@@ -202,20 +169,31 @@ const clock = new THREE.Clock();
 let acc = 0;
 function animate() {
 	requestAnimationFrame(animate);
+	if (window.game?.paused) return;
 	const dt = Math.min(clock.getDelta(), 0.1);
 	acc += dt;
 	while (acc >= STEP) {
 		stepPhysics(STEP);
 		acc -= STEP;
 	}
+	draw(dt);
+}
+
+function draw(dt) {
 	for (const c of crew) c.syncVisual();
+	car.animate(dt, input, look.t.night);
 	effects.update(dt);
-	updateCamera(dt);
-	composer.render();
+	const outside = crew.filter((c) => c.isOut).map((c) => {
+		const t = c.torsoBody.translation();
+		return new THREE.Vector3(t.x, t.y, t.z);
+	});
+	chase.update(dt, car, outside);
+	look.update(chase.focus, chase.dir);
+	look.render();
 }
 animate();
 
 // Handy in the console for tuning, and used by automated checks.
-window.game = { car, crew, world, scene, renderer, stepPhysics, input };
+window.game = { car, crew, world, scene, renderer, stepPhysics, draw, input, look, chase };
 
 document.getElementById('loading')?.remove();

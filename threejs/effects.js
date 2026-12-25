@@ -1,4 +1,5 @@
-// Particle effects with three.quarks 0.16: sparks on crashes, dust while drifting.
+// Crash sparks with three.quarks 0.16, and chunky tyre smoke drawn as solid puffs so it
+// catches shadows, headlights and sirens.
 // Each effect is a short one-shot system: a single burst at time 0, then the system is
 // removed once its particles have finished.
 import * as THREE from 'three';
@@ -12,7 +13,7 @@ import {
 } from 'three.quarks';
 
 const SPARK_LIFE = 0.6;   // seconds a spark lives, at most
-const DUST_LIFE = 1.4;    // seconds a dust puff lives, at most
+const PUFFS = 140;        // most smoke puffs alive at once
 
 // A soft round sprite, so particles don't draw as hard squares.
 function softDot() {
@@ -43,12 +44,13 @@ export class Effects {
 			map,
 			blending: THREE.AdditiveBlending,
 		});
-		this.dustMaterial = new THREE.MeshBasicMaterial({
-			color: 0xffffff,
-			map,
-			transparent: true,
-			depthWrite: false,
-		});
+		this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2),
+			new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0x4a4652, emissiveIntensity: 0.5 }), PUFFS);
+		this.puffs.castShadow = true;
+		this.puffs.frustumCulled = false;
+		scene.add(this.puffs);
+		this.smoke = Array.from({ length: PUFFS }, () => ({ age: 1, life: 1, size: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3() }));
+		this.nextPuff = 0;
 	}
 
 	// Builds one burst at position and removes it when it's done.
@@ -85,18 +87,16 @@ export class Effects {
 		});
 	}
 
-	// Dust puffs under the rear wheels while drifting.
+	// One puff of tyre smoke.
 	drift(position) {
-		this._burst(position, {
-			count: 3,
-			life: new IntervalValue(0.8, DUST_LIFE),
-			speed: new IntervalValue(0.5, 2.0),
-			size: new IntervalValue(0.4, 0.9),
-			color: new ConstantColor(new THREE.Vector4(0.82, 0.74, 0.62, 0.5)),
-			radius: 0.6,
-			material: this.dustMaterial,
-			lifeSpan: DUST_LIFE + 0.4,
-		});
+		const p = this.smoke[this.nextPuff];
+		this.nextPuff = (this.nextPuff + 1) % PUFFS;
+		const r = () => Math.random() - 0.5;
+		p.pos.copy(position).add(new THREE.Vector3(r() * 0.7, 0.2, r() * 0.7));
+		p.vel.set(r() * 1.6, 0.7 + Math.random() * 0.9, r() * 1.6);
+		p.age = 0;
+		p.life = 0.8 + Math.random() * 0.7;
+		p.size = 0.3 + Math.random() * 0.5;
 	}
 
 	// Removes the bursts that have finished, then advances the renderer.
@@ -109,5 +109,15 @@ export class Effects {
 			return false;
 		});
 		this.batch.update(dt);
+		const m = new THREE.Matrix4();
+		this.smoke.forEach((p, i) => {
+			p.age += dt;
+			p.pos.addScaledVector(p.vel, dt);
+			// Swell fast, then shrink away.
+			const u = Math.min(1, p.age / p.life);
+			const size = p.size * Math.min(1, u * 5) * (1 + u * 0.6) * (1 - u * u);
+			this.puffs.setMatrixAt(i, m.makeScale(size, size, size).setPosition(p.pos));
+		});
+		this.puffs.instanceMatrix.needsUpdate = true;
 	}
 }
