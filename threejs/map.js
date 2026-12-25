@@ -17,6 +17,11 @@ export const EDGE = 38;
 const CHUNK = 72;               // metres. Pieces are drawn in chunks so off-screen ones are skipped.
 
 const STATION_Z = -174;         // where the gas station meets the north road
+// The river winds across the map between the gas station and town.
+export const RIVER_HALF = 7;
+export const riverZ = (x) => -147 + Math.sin(x * 0.028) * 5 + Math.sin(x * 0.071 + 1) * 1.6;
+export const inRiver = (x, z, margin = 0) => Math.abs(z - riverZ(x)) < RIVER_HALF + margin;
+
 export const STORE_POS = new THREE.Vector3(13.5, 0, STATION_Z - 3.2);
 export const START_POS = new THREE.Vector3(-0.2, 1, STATION_Z - 25);
 
@@ -27,6 +32,7 @@ const HOUSES = letters('abcdefghijk', 'city-kit-suburban/building-type-');
 const TREES = ['tree_default', 'tree_oak', 'tree_pineRoundA', 'tree_simple', 'tree_pineRoundC'].map((t) => `nature-kit/${t}`);
 const FLOWERS = ['flower_redA', 'flower_yellowA', 'flower_purpleA', 'flower_yellowC', 'grass_large', 'grass_leafsLarge'].map((t) => `nature-kit/${t}`);
 const ROCKS = ['rock_smallA', 'rock_smallC', 'rock_smallFlatA', 'mushroom_redGroup', 'log'].map((t) => `nature-kit/${t}`);
+const PARKED = ['taxi', 'suv', 'sedan', 'van', 'hatchback-sports', 'suv-luxury', 'delivery', 'truck'].map((t) => `car-kit/${t}`);
 const BUSHES = ['plant_bushLarge', 'plant_bush', 'plant_bushDetailed'].map((t) => `nature-kit/${t}`);
 
 const loader = new GLTFLoader();
@@ -101,6 +107,7 @@ function planTown(rand) {
 				if (straight && inTown && (Math.abs(i) < 14 && Math.abs(j) < 14) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isRoad(i + a, j + b) && junction(i + a, j + b))) p.name = 'city-kit-roads/road-crossing';
 				out.push({ ...p, x, y: ROAD_Y, z, scale: [TILE], road: true });
 				asphalt.push([x, z, straight && p.yaw % Math.PI > 1 ? 4.7 : TILE, straight && p.yaw % Math.PI < 1 ? 4.7 : TILE]);
+				if (inRiver(x, z, 4) && !inTown) continue;   // the bridges: see life.js
 				if (straight) {
 					const northSouth = p.yaw % Math.PI > 1;
 					const along = northSouth ? j : i;
@@ -121,7 +128,16 @@ function planTown(rand) {
 				continue;
 			}
 
-			if (!stationArea(x, z) && !inField(i, j) && !nearBarn(x, z)) {
+			if (!inTown && inRiver(x, z, 5)) {
+				// Reeds, rocks and trees along the banks
+				for (const s of [-1, 1]) if (rand() < 0.8) {
+					const rx = x + rand() * 6 - 3, rz = riverZ(rx) + s * (RIVER_HALF + 0.6 + rand() * 2.2);
+					if (Math.abs(rz - z) < 4 && !(Math.abs(rx) < 5)) put(rand() < 0.6 ? 'nature-kit/grass_large' : pick(ROCKS), rx, rz, rand() * 6, 5 + rand() * 3, { cover: true });
+				}
+				continue;
+			}
+			const paved = Math.max(Math.abs(i), Math.abs(j)) <= DOWNTOWN;
+			if (!paved && !stationArea(x, z) && !inField(i, j) && !nearBarn(x, z)) {
 				// Flowers and tufts, in patches
 				const lush = Math.sin(i * 0.7) * Math.cos(j * 0.6) > 0.1;
 				for (let k = 0; k < (inTown ? 2 : lush ? 4 : 1); k++) put(pick(FLOWERS), x + rand() * 5.4 - 2.7, z + rand() * 5.4 - 2.7, rand() * 6, 2.6 + rand() * 1.4, { cover: true });
@@ -131,6 +147,7 @@ function planTown(rand) {
 			if (inTown) {
 				const side = [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]].filter(([a, b]) => isRoad(i + a, j + b));
 				if (side.length === 0) {
+					if (paved) { if (rand() < 0.5) put(pick(TREES), x, z, rand() * 6, 3.2, { trunk: true }); else put(pick(PARKED), x, z, Math.floor(rand() * 4) * Math.PI / 2, 1.4); continue; }
 					if (rand() < 0.8) put(pick(TREES), x + rand() * 2 - 1, z + rand() * 2 - 1, rand() * 6, 3.4 + rand(), { trunk: true });
 					continue;
 				}
@@ -139,6 +156,12 @@ function planTown(rand) {
 				const bx = x - side.reduce((n, q) => n + q[0], 0) * 0.8, bz = z - side.reduce((n, q) => n + q[1], 0) * 0.8;
 				if (side.length > 1) {
 					// Street corners stay open: room to swing round, and you can see what's coming.
+					if (paved) {
+						// Café tables and planters downtown
+						for (let k = 0; k < 2; k++) put(`city-kit-commercial/detail-parasol-${rand() < 0.5 ? 'a' : 'b'}`, x + rand() * 3 - 1.5, z + rand() * 3 - 1.5, rand() * 6, 5);
+						put('city-kit-suburban/planter', x + rand() * 3 - 1.5, z + rand() * 3 - 1.5, yaw, 4.5);
+						continue;
+					}
 					for (let k = 0; k < 3; k++) put(pick(BUSHES), x + rand() * 4 - 2, z + rand() * 4 - 2, rand() * 6, 2.6 + rand());
 					continue;
 				}
@@ -149,6 +172,10 @@ function planTown(rand) {
 					else put(pick(SHOPS), bx, bz, yaw, [4.1, 4.4 + rand(), 4.1], { solid: true });
 				} else if (rand() < 0.62) {
 					put(rand() < 0.8 ? pick(HOUSES) : pick(SHOPS), bx, bz, yaw, 3.5, { solid: true });
+				} else if (rand() < 0.62) {
+					// Somebody's drive
+					put(pick(PARKED), bx, bz, yaw + (rand() < 0.5 ? Math.PI : 0) + rand() * 0.16 - 0.08, 1.4);
+					put(pick(BUSHES), x + 2.2, z + 2.2, rand() * 6, 3);
 				} else {
 					put(pick(TREES), x + rand() - 0.5, z + rand() - 0.5, rand() * 6, 3 + rand(), { trunk: true });
 					put(pick(BUSHES), x + 2, z - 1.6, rand() * 6, 3);
@@ -423,6 +450,7 @@ export async function buildTown(scene, world, wreck) {
 	// Gather every copy of a mesh in the same chunk, and draw them together.
 	const depth = squashShadow();
 	const brokenOf = (src, opts, solid) => { const m = townMaterial(src, { ...opts, broken: solid }); m.userData.squash = depth; return m; };
+	const signs = [];
 	const batches = new Map(), heights = new Map(), at = new THREE.Object3D();
 	for (const p of plan.out) {
 		const model = models.get(p.name);
@@ -431,8 +459,8 @@ export async function buildTown(scene, world, wreck) {
 		at.scale.set(p.scale[0], p.scale[1] ?? p.scale[0], p.scale[2] ?? p.scale[0]);
 		at.updateMatrix();
 		model.updateMatrixWorld(true);
-		const opts = { windows: /city-kit-(com|sub)/.test(p.name), seeThrough: !p.road && !p.cover && !/light|fence/.test(p.name),
-			road: !!p.road, sway: p.trunk ? 0.0042 : p.cover ? 0.09 : /crop/.test(p.name) ? 0.045 : /bush/.test(p.name) ? 0.08 : 0 };
+		const opts = { windows: /city-kit-(com|sub)/.test(p.name), seeThrough: !p.road && !p.cover && !/light|fence|car-kit/.test(p.name),
+			road: !!p.road, calm: /car-kit|parasol|planter/.test(p.name), sway: p.trunk ? 0.0042 : p.cover ? 0.09 : /crop/.test(p.name) ? 0.045 : /bush/.test(p.name) ? 0.08 : 0 };
 		const tint = p.solid ? Math.abs(Math.sin(p.x * 12.7 + p.z * 4.1)) % 1 : 0, copies = [], parts = [];
 		const chunk = `${Math.round(p.x / CHUNK)},${Math.round(p.z / CHUNK)}`;
 		const bounds = new THREE.Box3();
@@ -458,11 +486,21 @@ export async function buildTown(scene, world, wreck) {
 			}
 			if (p.lamp !== undefined) town.onLamp?.(p.lamp, on);
 		};
-		const hide = () => swap(false), show = () => swap(true);
+		const mine = [];
+		const hide = () => { swap(false); for (const k of mine) town.signOn?.(k, false); }, show = () => { swap(true); for (const k of mine) town.signOn?.(k, true); };
+		if (p.solid && /commercial/.test(p.name)) {
+			// Shop signs over the door, blade signs up the towers, billboards on some roofs
+			const f = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), side = new THREE.Vector3(f.z, 0, -f.x), c = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(new THREE.Vector3());
+			const deep = (Math.abs(f.x) > 0.5 ? size.x : size.z) / 2, wide = (Math.abs(f.x) > 0.5 ? size.z : size.x), h = size.y, n = Math.floor(Math.abs(Math.sin(p.x * 3.1 + p.z * 7.7)) * 997);
+			const sign = (pos, yaw, w, t, k) => { mine.push(signs.length); signs.push({ pos, yaw, w, h: t, pick: k % 16, base: c.clone(), tall: h }); };
+			if (n % 5 < 4) sign(c.clone().addScaledVector(f, deep + 0.2).setY(Math.min(h * 0.62, 3.15)), p.yaw, Math.min(wide * 0.72, 3), 1.25, n);
+			if (h > 7 && n % 3 < 2) for (const q of [0, Math.PI]) sign(c.clone().addScaledVector(f, deep + 1).addScaledVector(side, wide * 0.36 + (q ? 0.17 : -0.17) * -1).setY(h * 0.5), p.yaw + Math.PI / 2 + q, 1.7, 1.7 + (n % 3) * 0.9, n + 3);
+			if (n % 4 === 1) for (const q of [0, Math.PI]) sign(c.clone().addScaledVector(f, deep * 0.5 + (q ? -0.17 : 0.17)).setY(h + 1.3), p.yaw + q, Math.min(wide * 1.05, 4.6), 2.5, 12 + Math.abs(Math.round(c.x / 6) * 3 + Math.round(c.z / 6)) % 4);
+		}
 		if (p.solid) {
 			wreck.addBuilding({ parts, bounds, tint, hide, show, tough: /skyscraper/.test(p.name) ? 2.2 : 1 });
 		} else {
-			const kind = p.trunk ? 'tree' : /light/.test(p.name) ? 'lamp' : /fence/.test(p.name) ? 'fence' : /bush/.test(p.name) ? 'bush' : /crop/.test(p.name) ? 'crop' : null;
+			const kind = p.trunk ? 'tree' : /light/.test(p.name) ? 'lamp' : /fence|parasol|planter/.test(p.name) ? 'fence' : /car-kit/.test(p.name) ? 'car' : /bush/.test(p.name) ? 'bush' : /crop/.test(p.name) ? 'crop' : null;
 			if (kind === 'crop') {
 				// Crops get mown flat rather than knocked loose.
 				wreck.addCrop(p.x, p.z, /corn/.test(p.name) ? 0x86b944 : 0xe6bd4f, (flat) => {
@@ -474,7 +512,7 @@ export async function buildTown(scene, world, wreck) {
 					}
 				});
 			} else if (kind) wreck.addProp(kind, new THREE.Vector3(p.x, 0, p.z), p.yaw, {
-				hide, show, collider: p.trunk ? new THREE.Box3(new THREE.Vector3(p.x - 0.25, 0, p.z - 0.25), new THREE.Vector3(p.x + 0.25, 3, p.z + 0.25)) : null,
+				hide, show, collider: kind === 'car' ? new THREE.Box3(new THREE.Vector3(p.x - 1.1, 0, p.z - 1.1), new THREE.Vector3(p.x + 1.1, 1.6, p.z + 1.1)) : p.trunk ? new THREE.Box3(new THREE.Vector3(p.x - 0.25, 0, p.z - 0.25), new THREE.Vector3(p.x + 0.25, 3, p.z + 0.25)) : null,
 				make: () => {
 					const g = new THREE.Group(), back = new THREE.Matrix4().makeRotationY(-p.yaw).multiply(new THREE.Matrix4().makeTranslation(-p.x, 0, -p.z));
 					for (const q of parts) {
@@ -526,5 +564,5 @@ export async function buildTown(scene, world, wreck) {
 
 	const { onNight, layout } = await buildStation(scene, wreck, plan.asphalt);
 	buildFarm(scene, wreck, plan.bales, plan.barns, town);
-	return Object.assign(town, { cover, ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout });
+	return Object.assign(town, { signs, cover, ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout });
 }

@@ -240,6 +240,7 @@ const PROPS = {
 	lamp: { slow: 0.06, min: 5, mass: 60, radius: 0.3 },
 	fence: { slow: 0.015, min: 2, mass: 18, radius: 0.9 },
 	bush: { slow: 0.01, min: 3, mass: 6, radius: 0.7 },
+	car: { slow: 0.12, min: 4.5, mass: 210, radius: 1.3 },
 	bale: { slow: 0.08, min: 3, mass: 70, radius: 0.9 },
 };
 
@@ -331,6 +332,11 @@ export class Wreckage {
 		const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
 		this.addLoose(group, box, p.pos.clone().setY(0.1), q, v, 6, { mass: p.mass });
 		if (p.kind === 'tree' || p.kind === 'bush') this.effects.bits(p.pos.clone().setY(p.kind === 'tree' ? 3.5 : 0.6), v, 14, 0x5fb548);
+		if (p.kind === 'car') {
+			this.effects.bits(p.pos.clone().setY(1.2), v, 14, 0xbfe4ff);
+			this.effects.crashSparks(p.pos.clone().setY(0.8));
+			this.shake(0.3, p.pos);
+		}
 		if (p.kind === 'bale') this.effects.bits(p.pos.clone().setY(1), v, 16, 0xe6bd4f);
 		if (p.kind === 'fence') this.effects.bits(p.pos.clone().setY(0.6), v, 4, 0x8a5a3c);
 	}

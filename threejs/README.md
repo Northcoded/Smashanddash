@@ -51,6 +51,8 @@ Everyone gets back in unbuckled.
 - **Chase camera:** behind and above the car, looking well up the road.
 - **Pull-back:** when anyone is out of the car, thrown out or robbing, the camera pulls back and up to fit the car and everyone outside. It returns when they're all in.
 - **Weather and wear:** wind in the trees and crops, drifting cloud shadows by day, cracked asphalt, and puddles that catch the lights.
+- **Colour rule:** red is you, blue is cops, green is cash, yellow is where to go. Scenery stays off those reds and blues.
+- **Life:** a river with arched bridges, signs, string lights, parked cars, people who leap out of the way, and rain with lightning on night jobs.
 - **Slow motion:** big crashes and explosions slow down for a moment.
 - **Silhouettes:** crew and cars glow through anything that hides them, each in their own colour.
 - **Pop-up city:** buildings between the camera and the action squash down flat, then spring back up.
@@ -83,6 +85,7 @@ Everyone gets back in unbuckled.
 - `xray.js`: silhouettes for hidden crew and cars
 - `materials.js`: town materials, lit windows and the squashing buildings
 - `destruct.js`: breakable buildings, loose props and explosions
+- `life.js`: river, bridges, signs, string lights, people, rain
 - `map.js`: streets, gas station, farms and countryside
 - `car.js`, `crew.js`, `effects.js`: the car, the ragdolls, sparks and tyre smoke
 - `job.js`: the robbery, from pulling in to the stars

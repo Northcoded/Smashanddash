@@ -75,12 +75,14 @@ export class Look {
 		c.addPass(this.bloom);
 		c.addPass(new OutputPass());
 		// Final grade: cool shadows, warm highlights, a little contrast, and a soft miniature blur top and bottom.
-		c.addPass(new ShaderPass({
-			uniforms: { tDiffuse: { value: null }, blur: { value: low ? 0 : 0.0036 } },
+		c.addPass(this.grade = new ShaderPass({
+			uniforms: { tDiffuse: { value: null }, rush: { value: 0 }, blur: { value: low ? 0 : 0.0036 } },
 			vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-			fragmentShader: `uniform sampler2D tDiffuse;uniform float blur;varying vec2 v;void main(){
+			fragmentShader: `uniform sampler2D tDiffuse;uniform float blur;uniform float rush;varying vec2 v;void main(){
 				float b=smoothstep(.34,.58,abs(v.y-.5))*blur;vec3 c=vec3(0.);
-				for(int i=0;i<16;i++){float a=float(i)*2.39996,r=sqrt(float(i)/16.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b).rgb;}
+				// Streaks rushing outward at speed, only toward the edges
+				vec2 away=v-vec2(.5,.62);float edge=smoothstep(.5,.85,length(away*vec2(1.15,.9)))*rush;
+				for(int i=0;i<16;i++){float a=float(i)*2.39996,r=sqrt(float(i)/16.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b-away*edge*.03*float(i)/16.).rgb;}
 				c/=16.;
 				float l=dot(c,vec3(.3,.59,.11));
 				c=mix(vec3(l),c,1.05);
@@ -204,9 +206,16 @@ export class Look {
 		}
 	}
 
-	update(focus, ahead) {
+	update(focus, ahead, dt = 0) {
 		const t = this.t;
 		this.sky.position.copy(this.camera.position);
+		// Lightning on a rainy night: a couple of quick flashes, then dark again.
+		this.storm = (this.storm ?? 6) - dt;
+		if (t.rain && this.storm < 0) { this.storm = 7 + Math.random() * 12; this.bolt = 1; }
+		this.bolt = Math.max(0, (this.bolt ?? 0) - dt * 1.7);
+		const flash = this.bolt > 0 ? Math.max(0, Math.sin(this.bolt * 19)) * this.bolt : 0;
+		this.hemi.intensity = t.fill + flash * 3.2;
+		this.sun.intensity = t.sunIntensity + flash * 4;
 		// The sun travels with the action. Whole-unit steps keep shadow edges from crawling.
 		const p = new THREE.Vector3(Math.round(focus.x), 0, Math.round(focus.z));
 		this.sun.target.position.copy(p);

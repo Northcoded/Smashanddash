@@ -14,19 +14,19 @@ const PAINT = [
 ];
 
 // Building colours. Each building picks one of each, so no two streets look the same.
-export const ROOFS = [0xc9573c, 0x3f8f8a, 0x53658f, 0xd99a3a, 0x4d9a63, 0x8b6472, 0xa8483f, 0x6d7f9c];
+export const ROOFS = [0xb98a63, 0x3f8f8a, 0x53658f, 0xd99a3a, 0x4d9a63, 0x8b6472, 0x9a6a55, 0x6d7f9c];
 export const WALLS = [0xf6ead2, 0xf2d9a6, 0xcfe3ec, 0xf3cdbd, 0xd5e6cc, 0xe9e4f2, 0xe8b99a, 0xfaf6ec];
 const glslColors = (name, list) => `const vec3 ${name}[${list.length}] = vec3[](${list.map((h) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }).join(',')});`;
 
-const NOISE = `
+export const NOISE = `
 	float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 	float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 	// Big soft cloud shadows drifting over the map.
 	float cloud(vec2 p){p=p*.011+vec2(uTime*.012,uTime*.007);return mix(1.,.72,smoothstep(.5,.72,n2(p)*.65+n2(p*2.3)*.35)*(1.-uNight));}\n`;
 
 const cache = new Map();
-export function townMaterial(src, { windows = false, seeThrough = false, broken = false, sway = 0, road = false } = {}) {
-	const key = `${src.uuid}|${windows}|${seeThrough}|${broken}|${sway}|${road}`;
+export function townMaterial(src, { windows = false, seeThrough = false, broken = false, sway = 0, road = false, calm = false } = {}) {
+	const key = `${src.uuid}|${windows}|${seeThrough}|${broken}|${sway}|${road}|${calm}`;
 	if (cache.has(key)) return cache.get(key);
 	const color = src.color.clone();
 	for (const [re, c] of PAINT) if (re.test(src.name)) { color.setHex(c); break; }
@@ -79,6 +79,17 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 				}`);
 		}
 		s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= cloud(vWorld.xz);');
+		if (calm) {
+			// Red belongs to the getaway car and blue to the cops, so scenery gives those colours up.
+			s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+				{
+					vec3 c = diffuseColor.rgb;
+					float red = step(c.g * 1.35, c.r) * step(c.b * 1.7, c.r), blue = step(c.r * 1.7, c.b) * step(c.g * 1.25, c.b);
+					c = mix(c, vec3(.16, .50, .47) * (c.r / .75), red);
+					c = mix(c, vec3(.62, .60, .55) * (c.b / .75), blue);
+					diffuseColor.rgb = mix(c, vec3(dot(c, vec3(.3, .59, .11))), .22);
+				}`);
+		}
 		if (road) {
 			// Worn asphalt: grain, patched areas, darker tyre lines and hairline cracks.
 			s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -90,7 +101,12 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 					float crack = 1. - smoothstep(.0, .035, abs(n2(p * .55 + n2(p * 1.7) * 1.3) - .5));
 					vec3 c = diffuseColor.rgb * mix(.82, 1.12, grain) * mix(.8, 1.1, smoothstep(.3, .7, patchy));
 					c *= 1. - .4 * crack * smoothstep(.45, .65, n2(p * .13 + 4.));
-					diffuseColor.rgb = mix(diffuseColor.rgb * mix(.9, 1.03, grain), c, asphalt);
+					// Raised pavement: warm slabs with joints, some newer than others.
+					float kerb = smoothstep(.035, .055, vWorld.y);
+					vec2 slab = fract(p / 1.0), id = floor(p);
+					float joint = 1. - step(.05, slab.x) * step(.05, slab.y);
+					vec3 paving = vec3(.60, .53, .46) * mix(.84, 1.1, h2(id)) * mix(.94, 1.04, grain) * (1. - .35 * joint);
+					diffuseColor.rgb = mix(mix(diffuseColor.rgb * mix(.9, 1.03, grain), c, asphalt), paving, kerb);
 				}`);
 		}
 		if (broken) {
@@ -114,7 +130,7 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 				diffuseColor.rgb *= 1. - .8 * glass;`);
 		}
 	};
-	m.customProgramCacheKey = () => `town${windows}${seeThrough}${broken}${sway}${road}`;
+	m.customProgramCacheKey = () => `town${windows}${seeThrough}${broken}${sway}${road}${calm}`;
 	cache.set(key, m);
 	return m;
 }
@@ -152,6 +168,20 @@ export function grassMaterial() {
 			float country = smoothstep(122., 135., max(abs(vW.x), abs(vW.z)));
 			diffuseColor.rgb *= mix(.9, 1.07, smoothstep(.1, .9, big)) * mix(.97, 1.03, smoothstep(.35, .65, fine));
 			diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.06, .8), country * smoothstep(.45, .9, n2(vW.xz * .03 + 9.)));
+			vec2 g = vW.xz;
+			float reach = max(abs(g.x), abs(g.y));
+			// Mown stripes on the lawns in town
+			float lawn = (1. - country) * step(51., reach);
+			diffuseColor.rgb *= 1. + lawn * .085 * sign(sin(g.x * 1.75)) ;
+			// Downtown is paved: big slabs, a darker border pattern, and the odd coloured tile
+			float paved = 1. - smoothstep(50.6, 51.2, reach);
+			vec2 t = fract(g / 1.5), id = floor(g / 1.5);
+			float joint = 1. - step(.035, t.x) * step(.035, t.y);
+			float check = mod(id.x + id.y, 2.);
+			vec3 stone = mix(vec3(.50, .44, .39), vec3(.40, .34, .32), check) * mix(.86, 1.1, h2(id));
+			stone = mix(stone, vec3(.52, .23, .17), step(.93, h2(id + 7.)));
+			stone *= (1. - .3 * joint) * mix(.9, 1.05, big);
+			diffuseColor.rgb = mix(diffuseColor.rgb, stone * mix(1., .62, uNight), paved);
 			diffuseColor.rgb *= cloud(vW.xz);`);
 	};
 	return m;

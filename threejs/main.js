@@ -1,7 +1,7 @@
 // Three.js build: scene setup, crash comedy, skids, controls and the main loop.
 import * as THREE from 'three';
 import { createPhysics } from './physics.js';
-import { buildTown, loadModel, START_POS, isRoad, TILE } from './map.js';
+import { buildTown, loadModel, START_POS, isRoad, inRiver, TILE } from './map.js';
 import { Car } from './car.js';
 import { Crew, STATE } from './crew.js';
 import { Effects } from './effects.js';
@@ -14,6 +14,7 @@ import { Hud } from './hud.js';
 import { Save } from './save.js';
 import { Gadgets } from './gadgets.js';
 import { Guide } from './guide.js';
+import { buildSigns, buildStringLights, buildRiver, buildBridges, Townsfolk, Air } from './life.js';
 import { Wreckage } from './destruct.js';
 import { ROOFS, shared } from './materials.js';
 
@@ -88,6 +89,13 @@ const [town, carModel, copModel, jobs, shop] = await Promise.all([
 ]);
 look.ground = town.ground;
 look.onNight = town.onNight;
+// Use the sign lettering if it arrives quickly, and carry on without it if not.
+await Promise.race([document.fonts?.load('700 60px Fredoka').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+town.signOn = buildSigns(scene, town.signs);
+buildRiver(scene);
+town.onNight.push(buildBridges(scene));
+town.onNight.push(buildStringLights(scene));
+const folk = new Townsfolk(scene), air = new Air(scene);
 look.addRoadReflections(town.asphalt);
 look.addLamps(town.lamps);
 const def = jobs.jobs.find((j) => j.id === 'corner_store');
@@ -264,6 +272,14 @@ function stepPhysics(dt) {
 		}
 	} else lastEdges = null;
 
+	// In the river: it drags, and sends up spray.
+	const wade = car.group.position;
+	if (inRiver(wade.x, wade.z, -0.5) && !isRoad(Math.round(wade.x / TILE), Math.round(wade.z / TILE)) && wade.y < 0.8) {
+		const v = car.body.linvel(), hold = Math.exp(-1.9 * dt);
+		car.body.setLinvel({ x: v.x * hold, y: v.y, z: v.z * hold }, true);
+		if (car.horizontalSpeed() > 3 && Math.random() < 0.6) effects.bits(car.group.localToWorld(new THREE.Vector3(Math.random() * 2.4 - 1.2, 0, -1.6)), new THREE.Vector3(v.x * 0.5, 4, v.z * 0.5), 2, 0xbfeeff);
+	}
+
 	// Off the road, the wheels throw up dirt and grass.
 	const cp = car.group.position, speed = car.horizontalSpeed();
 	if (speed > 9 && !job.robbing && !isRoad(Math.round(cp.x / TILE), Math.round(cp.z / TILE))) {
@@ -317,12 +333,16 @@ function draw(dt) {
 	// Barns squash out of the way like the rest of the town.
 	for (const b of town.barns) b.scale.y = THREE.MathUtils.lerp(0.3, 1, THREE.MathUtils.smoothstep(b.position.clone().sub(chase.focus).dot(chase.dir), -10, 6));
 	for (const m of town.cover) m.visible = m.boundingSphere.center.distanceTo(chase.focus) < 105 + m.boundingSphere.radius * 0.5;
-	look.update(chase.focus, chase.dir);
+	folk.update(dt, shared.uTime.value, cars(), chase.focus);
+	air.update(chase.focus, renderer.domElement.height, look.t.rain);
+	const rush = Math.max(0, (car.horizontalSpeed() - 14) / 9) * (1 - chase.wide);
+	look.grade.uniforms.rush.value += (rush - look.grade.uniforms.rush.value) * Math.min(1, dt * 4);
+	look.update(chase.focus, chase.dir, dt);
 	look.render();
 }
 animate();
 
 // Handy in the console for tuning, and used by automated checks.
-window.game = { car, crew, world, scene, renderer, stepPhysics, draw, frame, input, look, chase, job, cops, restart, wreck, effects, gadgets, save };
+window.game = { car, crew, world, scene, renderer, stepPhysics, draw, frame, input, look, chase, job, cops, restart, town, folk, wreck, effects, gadgets, save };
 
 document.getElementById('loading')?.remove();
