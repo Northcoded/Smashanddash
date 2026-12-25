@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Autumn Pursuit (Three.js)</title>
+	<style>
+		html, body { margin: 0; height: 100%; overflow: hidden; background: #0B1426; font-family: system-ui, sans-serif; }
+		#hint {
+			position: fixed; top: 12px; left: 12px; color: #F5EBDD;
+			background: rgba(11, 20, 38, 0.6); padding: 8px 12px; border-radius: 6px;
+			font-size: 14px; line-height: 1.5; pointer-events: none;
+		}
+		#loading {
+			position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+			color: #F5EBDD; font-size: 18px; background: #0B1426; z-index: 10;
+		}
+	</style>
+	<script type="importmap">
+	{
+		"imports": {
+			"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+			"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+			"@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs",
+			"three.quarks": "https://cdn.jsdelivr.net/npm/three.quarks@0.16.0/dist/three.quarks.module.js"
+		}
+	}
+	</script>
+</head>
+<body>
+	<div id="loading">Loading the town…</div>
+	<div id="hint">
+		Arrows or WASD: drive · Space: handbrake · G: grab crew<br>
+		1 to 4: buckle or unbuckle driver, mechanic, lookout, gunner
+	</div>
+	<script type="module" src="./main.js"></script>
+</body>
+</html>

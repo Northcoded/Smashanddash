@@ -1,0 +1,51 @@
+# Autumn Pursuit, Three.js build
+
+A browser version of the Godot prototype, built on:
+
+- **Three.js** (0.170.0) for rendering, lighting, shadows, bloom and tone mapping
+- **Rapier** (`@dimforge/rapier3d-compat` 0.19.3) for physics: the car, the crew, the ragdoll joints, and the town colliders
+- **three.quarks** (0.16.0) for particles: crash sparks and drift dust
+
+The town models come from the Kenney kit in `../assets/kenney/`. The lighting presets come from `presets.js`, which mirrors the Godot `main.gd`.
+
+## Run it
+
+Browsers block module and model loading from `file://`, so serve the repo over HTTP. From the repo root:
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/threejs/. It needs internet access the first time, to load the libraries from the CDN.
+
+## Controls
+
+| Action | Key |
+| --- | --- |
+| Drive | Arrow keys or W A S D |
+| Handbrake (drift) | Space |
+| Grab a crew member | G |
+| Buckle or unbuckle a seat (driver, mechanic, lookout, gunner) | 1, 2, 3, 4 |
+
+Seatbelt status isn't shown on screen, on purpose.
+
+## Files
+
+- `index.html`: the import map (pinned library versions) and the HUD
+- `main.js`: scene, lights, post-processing, input, crash detection, skid marks, camera, main loop
+- `physics.js`: Rapier setup
+- `groups.js`: collision groups (world, car, crew)
+- `map.js`: the town, ported from `world_map.gd`
+- `car.js`: the car, with arcade forces ported from `car_controller.gd`
+- `crew.js`: the crew ragdolls, states, belts and grabbing, ported from `ragdoll.gd`
+- `effects.js`: three.quarks sparks and dust
+- `presets.js`: lighting presets
+
+## Not checked yet
+
+This build hasn't been run in a browser yet, so these need a look:
+
+- **Kit scale and orientation.** `KIT_SCALE` (4.0), `TILE` (6.0), and the road yaw are guesses.
+- **Library paths.** The `rapier.mjs` and `three.quarks.module.js` paths in `index.html` depend on the CDN file layout. Fix them if the browser console reports a 404.
+- **three.quarks API.** The particle options and the `emit` call are written for 0.16 and may need small changes.
+- **Car feel.** The arcade numbers match the Godot version, but Rapier's solver may need the grip and steering values retuned.
