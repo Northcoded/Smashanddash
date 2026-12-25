@@ -5,8 +5,9 @@ import { RAPIER } from './physics.js';
 import { GROUP, ALL, interactionGroups } from './groups.js';
 
 const KIT = '../assets/kenney/';
-const KIT_SCALE = 4.0;     // tune after checking piece sizes in the browser
-const TILE = 6.0;          // world units per grid cell
+const KIT_SCALE = 4.0;     // buildings and trees
+const TILE = 6.0;          // world units per grid cell. Road pieces are 1 unit wide, so they scale by this.
+const ROAD_Y = 0.02;        // asphalt is at the bottom of the road piece, so lift it just clear of the ground
 const DOWNTOWN_RADIUS = 60.0;
 const MIXED_RADIUS = 130.0;
 const OUTSKIRTS_RADIUS = 220.0;
@@ -76,10 +77,11 @@ function planTown(rand) {
 			const onJ = j === 0 || (step > 0 && j % step === 0);
 
 			if (onI || onJ) {
+				// The straight piece runs along X, so north-south roads turn 90 degrees.
 				// The ground collider covers roads, so road pieces need no collider of their own.
 				if (onI && onJ) out.push({ name: 'city-kit-roads/road-crossroad', pos, yaw: 0, collide: false });
-				else if (onI) out.push({ name: 'city-kit-roads/road-straight', pos, yaw: 0, collide: false });
-				else out.push({ name: 'city-kit-roads/road-straight', pos, yaw: Math.PI / 2, collide: false });
+				else if (onI) out.push({ name: 'city-kit-roads/road-straight', pos, yaw: Math.PI / 2, collide: false });
+				else out.push({ name: 'city-kit-roads/road-straight', pos, yaw: 0, collide: false });
 			} else if (dist <= MIXED_RADIUS) {
 				if (rand() <= 0.7) {
 					const list = dist <= DOWNTOWN_RADIUS ? DOWNTOWN_BUILDINGS : MIXED_BUILDINGS;
@@ -136,30 +138,40 @@ export async function buildTown(scene, world) {
 		}
 	}));
 
+	const batches = new Map();
 	for (const p of placements) {
 		const obj = (models.get(p.name) ?? greyBox()).clone(true);
+		const isRoad = p.name.startsWith('city-kit-roads/');
 		obj.position.copy(p.pos);
+		if (isRoad) obj.position.y = ROAD_Y;
 		obj.rotation.y = p.yaw;
-		obj.scale.setScalar(KIT_SCALE);
-		obj.traverse((o) => {
-			if (o.isMesh) {
-				o.castShadow = true;
-				o.receiveShadow = true;
-			}
-		});
-		scene.add(obj);
+		obj.scale.setScalar(isRoad ? TILE : KIT_SCALE);
 		obj.updateMatrixWorld(true);
 		if (p.collide) addBoxCollider(world, obj);
+		// Collect every copy of the same mesh, to draw them together below.
+		obj.traverse((o) => {
+			if (!o.isMesh) return;
+			const key = `${o.geometry.uuid}|${o.material.uuid}`;
+			if (!batches.has(key)) batches.set(key, { geometry: o.geometry, material: o.material, isRoad, matrices: [] });
+			batches.get(key).matrices.push(o.matrixWorld.clone());
+		});
+	}
+	for (const b of batches.values()) {
+		const mesh = new THREE.InstancedMesh(b.geometry, b.material, b.matrices.length);
+		b.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+		mesh.castShadow = !b.isRoad;
+		mesh.receiveShadow = true;
+		scene.add(mesh);
 	}
 
-	// Ground: one big collider under the whole map, top at y = -0.2 like the Godot version.
+	// Ground: one big collider under the whole map, top at y = 0.
 	const groundMat = new THREE.MeshStandardMaterial({ color: 0x7a7a3a, roughness: 0.95 });
 	const ground = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), groundMat);
 	ground.rotation.x = -Math.PI / 2;
-	ground.position.y = -0.2;
+	ground.position.y = -0.02;
 	ground.receiveShadow = true;
 	scene.add(ground);
-	const groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.45, 0));
+	const groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.25, 0));
 	world.createCollider(
 		RAPIER.ColliderDesc.cuboid(260, 0.25, 260).setCollisionGroups(interactionGroups(GROUP.WORLD, ALL)),
 		groundBody

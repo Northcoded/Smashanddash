@@ -43,12 +43,12 @@ scene.environmentIntensity = 0.5;
 // Lights: a low sun for the dusk key light, plus a cool fill.
 const el = THREE.MathUtils.degToRad(preset.sun_elevation);
 const sun = new THREE.DirectionalLight(new THREE.Color(preset.key), 2.2);
-sun.position.set(-Math.cos(el) * 60, Math.sin(el) * 60, 30);
+const sunOffset = new THREE.Vector3(-Math.cos(el) * 90, Math.sin(el) * 90, 45);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 200 });
 sun.shadow.bias = -0.0005;
-scene.add(sun);
+scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(new THREE.Color(preset.fill), new THREE.Color(preset.sky_top), 0.6));
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 800);
@@ -77,7 +77,7 @@ const skidMat = new THREE.MeshStandardMaterial({
 const skids = [];
 
 function addSkid(car, localX) {
-	const local = new THREE.Vector3(localX, 0.1, 1.4);     // rear wheel, car frame
+	const local = new THREE.Vector3(localX, -0.25, 1.4);   // under the rear wheel, car frame
 	const world = car.group.localToWorld(local);
 	const len = Math.max(0.6, car.horizontalSpeed() * 0.1);
 	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, len), skidMat);
@@ -192,6 +192,9 @@ function updateCamera(dt) {
 	const desired = target.clone().addScaledVector(fwd, -14).add(new THREE.Vector3(0, 18, 0));
 	camera.position.lerp(desired, 1 - Math.exp(-6 * dt));
 	camera.lookAt(target);
+	// The sun travels with the car, so shadows work everywhere on the map.
+	sun.position.copy(target).add(sunOffset);
+	sun.target.position.copy(target);
 }
 
 // Main loop: fixed physics steps, then visuals.
@@ -211,5 +214,8 @@ function animate() {
 	composer.render();
 }
 animate();
+
+// Handy in the console for tuning, and used by automated checks.
+window.game = { car, crew, world, scene, renderer, stepPhysics, input };
 
 document.getElementById('loading')?.remove();

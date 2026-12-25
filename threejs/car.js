@@ -10,6 +10,7 @@ export const CAR = {
 	engineAccel: 22,   // m/s² under throttle
 	brakeDecel: 30,    // m/s² under brake
 	maxSpeed: 32,      // m/s
+	maxReverse: 10,    // m/s
 	steerRate: 2.2,    // rad/s at full steer
 	grip: 14,          // sideways grip, per second
 	driftGrip: 2.2,    // grip while the handbrake is held
@@ -103,8 +104,9 @@ export class Car {
 		this.group.updateMatrixWorld(true);
 	}
 
-	// One physics step of driving. Forces reset each step, so this applies fresh ones every time.
+	// One physics step of driving. Rapier keeps forces until they're reset, so clear last step's first.
 	update(input, dt, mass = CAR.mass) {
+		this.body.resetForces(true);
 		const fwd = this.forward();
 		const v = this.body.linvel();
 		const fs = v.x * fwd.x + v.z * fwd.z;            // forward speed
@@ -128,7 +130,7 @@ export class Car {
 			if (input.up && fs < CAR.maxSpeed) accel += CAR.engineAccel;
 			if (input.down) {
 				if (fs > 0.5) accel -= CAR.brakeDecel;
-				else accel -= CAR.engineAccel * 0.5;
+				else if (fs > -CAR.maxReverse) accel -= CAR.engineAccel * 0.5;
 			}
 			this.body.addForce({ x: fwd.x * accel * mass, y: 0, z: fwd.z * accel * mass }, true);
 		}

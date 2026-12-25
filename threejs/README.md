@@ -41,11 +41,12 @@ Seatbelt status isn't shown on screen, on purpose.
 - `effects.js`: three.quarks sparks and dust
 - `presets.js`: lighting presets
 
-## Not checked yet
+## Checked, and still open
 
-This build hasn't been run in a browser yet, so these need a look:
+Run in headless Chrome on software rendering: it loads, drives to 32 m/s, drifts, crashes, throws out unbelted crew, keeps belted crew in, and thrown crew get back up.
 
-- **Kit scale and orientation.** `KIT_SCALE` (4.0), `TILE` (6.0), and the road yaw are guesses.
-- **Library paths.** The Rapier and three.quarks URLs in `index.html` were checked against the CDN and return 200. If the browser console still reports a 404, fix the path there.
-- **Library APIs.** The three.quarks 0.16 and Rapier 0.19.3 calls were checked against each package's type declarations. The burst timing and particle sizes may still need tuning.
-- **Car feel.** The arcade numbers match the Godot version, but Rapier's solver may need the grip and steering values retuned.
+Still open:
+
+- **Frame rate and feel.** Neither has been judged on a real GPU with real hands on the keys.
+- **Look.** The car is still a plain box, and the sky is a flat colour.
+- **Game loop.** No robbery, bag, timer, cops or stars yet.

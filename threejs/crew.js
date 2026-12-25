@@ -226,7 +226,7 @@ export class Crew {
 		this.timer += dt;
 		const t = Math.min(1, this.timer / STAND_TIME);
 		const torsoFrom = this.getUpFrom.torso.pos;
-		const standAt = new THREE.Vector3(torsoFrom.x, 1.0, torsoFrom.z);
+		const standAt = new THREE.Vector3(torsoFrom.x, 1.05, torsoFrom.z);
 		const upright = new THREE.Quaternion();
 		for (const [key, def] of Object.entries(PART_DEFS)) {
 			const from = this.getUpFrom[key];
