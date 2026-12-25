@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { WATER } from './wetroad.js';
+import { PANES, STOCK } from './windows.js';
 import { townMaterial, shared, NOISE, TOGETHER, HAZE } from '../materials.js';
 
 const A = new URL('./assets/', import.meta.url).href, CELL = 58;
@@ -40,10 +41,19 @@ const PB={};const pbr=(k,tint=0xffffff,gain=1.6)=>PB[k+tint+gain]??=real(townMat
 // ground: real surface, broken up at large scale so it never looks tiled, plus the baked shade and light
 const ground=(k,tint,gain,wear)=>{const m=real(new THREE.MeshStandardMaterial({color:new THREE.Color(tint).multiplyScalar(gain),map:TX[k+'d']}),k,1);m.onBeforeCompile=h=>{Object.assign(h.uniforms,shared);h.vertexShader='varying vec3 vW;\n'+h.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');h.fragmentShader='varying vec3 vW;uniform float uTime;uniform float uNight;uniform float uWet;'+NOISE+TOGETHER+HAIR+WATER+h.fragmentShader.replace('#include <map_fragment>',`vec4 ta=texture2D(map,vMapUv),tb=texture2D(map,vMapUv.yx*.37+.31);diffuseColor.rgb*=mix(ta.rgb,tb.rgb,.35);
  float a1=n2(vW.xz*.11),a2=n2(vW.xz*vec2(.9,.16)+7.),a3=n2(vW.xz*.45+3.);diffuseColor.rgb*=mix(.76,1.18,a1)*mix(.86,1.1,a3);
- ${wear?`float lane=abs(fract((abs(vW.x))/3.4)-.5);diffuseColor.rgb*=1.-.26*smoothstep(.34,.14,abs(lane-.22))*mix(.5,1.,a2)*step(abs(vW.x),6.8);float oil=smoothstep(.12,.0,lane-.38+.0)*0.;
- float cz=smoothstep(.5,.62,n2(vW.xz*.09+4.));if(cz>0.)diffuseColor.rgb*=1.-.75*hair(n2(vW.xz*.42+n2(vW.xz*1.9)*.7)-.5,.022)*cz;`:`float gum=step(.985,h2(floor(vW.xz*5.)))*smoothstep(.45,.2,length(fract(vW.xz*5.)-.5));diffuseColor.rgb*=1.-.4*gum;`}
+ ${wear?`// Which way this street runs: x across it from the middle, y along it
+ vec2 mid=abs(abs(vW.xz)-vec2(38.,52.));bool ave=mid.x<9.3,street=ave||mid.y<9.3;vec2 rd=ave?vec2(vW.x-sign(vW.x)*38.,vW.z):vec2(vW.z-sign(vW.z)*52.,vW.x);
+ if(street){float off=abs(rd.x),lc=abs(off-3.4)-1.7,run=mix(.45,1.,n2(vec2(rd.x*.8,rd.y*.045)));
+  // Wheels polish two paths down each lane, and drips leave a darker stripe between them
+  float path=exp(-pow((abs(lc)-.78)/.30,2.)),drip=exp(-pow(lc/.34,2.));diffuseColor.rgb*=1.-(.20*path+.17*drip*smoothstep(.25,.7,n2(vec2(rd.x*2.,rd.y*.5))))*run*step(off,6.6);
+  // Cracks run across the road where slabs meet, and along the seams between strips. Some have been sealed with tar
+  float wob=(n2(rd*.55)-.5)*.75+(n2(rd*2.1)-.5)*.24+(n2(rd*6.7)-.5)*.07;
+  float cy=(rd.y+wob)/9.5,ky=floor(cy),hy=h2(vec2(ky,ave?3.:8.)),fy=fract(cy)-.25-.5*hy,reach=smoothstep(.0,.9,rd.x+9.5-14.*h2(vec2(ky,5.)))*smoothstep(.0,.9,9.8-rd.x-9.*h2(vec2(ky,6.)))*step(.34,hy);
+  float cx=(rd.x+wob*.55)/3.4+.5,kx=floor(cx),fx=fract(cx)-.5,part=smoothstep(.50,.60,n2(vec2(kx*7.3,rd.y*.075)));
+  float tar=step(.62,h2(vec2(ky,9.)));diffuseColor.rgb*=1.-max(hair(fy,mix(.018,.075,tar))*reach,hair(fx,.016)*part)*mix(.60,.72,tar);}
+`:`float gum=step(.985,h2(floor(vW.xz*5.)))*smoothstep(.45,.2,length(fract(vW.xz*5.)-.5));diffuseColor.rgb*=1.-.4*gum;`}
  vec2 wtr=vW.y<.12?water(vW.xz)*uWet:vec2(0.,.5*uWet);float pud=wtr.x;vec2 pc=floor(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.))),pf=fract(vW.xz*vec2(.26,.13)+vec2(0.,.5*mod(floor(vW.x*.26),2.)));float pid=h2(pc);float jd=min(min(pf.x,1.-pf.x)/.26,min(pf.y,1.-pf.y)/.13),jp=max(length(fwidth(vW.xz)),.002);float seam=min(1.,.02/(jp*.7))*(1.-smoothstep(max(.014,jp*.5),max(.026,jp),jd))*step(.45,pid);diffuseColor.rgb*=mix(1.,mix(.6,1.35,h2(pc+9.)),step(.45,pid)*.8);diffuseColor.rgb*=1.-.6*seam;diffuseColor.rgb*=mix(1.,.60,uWet)*mix(1.,.62,wtr.y)*mix(1.,.40,pud);
- float worn=smoothstep(.56,.68,n2(vW.xz*.13+11.)*.6+n2(vW.xz*.7)*.4);if(worn>0.){vec2 ck=vW.xz*3.1+n2(vW.xz*5.)*.45,ci=floor(ck);float d1=9.,d2=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 q=ci+vec2(a,b),w=q+vec2(h2(q),h2(q+17.))-ck;float e=dot(w,w);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}diffuseColor.rgb*=1.-worn*(.14+.8*hair(sqrt(d2)-sqrt(d1),.014))*${wear?'1.':'.25'};}
+ float worn=smoothstep(.63,.72,n2(vW.xz*.13+11.)*.6+n2(vW.xz*.7)*.4);if(worn>0.){vec2 ck=vW.xz*4.3+vec2(n2(vW.xz*4.),n2(vW.xz*4.+9.))*.35,ci=floor(ck);float d1=9.,d2=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 q=ci+vec2(a,b),w=q+vec2(h2(q),h2(q+17.))-ck;float e=dot(w,w);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}diffuseColor.rgb*=1.-worn*(.14+.8*hair(sqrt(d2)-sqrt(d1),.014))*${wear?'1.':'.25'};}
  float stain=smoothstep(.62,.78,n2(vW.xz*.55+31.));diffuseColor.rgb*=1.-.3*stain;
  diffuseColor.rgb*=1.-.62*texture2D(uContact,mapUv(vW)).r;totalEmissiveRadiance+=(diffuseColor.rgb*.9+.012)*spill(vW)*2.1+pud*spill(vW)*spill(vW)*.62*mix(.3,1.5,n2(vW.xz*vec2(3.,.9)));`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor=mix(mix(roughnessFactor,.40-.12*wtr.y,uWet),.20,pud);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+'normal=normalize(mix(normal,normalize(vNormal),pud*.8));').replace('#include <fog_fragment>',HAZE('vW'))};return m};
 const M={},PLAIN=new Map();const mat=(color,map=null,o={})=>typeof map==='string'?pbr(map,color,o.gain??1.6):M[color+'|'+(map?.uuid??'')+JSON.stringify(o)]??=(()=>{const m=townMaterial(new THREE.MeshStandardMaterial({color,map}),o);if(!map&&!Object.keys(o).length)PLAIN.set(m,new THREE.Color(color));return m})();
@@ -108,17 +118,17 @@ const WM={};const wallMat=(k,tint,gain)=>WM[k+tint+gain]??=(()=>{const m=real(ne
  diffuseColor.rgb*=mix(.62,1.22,big)*mix(.8,1.12,mid);diffuseColor.rgb*=mix(1.,mix(.42,1.05,smoothstep(.3,.62,run)),.55);
  diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,2.2,vW.y+mid*1.1));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),mix(.42,.18,uNight));
- totalEmissiveRadiance+=(diffuseColor.rgb*.95+.008)*spill(vW)*2.3+diffuseColor.rgb*uNight*vec3(.055,.06,.12);`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor*=mix(1.,mix(.95,.5,smoothstep(.35,.6,n2(vec2(vW.x+vW.z,vW.y*.35)*.9))),uWet);').replace('#include <fog_fragment>',HAZE('vW'))};return m})();
+ totalEmissiveRadiance+=(diffuseColor.rgb*.95+.008)*spill(vW)*2.3+diffuseColor.rgb*uNight*vec3(.062,.066,.098);`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor*=mix(1.,mix(.95,.5,smoothstep(.35,.6,n2(vec2(vW.x+vW.z,vW.y*.35)*.9))),uWet);').replace('#include <fog_fragment>',HAZE('vW'))};return m})();
 // a 3 x 3 m wall panel with a window hole
 const holes={small:[-1.98,-1.02],large:[-2.5,-.5],double:[-2.72,-.28]},panels={};
 const uvFix=g=>{const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/3,p.getY(i)/3);return g};
 for(const[k,[a,b]]of Object.entries(holes)){const sh=new THREE.Shape([[-3,0],[0,0],[0,3],[-3,3]].map(p=>new THREE.Vector2(...p)));sh.holes.push(new THREE.Path([[a,.36],[a,2.24],[b,2.24],[b,.36]].map(p=>new THREE.Vector2(...p))));panels[k]=uvFix(new THREE.ShapeGeometry(sh))}
 panels.blank=uvFix(new THREE.PlaneGeometry(3,3).translate(-1.5,1.5,0));
 // dim, dirty old glass
-const oldGlass=townMaterial(new THREE.MeshStandardMaterial({color:new THREE.Color(.18,.34,.8)}),{windows:true}).clone();oldGlass.onBeforeCompile=h=>{glassM.onBeforeCompile(h);h.fragmentShader=h.fragmentShader.replace('step(mix(.75, .40, uNight), a)','step(.60,a)').replace('lamp * (.28 + fall) * 1.25','lamp*vec3(1.,.86,.66)*(.12+fall*.55)*mix(.5,1.15,b)').replace('gGlass * mix(room * 1.15, sky, min(.9, glance))','gGlass*mix(.55,1.,n2(vWorld.xy*2.3+vWorld.zz))*mix(room,sky,min(.9,glance+.12))')};oldGlass.customProgramCacheKey=()=>'oldglass';
+const oldGlass=glassM;
 // stains and paper
-const city=h=>(h.uniforms.uStreet=shared.uStreet,h.uniforms.uLive=shared.uLive,'uniform samplerCube uStreet;uniform float uLive;\n'+h.fragmentShader).replace('float glance = .16','{float az=atan(R.z,R.x)*7.;float cell=floor(az),hh=.10+.34*h2(vec2(cell,3.));float in1=step(R.y,hh)*step(-.02,R.y);vec2 wg=fract(vec2(az*5.,R.y*26.));float pn=step(.3,wg.x)*step(.4,wg.y);vec3 fc=mix(vec3(.34,.27,.21),vec3(.5,.47,.42),h2(vec2(cell,8.)))*mix(1.,.45,pn);fc*=mix(.75,.05,uNight);fc+=pn*uNight*step(.7,h2(floor(vec2(az*5.,R.y*26.))))*vec3(.9,.6,.25)*.5;sky=mix(sky*mix(.62,1.,uNight),fc*mix(.7,1.,uNight),in1*.9);room*=mix(.22,1.,uNight);sky*=mix(.75,1.1,n2(vWorld.xy*.7+vWorld.zz*.7));if(uLive>.01)sky=mix(sky,textureLod(uStreet,R,1.).rgb,.6*uLive*smoothstep(-.35,-.1,R.y));}float glance=mix(.34,.0,uNight)+.16');
-{const o=oldGlass.onBeforeCompile;oldGlass.onBeforeCompile=h=>{o(h);if(!/float az=/.test(h.fragmentShader))h.fragmentShader=city(h)};const g=glassM.onBeforeCompile;glassM.onBeforeCompile=h=>{g(h);if(!/float az=/.test(h.fragmentShader))h.fragmentShader=city(h)};glassM.customProgramCacheKey=()=>'cityglass'}
+const city=h=>{h.uniforms.uStreet=shared.uStreet;h.uniforms.uLive=shared.uLive;const f=h.fragmentShader,a=f.indexOf('if (gGlass > .01) {'),end='diffuseColor.rgb *= 1. - gGlass;',b=f.indexOf('}',f.indexOf(end,a))+1;if(a<0)return;h.fragmentShader='uniform samplerCube uStreet;uniform float uLive;\n'+f.slice(0,a).replace('void main() {',STOCK+'void main() {')+PANES+f.slice(b)};
+{const g=glassM.onBeforeCompile;glassM.onBeforeCompile=h=>{g(h);city(h)};glassM.customProgramCacheKey=()=>'cityglass'}
 const cv=(w,h,d)=>{const c=document.createElement('canvas');c.width=w;c.height=h;d(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 const decalM=(t,o=1)=>new THREE.MeshStandardMaterial({map:t,transparent:true,opacity:o,roughness:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
 const drip=decalM(cv(256,256,(g,w,h)=>{for(let i=0;i<80;i++){const x=20+R()*216,l=40+R()*210,a=.06+R()*.3,G=g.createLinearGradient(0,0,0,l);G.addColorStop(0,`rgba(12,10,8,${a})`);G.addColorStop(1,'rgba(12,10,8,0)');g.fillStyle=G;g.fillRect(x,0,1.5+R()*8,l)}}),.95);

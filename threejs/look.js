@@ -106,7 +106,7 @@ export class Look {
 			body: `vec2 v=vUv;vec3 c=gl_FragColor.rgb;
 				// Warm haze washing in from the sun's side of the frame
 				float wash=pow(max(0.,1.-length((v-sunAt.xy)*vec2(1.,.75))*.78),2.)*sunAt.z;
-				c=1.-(1.-c)*(1.-sunCol*wash*.42);
+				c=1.-(1.-c)*(1.-sunCol*wash*.28);
 				float l=dot(c,vec3(.3,.59,.11));
 				c=mix(vec3(l),c,1.07);
 				c=mix(c,c*c*(3.-2.*c),.25);

@@ -132,3 +132,5 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 - `block/tyres.js` lays rubber, `block/mist.js` does smoke, `block/wetroad.js` decides where water lies (the ground and its reflections both ask `water()`).
 - The block takes one driving step per frame, as long as the frame was. Fixed steps stuttered whenever the screen wasn't at exactly 60.
 - Never share a material between plain and instanced meshes, or render inside a render: three re-picks every shader each time it switches.
+- `block/windows.js`: rooms behind the glass, found by following the line of sight in. Per-shop choices must be keyed to a rounded wall position, or they flicker.
+- Road wear follows the street (`rd` in `ground()`: x across, y along). Cracks are lines across and along it, never contour lines of noise.

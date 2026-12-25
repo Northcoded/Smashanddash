@@ -29,9 +29,9 @@ const $ = (id) => document.getElementById(id);
 
 // ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
-	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x050a1c, skyMid: 0x0e1c44, horizon: 0x24407a, fog: 0x14254e, fogDensity: .0085, sun: 0x7fa2ff, sunIntensity: 1.1, sunDir: [-16, 26, 14], skyLight: 0x3560c8, groundLight: 0x2a2338, fill: 1.5, env: .6, exposure: 1.2, shafts: .04, night: 1, reflect: 1.15, rain: true, bloom: .32, wet: 1 }],
+	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x050a1c, skyMid: 0x0e1c44, horizon: 0x24407a, fog: 0x182748, fogDensity: .0085, sun: 0x7fa2ff, sunIntensity: 1.1, sunDir: [-16, 26, 14], skyLight: 0x4a68ae, groundLight: 0x2a2338, fill: 1.5, env: .6, exposure: 1.2, shafts: .04, night: 1, reflect: 1.15, rain: true, bloom: .32, wet: 1 }],
 	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0xc6cbd2, groundLight: 0xb09a7c, fill: 1.75, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
-	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa98f8a, fogDensity: .0045, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-20, 15, 20], skyLight: 0x9fb0ee, groundLight: 0x8a6c58, fill: 2.1, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
+	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa3908f, fogDensity: .0038, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-20, 15, 20], skyLight: 0x9fb0ee, groundLight: 0x7c6a62, fill: 2.0, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
 	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .85, rain: true, wet: .9 }],
 ];
 for (const [k, , t] of LOOKS) TIMES[k] = t;
@@ -270,6 +270,8 @@ for (const s of [-1, 1]) for (const e of [-1, 1]) {
 	for (let x = -78; x < 80; x += 6.4) { const z = s * SZ + e * 8.05; if (Math.abs(Math.abs(x) - AX) < H + 8 || nearSpot(x, z) || R() > .68) continue; parked.push({ x: x + R() * .6, z, yaw: e < 0 ? -Math.PI / 2 : Math.PI / 2 }); }
 }
 for (const c of parked) Object.assign(c, { kind: pick(['sedan', 'sedan', 'wagon', 'coupe']), color: pick(PAINTS) });
+// No two neighbours the same colour
+parked.forEach((c, i) => { for (let k = PAINTS.indexOf(c.color); parked.slice(Math.max(0, i - 4), i).some((o) => o.color === c.color); k += 3) c.color = PAINTS[(k + 3) % PAINTS.length]; });
 // Traffic goes round the loop both ways, on the right
 const lanes = [[AX - 5.1, SZ - 5.1, 1], [AX + 5.1, SZ + 5.1, -1], [AX - 1.7, SZ - 1.7, 1]].map(([a, b, dir]) => {
 	const r = 5, P = new THREE.CurvePath(), v = (x, z) => new V3(x, 0, z);
