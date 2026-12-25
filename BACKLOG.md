@@ -19,15 +19,15 @@ Agreed ideas, parked while the look is being refined. Nothing here is built yet.
 Tone: Fun with Dick and Jane. Ordinary broke people who are terrible at crime and slowly get good at it.
 Rule: the joke comes from the physics and the players, never from a cutscene. It must stay readable and quick to recover from.
 
-- Awful disguises: each run gives the crew random cheap costumes. Better ones as they get better at it.
-- Overstuffed loot: big things (ATM, safe, sofa, giant fish) take two people, swing about and knock things over.
-- The ATM on a rope: tow it behind the car like a wrecking ball.
-- Running dive into the moving car: miss and you slide along the road. Friends can grab your legs.
-- Hanging on: anyone half in the car flaps out of the window until pulled in or knocked off.
-- Leaking bag: hits spill cash, and the public dives in and blocks the cops.
-- Slapstick shops: wet floors, automatic doors, shelves that domino, revolving doors that fling you out.
-- Cops are clumsy too: they slip, tackle each other, chase on foot and hang off your bonnet.
-- Blooper replay: the run's best tumble in slow motion on the results screen, with a silly award for each player.
+Picked, in this order:
+1. **ATM on a rope.** Tow it behind the car and it swings out on corners. The ATM does the smashing: buildings, cars, cops, street furniture. The rope only pulls. Everything passes through it, so it never snags on a lamp post or wraps round a building.
+2. **A little cash flies out when you crash.** Only sometimes, and only a small amount. It's a gag, not a penalty.
+3. **Running dive** into the moving car. Miss and you slide along the road.
+4. **Clumsy cops.** They slip, tackle each other and end up on your bonnet.
+5. **Blooper replay.** The run's best tumble in slow motion on the results screen.
+6. **Big loot, at some shops only.** A safe, a sofa, a giant fish. Takes two people and swings about.
+
+Maybe later: awful disguises, hanging out of the window, slapstick shops, silly awards.
 
 ## Move into the new block from the original town
 Crew, robbing on foot, gadgets, garage, arrests and rescues, breakable buildings.
