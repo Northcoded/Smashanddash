@@ -499,12 +499,12 @@ addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false
 addEventListener('blur', () => { for (const k in input) input[k] = false; });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); look.resize(innerWidth, innerHeight); });
 
-// Ease the car back in line with whichever road it's on
+// Tidy up the last few degrees when the car is already nearly in line with its road. Kept gentle: it must never feel like the game is steering
 car.assist = (c, f) => {
 	const p = c.group.position, z = Math.abs(f.z) > Math.abs(f.x), mid = z ? Math.sign(p.x) * AX : Math.sign(p.z) * SZ;
 	if (Math.abs((z ? p.x : p.z) - mid) > H) return 0;
 	const s = Math.sign(z ? f.z : f.x), turn = z ? f.x * s : -f.z * s;
-	return Math.abs(turn) > .5 ? 0 : -turn * 3;
+	return -turn * 1.2 * (1 - THREE.MathUtils.smoothstep(Math.abs(turn), .09, .2));
 };
 const chase = new ChaseCamera(camera, car);
 
