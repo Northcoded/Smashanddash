@@ -11,13 +11,15 @@ import { TIMES } from './presets.js';
 import { Cops } from './cops.js';
 import { Job } from './job.js';
 import { Hud } from './hud.js';
+import { Wreckage } from './destruct.js';
+import { ROOFS } from './materials.js';
 
 const STEP = 1 / 60;                 // fixed physics step, same as Godot's 60 Hz
 const CRASH_SPEED_DROP = 9.0;        // m/s lost within CRASH_WINDOW counts as a crash
 const CRASH_WINDOW = 6;              // physics steps, a tenth of a second. Full braking only loses 3 m/s in that.
 const CRASH_COOLDOWN = 3.0;
-const SKID_INTERVAL = 0.08;
-const SKID_MAX = 240;
+const SKID_INTERVAL = 0.05;
+const SKID_MAX = 1400;
 const GRAB_KEY = 'KeyG';
 const BELT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
@@ -31,6 +33,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 1, 450);
+camera.layers.enable(1);
 const look = new Look(renderer, scene, camera, { low });
 
 // Input
@@ -43,36 +46,37 @@ const KEY_MAP = {
 	Space: 'handbrake',
 };
 
-// Skid marks
-const skidMat = new THREE.MeshStandardMaterial({
-	color: 0x2a1d14, transparent: true, opacity: 0.7, depthWrite: false,
-	polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-});
-const skids = [];
+// Skid marks: one strip of rubber per rear wheel, drawn as a single mesh.
+const skidGeo = new THREE.BufferGeometry();
+const skidPos = new Float32Array(SKID_MAX * 18);
+skidGeo.setAttribute('position', new THREE.BufferAttribute(skidPos, 3));
+const skidMesh = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({
+	color: 0x1a1518, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+}));
+skidMesh.frustumCulled = false;
+scene.add(skidMesh);
+let nextSkid = 0;
+let lastEdges = null;
 
-function addSkid(car, localX) {
-	const local = new THREE.Vector3(localX, -0.26, 1.1);   // under the rear wheel, car frame
-	const world = car.group.localToWorld(local);
-	const len = Math.max(0.6, car.horizontalSpeed() * 0.1);
-	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, len), skidMat);
-	mesh.position.copy(world);
-	mesh.quaternion.copy(car.group.quaternion);
-	mesh.rotateX(-Math.PI / 2);
-	mesh.castShadow = false;
-	scene.add(mesh);
-	skids.push(mesh);
-	if (skids.length > SKID_MAX) {
-		const old = skids.shift();
-		scene.remove(old);
-		old.geometry.dispose();
-	}
+function layRubber(car) {
+	const edges = [-0.8, 0.8].map((x) => [-0.14, 0.14].map((w) => { const p = car.group.localToWorld(new THREE.Vector3(x + w, 0, 1.1)); return [p.x, 0.045, p.z]; }));
+	if (lastEdges) edges.forEach(([a, b], k) => {
+		const [c, d] = lastEdges[k];
+		skidPos.set([...c, ...d, ...a, ...d, ...b, ...a], nextSkid * 18);
+		nextSkid = (nextSkid + 1) % SKID_MAX;
+	});
+	lastEdges = edges;
+	skidGeo.attributes.position.needsUpdate = true;
 }
 
 // Build everything
 const world = await createPhysics();
 world.timestep = STEP;
+const effects = new Effects(scene);
+const wreck = new Wreckage(scene, world, effects);
+wreck.palette = ROOFS;
 const [town, carModel, copModel, jobs] = await Promise.all([
-	buildTown(scene, world),
+	buildTown(scene, world, wreck),
 	loadModel('car-kit/sedan-sports'),
 	loadModel('car-kit/police'),
 	fetch('../data/jobs.json').then((r) => r.json()),
@@ -84,7 +88,6 @@ look.addLamps(town.lamps);
 const def = jobs.jobs.find((j) => j.id === 'corner_store');
 look.setTime(def.time_of_day);
 const car = new Car(scene, world, START_POS, carModel);
-const effects = new Effects(scene);
 
 const CREW_SEATS = [
 	{ shirt: 0xe0701f, seat: new THREE.Vector3(-0.5, -0.25, -0.5) },  // driver
@@ -98,9 +101,15 @@ car.sync();
 const chase = new ChaseCamera(camera, car);
 const cops = new Cops(scene, world, copModel, def.police.initial_units);
 const job = new Job({ scene, def, starRules: jobs.star_rules, station: town.station, car, crew, cops, hud: new Hud() });
+town.onLamp = (i, on) => look.lampOn(i, on);
+const cars = () => [car, ...(cops.active ? cops.units.map((u) => u.car) : [])];
+wreck.onExplode = (at, radius) => wreck.explode(at, radius, cars(), crew);
+wreck.onShake = (power, at) => chase.shake(power * THREE.MathUtils.clamp(1.4 - at.distanceTo(car.group.position) / 50, 0, 1));
 const PARKED = { handbrake: true };
 
 function restart() {
+	wreck.reset();
+	skidPos.fill(0);
 	for (const c of crew) c.putBack(car);
 	car.place(START_POS.x, START_POS.z, Math.PI);
 	for (const c of crew) c.putBack(car);
@@ -145,6 +154,19 @@ const recent = [];   // the car's last few velocities, oldest first
 let crashCooldown = 0;
 let skidTimer = 0;
 
+// Bits of bodywork fly off in a crash.
+const partModels = await Promise.all(['debris-door', 'debris-bumper', 'debris-tire', 'debris-plate-a', 'debris-plate-small-a', 'debris-bolt'].map((n) => loadModel(`car-kit/${n}`)));
+function scatterParts(v) {
+	for (const model of partModels) {
+		const g = new THREE.Group(), m = model.clone(true);
+		m.scale.setScalar(1.4);
+		m.traverse((o) => { o.castShadow = true; });
+		g.add(m);
+		const box = new THREE.Box3().setFromObject(g), r = () => Math.random() - 0.5;
+		wreck.addLoose(g, box, car.group.position.clone().add(new THREE.Vector3(r() * 2, 1.2, r() * 2)), new THREE.Quaternion(), new THREE.Vector3(v.x * 0.4 + r() * 8, 4 + Math.random() * 4, v.z * 0.4 + r() * 8), 12, { mass: 8 });
+	}
+}
+
 function crash() {
 	// Everyone who isn't belted in goes out the windows, carrying 40% of the car's speed.
 	const before = recent[0];
@@ -153,6 +175,8 @@ function crash() {
 		if (!c.belted && !c.isOut) c.launch(car, carry);
 	}
 	effects.crashSparks(car.group.position);
+	chase.shake(0.9);
+	scatterParts(before);
 }
 
 function stepPhysics(dt) {
@@ -166,7 +190,9 @@ function stepPhysics(dt) {
 	cops.update(dt, car);
 	for (const c of crew) c.update(dt, car);
 	job.update(dt, input, chase.dir);
+	for (const c of cars()) wreck.ram(c);
 	world.step();
+	wreck.update(dt);
 	car.sync();
 	for (const u of cops.units) if (cops.active) u.car.sync();
 
@@ -182,11 +208,10 @@ function stepPhysics(dt) {
 		skidTimer += dt;
 		if (skidTimer >= SKID_INTERVAL) {
 			skidTimer = 0;
-			addSkid(car, -0.9);
-			addSkid(car, 0.9);
+			layRubber(car);
 			for (const x of [-0.8, 0.8, 0]) effects.drift(car.group.localToWorld(new THREE.Vector3(x, -0.2, 1.5)));
 		}
-	}
+	} else lastEdges = null;
 }
 
 // Main loop: fixed physics steps, then visuals.
@@ -215,12 +240,13 @@ function draw(dt) {
 		return new THREE.Vector3(t.x, t.y, t.z);
 	});
 	chase.update(dt, car, outside, job.robbing);
+	for (const m of town.cover) m.visible = m.boundingSphere.center.distanceTo(chase.focus) < 105 + m.boundingSphere.radius * 0.5;
 	look.update(chase.focus, chase.dir);
 	look.render();
 }
 animate();
 
 // Handy in the console for tuning, and used by automated checks.
-window.game = { car, crew, world, scene, renderer, stepPhysics, draw, input, look, chase, job, cops, restart };
+window.game = { car, crew, world, scene, renderer, stepPhysics, draw, input, look, chase, job, cops, restart, wreck, effects };
 
 document.getElementById('loading')?.remove();

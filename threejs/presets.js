@@ -3,12 +3,12 @@
 export const TIMES = {
 	day: {
 		skyTop: 0x5aa6ea, skyMid: 0xa9d6f5, horizon: 0xf2dfc0, fog: 0xe0dccb, fogDensity: 0.005,
-		sun: 0xffd9a0, sunIntensity: 4.4, sunDir: [-20, 19, -16], skyLight: 0xbcd8ff, groundLight: 0x9ab070, fill: 1.35,
-		env: 0.35, exposure: 1.0, night: 0, reflect: 0.05, bloom: 0.12, grass: 0x7fb556,
+		sun: 0xffd9a0, sunIntensity: 3.9, sunDir: [-20, 19, -16], skyLight: 0xbcd8ff, groundLight: 0x9ab070, fill: 1.35,
+		env: 0.35, exposure: 1.0, night: 0, reflect: 0.05, bloom: 0.12, grass: 0x6f9f55,
 	},
 	dusk: {
-		skyTop: 0x35508f, skyMid: 0xd9798a, horizon: 0xffb871, fog: 0xc98f86, fogDensity: 0.006,
-		sun: 0xff9a55, sunIntensity: 3.4, sunDir: [-26, 10, -14], skyLight: 0xb9a4e0, groundLight: 0x8a7a60, fill: 1.35,
+		skyTop: 0x3a5aa8, skyMid: 0xf09a7a, horizon: 0xffcf85, fog: 0xe3a681, fogDensity: 0.0046,
+		sun: 0xffa254, sunIntensity: 4.6, sunDir: [-26, 12, -12], skyLight: 0x9db0ee, groundLight: 0x8a7a60, fill: 1.25,
 		env: 0.25, exposure: 1.1, night: 0.65, reflect: 0.3, bloom: 0.25, grass: 0x86ad58,
 	},
 	night: {

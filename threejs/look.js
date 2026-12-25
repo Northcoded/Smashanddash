@@ -34,7 +34,8 @@ export class Look {
 		this.sun.castShadow = true;
 		this.sun.shadow.mapSize.setScalar(low ? 2048 : 4096);
 		Object.assign(this.sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 260 });
-		this.sun.shadow.normalBias = 0.05;
+		this.sun.shadow.normalBias = 0.09;
+		this.sun.shadow.bias = -0.0004;
 		this.hemi = new THREE.HemisphereLight();
 		scene.add(this.sun, this.sun.target, this.hemi);
 
@@ -62,14 +63,21 @@ export class Look {
 		this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.55, 1);
 		c.addPass(this.bloom);
 		c.addPass(new OutputPass());
-		if (!low) {
-			// A gentle miniature blur at the top and bottom of the frame.
-			c.addPass(new ShaderPass({
-				uniforms: { tDiffuse: { value: null }, aspect: { value: 1.78 } },
-				vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-				fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 v;void main(){float b=smoothstep(.3,.56,abs(v.y-.5))*.0042;vec3 c=vec3(0.);float w=0.;for(int i=0;i<20;i++){float a=float(i)*2.39996,r=sqrt(float(i)/20.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b).rgb;w+=1.;}gl_FragColor=vec4(c/w,1.);}',
-			}));
-		}
+		// Final grade: cool shadows, warm highlights, a little contrast, and a soft miniature blur top and bottom.
+		c.addPass(new ShaderPass({
+			uniforms: { tDiffuse: { value: null }, blur: { value: low ? 0 : 0.0036 } },
+			vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+			fragmentShader: `uniform sampler2D tDiffuse;uniform float blur;varying vec2 v;void main(){
+				float b=smoothstep(.34,.58,abs(v.y-.5))*blur;vec3 c=vec3(0.);
+				for(int i=0;i<16;i++){float a=float(i)*2.39996,r=sqrt(float(i)/16.);c+=texture2D(tDiffuse,v+vec2(cos(a)*.56,sin(a))*r*b).rgb;}
+				c/=16.;
+				float l=dot(c,vec3(.3,.59,.11));
+				c=mix(vec3(l),c,1.05);
+				c=mix(c,c*c*(3.-2.*c),.32);
+				c+=mix(vec3(-.012,.0,.03),vec3(.022,.008,-.022),smoothstep(.1,.8,l));
+				c*=1.-.32*pow(length((v-.5)*vec2(1.1,.9))*1.2,3.);
+				gl_FragColor=vec4(c,1.);}`,
+		}));
 	}
 
 	// quads: [x, z, width, depth] patches of asphalt that mirror the scene.
@@ -92,9 +100,8 @@ export class Look {
 				uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0 } },
 				vertexShader: 'uniform mat4 textureMatrix;varying vec4 u;varying float far;void main(){u=textureMatrix*vec4(position,1.);vec4 p=modelViewMatrix*vec4(position,1.);far=-p.z;gl_Position=projectionMatrix*p;}',
 				fragmentShader: `uniform sampler2D tDiffuse;uniform float strength;varying vec4 u;varying float far;void main(){
-					float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-					vec2 q=u.xy/u.w+vec2(jit*.003,jit*.0085);vec3 c=vec3(0.);float w=0.;
-					for(int i=-5;i<=5;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/11.-float(j*j)*.5);c+=min(texture2D(tDiffuse,q+vec2(float(j)*.0035,float(i)*.0085)).rgb,vec3(3.))*g;w+=g;}
+					vec2 q=u.xy/u.w;vec3 c=vec3(0.);float w=0.;
+					for(int i=-8;i<=8;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/26.-float(j*j)*.5);c+=min(texture2D(tDiffuse,q+vec2(float(j)*.0024,float(i)*.0052)).rgb,vec3(3.))*g;w+=g;}
 					gl_FragColor=vec4(c/w*strength*(1.-smoothstep(60.,150.,far)),1.);}`,
 			},
 		});
@@ -127,6 +134,16 @@ export class Look {
 		this.bulbs = bulbs;
 		this.pools = pools;
 		this.scene.add(bulbs, pools);
+	}
+
+	// A lamp knocked over goes dark.
+	lampOn(i, on) {
+		const m = new THREE.Matrix4(), h = this.lamps[i];
+		this.dead ??= new Set();
+		if (on) this.dead.delete(h); else this.dead.add(h);
+		this.bulbs.setMatrixAt(i, on ? m.makeTranslation(h.x, h.y, h.z) : m.makeScale(0, 0, 0));
+		this.pools.setMatrixAt(i, on ? m.makeTranslation(h.x, 0.1, h.z) : m.makeScale(0, 0, 0));
+		this.bulbs.instanceMatrix.needsUpdate = this.pools.instanceMatrix.needsUpdate = true;
 	}
 
 	setTime(name) {
@@ -164,7 +181,7 @@ export class Look {
 		this.sun.target.position.copy(p);
 		this.sun.position.copy(p).add(new THREE.Vector3(...t.sunDir).setLength(120));
 		if (t.night > 0) {
-			const near = [...this.lamps].sort((a, b) => a.distanceToSquared(focus) - b.distanceToSquared(focus));
+			const near = this.lamps.filter((l) => !this.dead?.has(l)).sort((a, b) => a.distanceToSquared(focus) - b.distanceToSquared(focus));
 			this.lampLights.forEach((l, i) => near[i] && l.position.copy(near[i]).setY(near[i].y - 0.4));
 		}
 		for (const l of this.lampLights) l.intensity = 46 * t.night;

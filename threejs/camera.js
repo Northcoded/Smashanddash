@@ -18,6 +18,8 @@ export class ChaseCamera {
 	}
 
 	// outside: positions of everyone not in the car.
+	shake(power) { this.jolt = Math.min(1.4, Math.max(this.jolt ?? 0, power)); }
+
 	// close: a tighter view for robbing on foot.
 	update(dt, car, outside, close = false) {
 		const carPos = car.group.position;
@@ -47,6 +49,13 @@ export class ChaseCamera {
 		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));
 		this.camera.lookAt(look);
+		// Shake after a hit, dying away.
+		this.jolt = Math.max(0, (this.jolt ?? 0) - dt * 2.2);
+		this.time = (this.time ?? 0) + dt;
+		const j = this.jolt * this.jolt, t = this.time * 38;
+		this.camera.position.x += Math.sin(t) * j * 0.7;
+		this.camera.position.y += Math.sin(t * 1.3 + 1) * j * 0.6;
+		this.camera.rotateZ(Math.sin(t * 0.9 + 2) * j * 0.014);
 		this.focus.copy(carPos).lerp(this.mid, k);
 	}
 }

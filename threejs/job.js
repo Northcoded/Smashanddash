@@ -65,7 +65,7 @@ export class Job {
 		this.bust = 0;
 		this.clear = 0;
 		this.pad.visible = true;
-		this.station.roof.forEach((m) => { m.visible = true; });
+		this.station.setRoof(true);
 		this.cops.leave();
 		this.hud.result(null);
 		this.hud.toast(`${this.def.name}: ${this.def.goal}`);
@@ -82,7 +82,7 @@ export class Job {
 			if (this.car.horizontalSpeed() > 3 || !this.station.canPark(at) || this.crew.some((c) => c.isOut)) return;
 			this.phase = 'rob';
 			this.pad.visible = false;
-			this.station.roof.forEach((m) => { m.visible = false; });
+			this.station.setRoof(false);
 			this.people.forEach((p) => {
 				const side = Math.sign(p.c.seat.x);
 				p.pos.copy(this.car.group.localToWorld(new THREE.Vector3(side * 1.6, 0, p.c.seat.z * 1.6))).setY(0);
@@ -203,6 +203,12 @@ export class Job {
 		if (this.phase === 'rob') {
 			this.robTime += dt;
 			for (const p of this.people) {
+				if (p.c.state === STATE.STANDING) {
+					// Knocked down mid-robbery, back on their feet.
+					const t = p.c.torsoBody.translation();
+					p.pos.set(t.x, 0, t.z);
+					p.c.stepOut();
+				}
 				if (p.c.state !== STATE.WALKING) continue;
 				if (p.mine) {
 					const f = (input.up ? 1 : 0) - (input.down ? 1 : 0), s = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -227,7 +233,7 @@ export class Job {
 			if (this.leaving && !this.crew.some((c) => c.isOut)) {
 				this.phase = 'escape';
 				this.leftAt = this.robTime;
-				this.station.roof.forEach((m) => { m.visible = true; });
+				this.station.setRoof(true);
 				this.hud.toast(this.cops.active ? 'Lose the cops!' : 'Get out of here!');
 			}
 		}

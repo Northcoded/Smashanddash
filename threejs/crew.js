@@ -1,6 +1,7 @@
 // Crew ragdolls, ported from ragdoll.gd. Each crew member is a torso, head, two arms and two legs,
 // joined by ball joints. Seated, they're kinematic and follow the seat. Thrown, they become dynamic.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RAPIER } from './physics.js';
 import { GROUP, interactionGroups } from './groups.js';
 
@@ -30,6 +31,37 @@ const JOINTS = {
 	legR: { torsoPivot: [0.12, -0.35, 0], limbPivot: [0, 0.35, 0] },
 };
 
+// The visible body: rounded toy robbers with a mask, beanie, gloves and boots.
+function dress(key, shirt) {
+	const g = new THREE.Group();
+	const add = (w, h, d, color, x = 0, y = 0, z = 0, r = 0.06) => {
+		const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), new THREE.MeshStandardMaterial({ color, roughness: 0.75 }));
+		m.position.set(x, y, z);
+		m.castShadow = m.receiveShadow = true;
+		g.add(m);
+	};
+	const skin = 0xeab38a, dark = 0x23222e, trousers = 0x34364a;
+	if (key === 'torso') {
+		add(0.58, 0.68, 0.38, shirt, 0, 0, 0, 0.13);
+		add(0.6, 0.1, 0.4, dark, 0, -0.28, 0, 0.04);
+		add(0.12, 0.08, 0.04, 0xe8c25a, 0, -0.28, 0.2, 0.02);
+		add(0.34, 0.4, 0.16, dark, 0, 0.04, -0.24, 0.07);     // backpack
+	} else if (key === 'head') {
+		add(0.5, 0.46, 0.46, skin, 0, 0.1, 0, 0.17);
+		add(0.52, 0.15, 0.48, dark, 0, 0.12, 0.01, 0.06);     // mask
+		for (const x of [-0.11, 0.11]) { add(0.11, 0.09, 0.03, 0xffffff, x, 0.12, 0.25, 0.015); add(0.045, 0.06, 0.03, dark, x, 0.12, 0.262, 0.01); }
+		add(0.54, 0.22, 0.5, shirt, 0, 0.3, 0, 0.1);          // beanie
+		add(0.56, 0.08, 0.52, new THREE.Color(shirt).multiplyScalar(0.7), 0, 0.22, 0, 0.035);
+	} else if (key.startsWith('arm')) {
+		add(0.19, 0.5, 0.19, shirt, 0, 0.05, 0, 0.08);
+		add(0.21, 0.18, 0.21, dark, 0, -0.27, 0, 0.08);       // glove
+	} else {
+		add(0.23, 0.6, 0.24, trousers, 0, 0.06, 0, 0.08);
+		add(0.25, 0.17, 0.36, dark, 0, -0.27, 0.05, 0.06);    // boot
+	}
+	return g;
+}
+
 const v3 = (a) => ({ x: a[0], y: a[1], z: a[2] });
 
 export class Crew {
@@ -45,12 +77,7 @@ export class Crew {
 		this.getUpFrom = null;
 
 		for (const [key, def] of Object.entries(PART_DEFS)) {
-			const color = key === 'torso' || key.startsWith('arm') ? shirtColor : def.color;
-			const mesh = new THREE.Mesh(
-				new THREE.BoxGeometry(...def.size),
-				new THREE.MeshStandardMaterial({ color, roughness: 0.7 })
-			);
-			mesh.castShadow = true;
+			const mesh = dress(key, shirtColor);
 			scene.add(mesh);
 			this.meshes[key] = mesh;
 
@@ -58,7 +85,7 @@ export class Crew {
 			world.createCollider(
 				RAPIER.ColliderDesc.cuboid(def.size[0] / 2, def.size[1] / 2, def.size[2] / 2)
 					.setMass(def.mass)
-					.setCollisionGroups(interactionGroups(GROUP.CREW, GROUP.WORLD)),
+					.setCollisionGroups(interactionGroups(GROUP.CREW, GROUP.WORLD | GROUP.DEBRIS)),
 				body
 			);
 			this.parts[key] = body;
@@ -262,6 +289,21 @@ export class Crew {
 		this.timer = 0;
 		this.belted = false;
 		this._pose(car, true);
+	}
+
+	// Caught in an explosion.
+	blast(at, radius) {
+		if (!this.isOut) return;
+		const t = this.parts.torso.translation(), d = new THREE.Vector3(t.x - at.x, 0, t.z - at.z), len = d.length();
+		if (len > radius * 1.4) return;
+		d.normalize().multiplyScalar(13 * (1 - len / (radius * 1.7)));
+		this._setKinematic(false);
+		for (const body of Object.values(this.parts)) {
+			body.setLinvel({ x: d.x, y: 7 + Math.random() * 3, z: d.z }, true);
+			body.setAngvel({ x: Math.random() * 14 - 7, y: Math.random() * 14 - 7, z: Math.random() * 14 - 7 }, true);
+		}
+		this.state = STATE.FLYING;
+		this.timer = 0;
 	}
 
 	_startGetUp() {

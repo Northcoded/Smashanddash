@@ -42,7 +42,7 @@ export class Car {
 		model.traverse((o) => {
 			if (o.isMesh) {
 				o.castShadow = o.receiveShadow = true;
-				o.material = new THREE.MeshStandardMaterial({ map: o.material.map ?? null, roughness: 0.3, envMapIntensity: 3 });
+				o.material = new THREE.MeshPhysicalMaterial({ map: o.material.map ?? null, roughness: 0.42, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.08 });
 			}
 			if (o.name.startsWith('wheel')) {
 				o.rotation.order = 'YXZ';
@@ -65,7 +65,7 @@ export class Car {
 		this.collider = world.createCollider(
 			RAPIER.ColliderDesc.cuboid(1.0, 0.3, 2.0)
 				.setMass(this.tune.mass)
-				.setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR)),
+				.setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS)),
 			this.body
 		);
 

@@ -12,17 +12,24 @@ const PAINT = [
 	[/leafsGreen/, 0x5fb548], [/leafsDark/, 0x2f9258], [/grass|crop|corn/i, 0x86b944], [/woodInner|_defaultMat/, 0xe6bd4f], [/wood/, 0x8a5a3c],
 ];
 
+// Building colours. Each building picks one of each, so no two streets look the same.
+export const ROOFS = [0xc9573c, 0x3f8f8a, 0x53658f, 0xd99a3a, 0x4d9a63, 0x8b6472, 0xa8483f, 0x6d7f9c];
+export const WALLS = [0xf6ead2, 0xf2d9a6, 0xcfe3ec, 0xf3cdbd, 0xd5e6cc, 0xe9e4f2, 0xe8b99a, 0xfaf6ec];
+const glslColors = (name, list) => `const vec3 ${name}[${list.length}] = vec3[](${list.map((h) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }).join(',')});`;
+
 const cache = new Map();
-export function townMaterial(src, { windows = false, seeThrough = false } = {}) {
-	const key = `${src.uuid}|${windows}|${seeThrough}`;
+export function townMaterial(src, { windows = false, seeThrough = false, broken = false } = {}) {
+	const key = `${src.uuid}|${windows}|${seeThrough}|${broken}`;
 	if (cache.has(key)) return cache.get(key);
 	const color = src.color.clone();
 	for (const [re, c] of PAINT) if (re.test(src.name)) { color.setHex(c); break; }
-	const m = new THREE.MeshStandardMaterial({ color, map: src.map ?? null, roughness: 0.85, metalness: 0 });
+	const m = new THREE.MeshStandardMaterial({ color, map: src.map ?? null, roughness: 0.85, metalness: 0, side: broken ? THREE.DoubleSide : THREE.FrontSide });
 	m.onBeforeCompile = (s) => {
 		Object.assign(s.uniforms, shared);
 		s.vertexShader = `varying vec3 vWorld;uniform vec3 uFocus;uniform vec3 uAhead;
-			${seeThrough ? 'attribute float tall;' : ''}\n` + s.vertexShader.replace('#include <project_vertex>', `
+			${seeThrough ? 'attribute float tall;' : ''}
+			${windows ? 'attribute float tint;varying float vTint;' : ''}\n` + s.vertexShader.replace('#include <project_vertex>', `
+			${windows ? 'vTint = tint;' : ''}
 			vec4 wp = vec4(transformed, 1.);
 			#ifdef USE_INSTANCING
 				wp = instanceMatrix * wp;
@@ -30,12 +37,45 @@ export function townMaterial(src, { windows = false, seeThrough = false } = {}) 
 			wp = modelMatrix * wp;
 			${seeThrough ? `
 			// Pop-up city: anything between the camera and the action squashes down out of the way.
-			float past = dot((modelMatrix * instanceMatrix[3]).xyz - uFocus, uAhead);
-			wp.y *= mix(min(1., 2.2 / tall), 1., smoothstep(-7., 7., past));` : ''}
+			#ifdef USE_INSTANCING
+				vec3 base = (modelMatrix * instanceMatrix[3]).xyz;
+			#else
+				vec3 base = modelMatrix[3].xyz;
+			#endif
+			float past = dot(base - uFocus, uAhead);
+			wp.y *= mix(min(1., 2.2 / max(tall, .01)), 1., smoothstep(-7., 7., past));` : ''}
 			vWorld = wp.xyz;
 			vec4 mvPosition = viewMatrix * wp;
 			gl_Position = projectionMatrix * mvPosition;`);
-		s.fragmentShader = 'uniform float uNight;varying vec3 vWorld;\n' + s.fragmentShader;
+		s.fragmentShader = `uniform float uNight;varying vec3 vWorld;
+			${windows ? `varying float vTint;${glslColors('ROOF', ROOFS)}${glslColors('WALL', WALLS)}` : ''}\n` + s.fragmentShader;
+		if (windows) {
+			// Repaint the kit's one green roof and one grey-white wall.
+			s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+				{
+					vec3 c = diffuseColor.rgb;
+					int pick = int(floor(vTint * 64.));
+					float green = step(c.r * 2.2, c.g) * step(c.b * 1.35, c.g) * step(.12, c.g);
+					float pale = smoothstep(.42, .6, min(c.r, min(c.g, c.b)));
+					c = mix(c, ROOF[pick % ${ROOFS.length}] * (c.g / .47), green);
+					c = mix(c, WALL[(pick / 8) % ${WALLS.length}] * (c.r / .8), pale);
+					float dark = (1. - pale) * (1. - green) * step(abs(c.r - c.b), .12);
+					c = mix(c, c * mix(vec3(1.), WALL[(pick / 8) % ${WALLS.length}] * 1.25, .55), dark);
+					diffuseColor.rgb = c;
+				}`);
+		}
+		if (broken) {
+			// The inside of a broken wall: bare brick with rows of mortar.
+			s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `
+				if (!gl_FrontFacing) {
+					vec2 b = vec2(vWorld.x + vWorld.z, vWorld.y) * vec2(2.2, 4.4);
+					b.x += .5 * mod(floor(b.y), 2.);
+					vec2 e = fract(b);
+					float line = step(e.x, .07) + step(e.y, .13);
+					diffuseColor.rgb = mix(vec3(.42, .15, .09) * (.8 + .4 * fract(sin(dot(floor(b), vec2(12.9, 78.2))) * 43758.5)), vec3(.5, .42, .34), min(1., line));
+				}
+				#include <roughnessmap_fragment>`);
+		}
 		if (windows) {
 			// Blue glass in the kit texture turns into warm lit windows at night, some brighter than others.
 			s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `
@@ -45,7 +85,45 @@ export function townMaterial(src, { windows = false, seeThrough = false } = {}) 
 				diffuseColor.rgb *= 1. - .8 * glass;`);
 		}
 	};
-	m.customProgramCacheKey = () => `town${windows}${seeThrough}`;
+	m.customProgramCacheKey = () => `town${windows}${seeThrough}${broken}`;
 	cache.set(key, m);
+	return m;
+}
+
+// Shadows for squashing buildings, so the shadow shrinks along with them.
+export function squashShadow() {
+	const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+	m.onBeforeCompile = (s) => {
+		Object.assign(s.uniforms, shared);
+		s.vertexShader = 'uniform vec3 uFocus;uniform vec3 uAhead;attribute float tall;\n' + s.vertexShader.replace('#include <project_vertex>', `
+			vec4 wp = vec4(transformed, 1.);
+			#ifdef USE_INSTANCING
+				wp = instanceMatrix * wp;
+				vec3 base = (modelMatrix * instanceMatrix[3]).xyz;
+			#else
+				vec3 base = modelMatrix[3].xyz;
+			#endif
+			wp = modelMatrix * wp;
+			wp.y *= mix(min(1., 2.2 / max(tall, .01)), 1., smoothstep(-7., 7., dot(base - uFocus, uAhead)));
+			vec4 mvPosition = viewMatrix * wp;
+			gl_Position = projectionMatrix * mvPosition;`);
+	};
+	return m;
+}
+
+// Grass that isn't one flat green: soft patches, darker clumps, and dry spots out in the country.
+export function grassMaterial() {
+	const m = new THREE.MeshStandardMaterial({ color: 0x7fb556, roughness: 1 });
+	m.onBeforeCompile = (s) => {
+		s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+		s.fragmentShader = `varying vec3 vW;
+			float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+			float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}\n` + s.fragmentShader.replace('#include <map_fragment>', `
+			float big = n2(vW.xz * .045) * .6 + n2(vW.xz * .13) * .4;
+			float fine = n2(vW.xz * 1.1);
+			float country = smoothstep(122., 135., max(abs(vW.x), abs(vW.z)));
+			diffuseColor.rgb *= mix(.9, 1.07, smoothstep(.1, .9, big)) * mix(.97, 1.03, smoothstep(.35, .65, fine));
+			diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.06, .8), country * smoothstep(.45, .9, n2(vW.xz * .03 + 9.)));`);
+	};
 	return m;
 }

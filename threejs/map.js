@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RAPIER } from './physics.js';
 import { GROUP, ALL, interactionGroups } from './groups.js';
-import { townMaterial } from './materials.js';
+import { townMaterial, grassMaterial, squashShadow } from './materials.js';
 
 const KIT = '../assets/kenney/';
 export const TILE = 6;                 // metres per grid cell. A road piece fills one cell.
@@ -25,6 +25,8 @@ const SKYSCRAPERS = letters('abcde', 'city-kit-commercial/building-skyscraper-')
 const SHOPS = letters('abcdfghlm', 'city-kit-commercial/building-');
 const HOUSES = letters('abcdefghijk', 'city-kit-suburban/building-type-');
 const TREES = ['tree_default', 'tree_oak', 'tree_pineRoundA', 'tree_simple', 'tree_pineRoundC'].map((t) => `nature-kit/${t}`);
+const FLOWERS = ['flower_redA', 'flower_yellowA', 'flower_purpleA', 'flower_yellowC', 'grass_large', 'grass_leafsLarge'].map((t) => `nature-kit/${t}`);
+const ROCKS = ['rock_smallA', 'rock_smallC', 'rock_smallFlatA', 'mushroom_redGroup', 'log'].map((t) => `nature-kit/${t}`);
 const BUSHES = ['plant_bushLarge', 'plant_bush', 'plant_bushDetailed'].map((t) => `nature-kit/${t}`);
 
 const loader = new GLTFLoader();
@@ -57,6 +59,7 @@ const ROAD_PIECES = [
 	{ name: 'road-bend', open: [[-1, 0], [0, 1]] },
 	{ name: 'road-straight', open: [[1, 0], [-1, 0]] },
 ];
+const junction = (i, j) => (isRoad(i + 1, j) || isRoad(i - 1, j)) && (isRoad(i, j + 1) || isRoad(i, j - 1));
 function roadPiece(i, j) {
 	const want = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => isRoad(i + x, j + z)).map(String).sort().join('|');
 	for (const p of ROAD_PIECES) {
@@ -93,15 +96,19 @@ function planTown(rand) {
 
 			if (isRoad(i, j)) {
 				const p = roadPiece(i, j);
+				const straight = p.name.endsWith('road-straight');
+				// Zebra crossings where town streets meet.
+				if (straight && inTown && (Math.abs(i) < 14 && Math.abs(j) < 14) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isRoad(i + a, j + b) && junction(i + a, j + b))) p.name = 'city-kit-roads/road-crossing';
 				out.push({ ...p, x, y: ROAD_Y, z, scale: [TILE], road: true });
-				asphalt.push([x, z, p.name.endsWith('road-straight') && p.yaw % Math.PI > 1 ? 4.7 : TILE, p.name.endsWith('road-straight') && p.yaw % Math.PI < 1 ? 4.7 : TILE]);
-				if (p.name.endsWith('road-straight')) {
+				asphalt.push([x, z, straight && p.yaw % Math.PI > 1 ? 4.7 : TILE, straight && p.yaw % Math.PI < 1 ? 4.7 : TILE]);
+				if (straight) {
 					const northSouth = p.yaw % Math.PI > 1;
 					const along = northSouth ? j : i;
 					if (((along % 4) + 4) % 4 === 2) {
 						// The lamp's arm reaches 1.7 m over the road.
 						const lx = northSouth ? x - 2.8 : x, lz = northSouth ? z : z + 2.8;
 						put('city-kit-roads/light-curved', lx, lz, northSouth ? -Math.PI / 2 : 0, 7.5);
+						out.at(-1).lamp = lamps.length;
 						lamps.push(new THREE.Vector3(northSouth ? lx + 1.45 : lx, 4.85, northSouth ? lz : lz - 1.45));
 					}
 					if (!inTown && !stationArea(x + 6, z) && !stationArea(x, z) && Math.floor(along / 5) % 2 === 0) {
@@ -112,6 +119,13 @@ function planTown(rand) {
 					}
 				}
 				continue;
+			}
+
+			if (!stationArea(x, z) && !inField(i, j) && !nearBarn(x, z)) {
+				// Flowers and tufts, in patches
+				const lush = Math.sin(i * 0.7) * Math.cos(j * 0.6) > 0.1;
+				for (let k = 0; k < (inTown ? 2 : lush ? 4 : 1); k++) put(pick(FLOWERS), x + rand() * 5.4 - 2.7, z + rand() * 5.4 - 2.7, rand() * 6, 2.6 + rand() * 1.4, { cover: true });
+				if (!inTown && rand() < 0.07) put(pick(ROCKS), x + rand() * 4 - 2, z + rand() * 4 - 2, rand() * 6, 3 + rand() * 2, { cover: true });
 			}
 
 			if (inTown) {
@@ -158,12 +172,6 @@ function fixedBox(world, x, y, z, hx, hy, hz) {
 	world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setCollisionGroups(interactionGroups(GROUP.WORLD, ALL)), body);
 }
 
-// Gives an object a box collider that covers its meshes.
-function addBoxCollider(world, obj) {
-	const b = new THREE.Box3().setFromObject(obj), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-	fixedBox(world, c.x, c.y, c.z, Math.max(s.x / 2, 0.05), Math.max(s.y / 2, 0.05), Math.max(s.z / 2, 0.05));
-}
-
 function signTexture(text, bg, fg, w, h) {
 	const c = document.createElement('canvas');
 	c.width = 512;
@@ -181,7 +189,8 @@ function signTexture(text, bg, fg, w, h) {
 
 // A flat-roofed country store with a glass front, gas pumps, and shelves you can see from outside.
 // Built facing +Z with the road along X, then turned to face the north road.
-async function buildStation(scene, world, asphalt) {
+async function buildStation(scene, wreck, asphalt) {
+	const layoutWorld = (x, y, z) => new THREE.Vector3(-z, y, x + STATION_Z);
 	const g = new THREE.Group();
 	g.position.set(0, 0, STATION_Z);
 	g.rotation.y = -Math.PI / 2;
@@ -217,7 +226,19 @@ async function buildStation(scene, world, asphalt) {
 
 	// Store: 10 wide, 6 deep, open glass front
 	const wall = 0xf3e6cd, X = -3.2, Z = -14.2;
-	box(10, 0.12, 6, 0xb9a88e, X, 0.06, Z);
+	const tile = document.createElement('canvas');
+	tile.width = tile.height = 64;
+	const tc = tile.getContext('2d');
+	tc.fillStyle = '#efe6d6'; tc.fillRect(0, 0, 64, 64); tc.fillStyle = '#c9b9a4'; tc.fillRect(0, 0, 32, 32); tc.fillRect(32, 32, 32, 32);
+	const tiles = new THREE.CanvasTexture(tile);
+	tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
+	tiles.repeat.set(7, 4.2);
+	tiles.colorSpace = THREE.SRGBColorSpace;
+	box(10, 0.12, 6, new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.35 }), X, 0.06, Z);
+	// Parking bays, and a white cap along the walls so the open store reads clearly from above
+	for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 3).rotateX(-Math.PI / 2), paint(0xf6f0dc)); l.position.set(-9 + k * 2.9, 0.035, -9.2); g.add(l); l.material.visible = true; l.userData.clerk = true; }
+	box(10.1, 0.08, 0.34, 0xfffaf0, X, 3.24, Z - 2.9);
+	for (const s of [-1, 1]) box(0.34, 0.08, 6.1, 0xfffaf0, X + s * 4.9, 3.24, Z);
 	box(10, 3.2, 0.25, wall, X, 1.6, Z - 2.9);
 	for (const s of [-1, 1]) box(0.25, 3.2, 6, wall, X + s * 4.9, 1.6, Z);
 	// Low wall and glass either side of the doorway, which runs from X to X + 2.45
@@ -248,7 +269,7 @@ async function buildStation(scene, world, asphalt) {
 		m.position.set(X + x, 0.12, Z + z);
 		m.rotation.y = yaw;
 		m.scale.setScalar(s);
-		m.traverse((o) => { if (o.isMesh) o.material = townMaterial(o.material); });
+		m.traverse((o) => { if (o.isMesh) { o.material = townMaterial(o.material, { broken: true }); o.castShadow = true; o.userData.clerk = name === 'character-employee'; } });
 		g.add(m);
 	};
 	await Promise.all([
@@ -282,11 +303,40 @@ async function buildStation(scene, world, asphalt) {
 		g.add(p);
 	}
 	g.updateMatrixWorld(true);
-	for (const m of solid) addBoxCollider(world, m);
+	const sets = { store: [], canopy: [], sign: [], pump0: [], pump1: [] };
+	g.traverse((m) => {
+		if (!m.isMesh || m === lot || m.material.visible === false || m.userData.clerk) return;
+		const p = g.worldToLocal(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()));
+		const set = p.z < -9.4 ? 'store' : p.x > 8.8 ? 'sign' : p.y < 1.7 && Math.abs(p.x - 3.4) < 0.7 ? 'pump0' : p.y < 1.7 && Math.abs(p.x - 5.8) < 0.7 ? 'pump1' : 'canopy';
+		sets[set].push(m);
+	});
+	const built = {};
+	for (const [name, meshes] of Object.entries(sets)) {
+		const bounds = new THREE.Box3();
+		if (name === 'store') bounds.setFromPoints([layoutWorld(X - 5, 0, Z - 3), layoutWorld(X + 5, 3.8, Z + 3)]);
+		else for (const m of meshes) bounds.expandByObject(m);
+		built[name] = wreck.addBuilding({
+			bounds, tough: name === 'store' ? 0.8 : 0.3, fuel: name.startsWith('pump'),
+			// A broken pump goes up in flames, and takes the forecourt with it.
+			onHit: name.startsWith('pump') ? (at) => wreck.onExplode(at.clone().setY(0.8), 9) : null,
+			parts: meshes.map((m) => {
+				m.material.side = THREE.DoubleSide;
+				return { geometry: m.geometry, matrix: m.matrixWorld.clone(), material: m.material, broken: m.material, roof: roof.includes(m) };
+			}),
+			hide: () => { for (const m of meshes) m.visible = false; },
+			show: () => { for (const m of meshes) m.visible = !(roof.includes(m) && wreck.roofOff); },
+		});
+	}
+	const setRoof = (on) => {
+		wreck.roofOff = !on;
+		const s = built.store;
+		if (s.cells) s.meshes.forEach((m, i) => { if (s.parts[i].roof) m.visible = on && !!m.geometry.attributes.position; });
+		else for (const m of roof) m.visible = on;
+	};
 	// What the robbery needs to know. Positions are in the station's own frame, with the road along X.
 	const V = (x, z) => new THREE.Vector3(x, 0, z);
 	const layout = {
-		roof,
+		setRoof,
 		toWorld: (v) => new THREE.Vector3(-v.z, 0, v.x + STATION_Z),
 		toLocal: (v) => new THREE.Vector3(v.z - STATION_Z, 0, -v.x),
 		parkAt: V(-3.4, -6.2),
@@ -313,7 +363,7 @@ async function buildStation(scene, world, asphalt) {
 	return { onNight, layout };
 }
 
-function buildFarm(scene, world, bales, barns) {
+function buildFarm(scene, wreck, bales, barns) {
 	const straw = paint(0xe0b84e), roll = new THREE.CylinderGeometry(0.85, 0.85, 1.3, 14).rotateZ(Math.PI / 2).translate(0, 0.85, 0);
 	for (const [x, z, yaw] of bales) {
 		const m = new THREE.Mesh(roll, straw);
@@ -321,9 +371,14 @@ function buildFarm(scene, world, bales, barns) {
 		m.rotation.y = yaw;
 		m.castShadow = m.receiveShadow = true;
 		scene.add(m);
-		fixedBox(world, x, 0.8, z, 0.75, 0.8, 0.75);
+		wreck.addProp('bale', m.position.clone(), yaw, {
+			make: () => { const g = new THREE.Group(), c = new THREE.Mesh(roll, straw); c.castShadow = c.receiveShadow = true; g.add(c); return { group: g, box: new THREE.Box3().setFromObject(g) }; },
+			hide: () => { m.visible = false; }, show: () => { m.visible = true; },
+			collider: new THREE.Box3(new THREE.Vector3(x - 0.75, 0, z - 0.75), new THREE.Vector3(x + 0.75, 1.6, z + 0.75)),
+		});
 	}
 	const red = paint(0xb8402f), trim = paint(0xfaf3e4), dark = paint(0x5a4a4a), tin = paint(0xc3c8d2, { roughness: 0.4 });
+	for (const m of [red, trim, dark, tin]) m.side = THREE.DoubleSide;
 	const shape = new THREE.Shape([[-4, 0], [4, 0], [4, 4], [2.6, 6], [0, 7.2], [-2.6, 6], [-4, 4]].map((p) => new THREE.Vector2(...p)));
 	const hall = new THREE.ExtrudeGeometry(shape, { depth: 9, bevelEnabled: false }).translate(0, 0, -4.5);
 	const top = new THREE.Shape([[4.4, 3.8], [2.8, 6.25], [0, 7.55], [-2.8, 6.25], [-4.4, 3.8], [-4.1, 3.7], [-2.6, 6], [0, 7.2], [2.6, 6], [4.1, 3.7]].map((p) => new THREE.Vector2(...p)));
@@ -339,17 +394,28 @@ function buildFarm(scene, world, bales, barns) {
 		add(new THREE.CylinderGeometry(1.5, 1.5, 8, 16), tin, -6.2, 4, -1); add(new THREE.SphereGeometry(1.5, 16, 8, 0, 7, 0, 1.6), dark, -6.2, 8, -1);
 		g.position.set(x, 0, z);
 		scene.add(g);
-		fixedBox(world, x, 3, z, 4, 3, 4.5);
-		fixedBox(world, x - 6.2, 3, z - 1, 1.4, 3, 1.4);
+		g.updateMatrixWorld(true);
+		for (const silo of [false, true]) {
+			const meshes = g.children.filter((m) => (m.position.x < -5) === silo), bounds = new THREE.Box3();
+			for (const m of meshes) bounds.expandByObject(m);
+			bounds.min.y = 0;
+			wreck.addBuilding({
+				bounds, tough: silo ? 1.4 : 0.8, parts: meshes.map((m) => ({ geometry: m.geometry, matrix: m.matrixWorld.clone(), material: m.material, broken: m.material })),
+				hide: () => { for (const m of meshes) m.visible = false; }, show: () => { for (const m of meshes) m.visible = true; },
+			});
+		}
 	}
 }
 
-export async function buildTown(scene, world) {
+export async function buildTown(scene, world, wreck) {
+	const town = {};
 	const plan = planTown(mulberry32(7));
 	const names = [...new Set(plan.out.map((p) => p.name))];
 	const models = new Map(await Promise.all(names.map(async (n) => [n, await loadModel(n)])));
 
 	// Gather every copy of a mesh in the same chunk, and draw them together.
+	const depth = squashShadow();
+	const brokenOf = (src, opts, solid) => { const m = townMaterial(src, { ...opts, broken: solid }); m.userData.squash = depth; return m; };
 	const batches = new Map(), heights = new Map(), at = new THREE.Object3D();
 	for (const p of plan.out) {
 		const model = models.get(p.name);
@@ -358,7 +424,8 @@ export async function buildTown(scene, world) {
 		at.scale.set(p.scale[0], p.scale[1] ?? p.scale[0], p.scale[2] ?? p.scale[0]);
 		at.updateMatrix();
 		model.updateMatrixWorld(true);
-		const opts = { windows: /city-kit-(com|sub)/.test(p.name), seeThrough: !p.road && !/light|fence/.test(p.name) };
+		const opts = { windows: /city-kit-(com|sub)/.test(p.name), seeThrough: !p.road && !p.cover && !/light|fence/.test(p.name) };
+		const tint = p.solid ? Math.abs(Math.sin(p.x * 12.7 + p.z * 4.1)) % 1 : 0, copies = [], parts = [];
 		const chunk = `${Math.round(p.x / CHUNK)},${Math.round(p.z / CHUNK)}`;
 		const bounds = new THREE.Box3();
 		if (!heights.has(p.name)) heights.set(p.name, new THREE.Box3().setFromObject(model).max.y);
@@ -367,16 +434,45 @@ export async function buildTown(scene, world) {
 			if (!o.isMesh) return;
 			const m = new THREE.Matrix4().multiplyMatrices(at.matrix, o.matrixWorld);
 			const key = `${o.geometry.uuid}|${o.material.uuid}|${chunk}`;
-			if (!batches.has(key)) batches.set(key, { geometry: o.geometry, material: townMaterial(o.material, opts), road: p.road, squash: opts.seeThrough, matrices: [], tall: [] });
+			if (!batches.has(key)) batches.set(key, { geometry: o.geometry, material: townMaterial(o.material, opts), road: p.road, squash: opts.seeThrough, cover: p.cover, matrices: [], tall: [], tint: [] });
 			batches.get(key).matrices.push(m);
 			batches.get(key).tall.push(height);
+			batches.get(key).tint.push(tint);
+			copies.push({ batch: batches.get(key), i: batches.get(key).matrices.length - 1, m });
+			if (!p.road && !p.cover) parts.push({ geometry: o.geometry, matrix: m, material: null, broken: brokenOf(o.material, opts, !!p.solid) });
 			if (p.solid) { o.geometry.computeBoundingBox(); bounds.union(o.geometry.boundingBox.clone().applyMatrix4(m)); }
 		});
+		// Swapping a copy out, and back in, when it breaks loose.
+		const swap = (on) => {
+			for (const c of copies) {
+				c.batch.mesh.setMatrixAt(c.i, on ? c.m : new THREE.Matrix4().makeScale(0, 0, 0));
+				c.batch.mesh.instanceMatrix.needsUpdate = true;
+			}
+			if (p.lamp !== undefined) town.onLamp?.(p.lamp, on);
+		};
+		const hide = () => swap(false), show = () => swap(true);
 		if (p.solid) {
-			const s = bounds.getSize(new THREE.Vector3()), c = bounds.getCenter(new THREE.Vector3());
-			fixedBox(world, c.x, c.y, c.z, s.x / 2, s.y / 2, s.z / 2);
-		} else if (p.trunk) fixedBox(world, p.x, 1.5, p.z, 0.25, 1.5, 0.25);
+			wreck.addBuilding({ parts, bounds, tint, hide, show, tough: /skyscraper/.test(p.name) ? 2.2 : 1 });
+		} else {
+			const kind = p.trunk ? 'tree' : /light/.test(p.name) ? 'lamp' : /fence/.test(p.name) ? 'fence' : /bush/.test(p.name) ? 'bush' : null;
+			if (kind) wreck.addProp(kind, new THREE.Vector3(p.x, 0, p.z), p.yaw, {
+				hide, show, collider: p.trunk ? new THREE.Box3(new THREE.Vector3(p.x - 0.25, 0, p.z - 0.25), new THREE.Vector3(p.x + 0.25, 3, p.z + 0.25)) : null,
+				make: () => {
+					const g = new THREE.Group(), back = new THREE.Matrix4().makeRotationY(-p.yaw).multiply(new THREE.Matrix4().makeTranslation(-p.x, 0, -p.z));
+					for (const q of parts) {
+						const m = new THREE.Mesh(q.geometry, q.broken);
+						back.clone().multiply(q.matrix).decompose(m.position, m.quaternion, m.scale);
+						m.castShadow = m.receiveShadow = true;
+						g.add(m);
+					}
+					const box = new THREE.Box3().setFromObject(g);
+					if (kind === 'tree') { box.min.x *= 0.6; box.max.x *= 0.6; box.min.z *= 0.6; box.max.z *= 0.6; }
+					return { group: g, box };
+				},
+			});
+		}
 	}
+	const cover = [];
 	for (const b of batches.values()) {
 		let geometry = b.geometry;
 		if (b.squash) {
@@ -385,24 +481,32 @@ export async function buildTown(scene, world) {
 			for (const [k, v] of Object.entries(b.geometry.attributes)) geometry.setAttribute(k, v);
 			geometry.setIndex(b.geometry.index);
 			geometry.setAttribute('tall', new THREE.InstancedBufferAttribute(new Float32Array(b.tall), 1));
+			geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(b.tint), 1));
 		}
 		const mesh = new THREE.InstancedMesh(geometry, b.material, b.matrices.length);
 		b.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-		mesh.castShadow = !b.road;
+		b.mesh = mesh;
+		if (b.squash) mesh.customDepthMaterial = depth;
+		if (b.cover) {
+			// Small plants: skipped in road reflections, and only drawn near the action.
+			mesh.layers.set(1);
+			cover.push(mesh);
+		}
+		mesh.castShadow = !b.road && !b.cover;
 		mesh.receiveShadow = true;
 		mesh.computeBoundingSphere();
 		scene.add(mesh);
 	}
 
 	// Ground: one big collider under the whole map, top at y = 0.
-	const ground = new THREE.MeshStandardMaterial({ color: 0x7fb556, roughness: 1 });
+	const ground = grassMaterial();
 	const plane = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), ground);
 	plane.position.y = -0.06;
 	plane.receiveShadow = true;
 	scene.add(plane);
 	fixedBox(world, 0, -5, 0, 260, 5, 260);
 
-	const { onNight, layout } = await buildStation(scene, world, plan.asphalt);
-	buildFarm(scene, world, plan.bales, plan.barns);
-	return { ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout };
+	const { onNight, layout } = await buildStation(scene, wreck, plan.asphalt);
+	buildFarm(scene, wreck, plan.bales, plan.barns);
+	return Object.assign(town, { cover, ground, asphalt: plan.asphalt, lamps: plan.lamps, onNight, station: layout });
 }

@@ -52,6 +52,18 @@ Everyone gets back in unbuckled.
 - **Pull-back:** when anyone is out of the car, thrown out or robbing, the camera pulls back and up to fit the car and everyone outside. It returns when they're all in.
 - **Pop-up city:** buildings between the camera and the action squash down flat, then spring back up.
 
+## Destruction
+
+- Everything comes loose: trees, lamps, fences, bushes, hay bales, signs, gas pumps and wreckage are all physical.
+- Buildings are drawn whole until something hits them. Then `destruct.js` slices that building into chunks. Whatever was hit flies off, and chunks left without support fall.
+- Houses give way easily. Towers slow you down a lot, but keep knocking out the base and they come down.
+- Gas pumps explode, and take most things nearby with them.
+- Restarting the job (R) rebuilds the town.
+
+## Next: arrests
+
+When you crash and someone is thrown out, a cop gets out and tries to cuff them. Another player has to run over and pull them free before they're dragged to the police car. If everyone is cuffed, you're busted.
+
 ## Files
 
 - `index.html`: pinned library versions and the on-screen help
@@ -60,6 +72,7 @@ Everyone gets back in unbuckled.
 - `presets.js`: day, dusk and night settings
 - `camera.js`: the chase and pull-back camera
 - `materials.js`: town materials, lit windows and the squashing buildings
+- `destruct.js`: breakable buildings, loose props and explosions
 - `map.js`: streets, gas station, farms and countryside
 - `car.js`, `crew.js`, `effects.js`: the car, the ragdolls, sparks and tyre smoke
 - `job.js`: the robbery, from pulling in to the stars
