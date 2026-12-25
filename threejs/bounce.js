@@ -26,7 +26,7 @@ export class BouncePass extends Pass {
 		// Half-size copy of the picture, with distance alongside
 		this.copy = quad('void main(){float d=texture2D(tDepth,v).x;gl_FragColor=vec4(min(texture2D(tScene,v).rgb,vec3(7.)),near*far/(far-d*(far-near)));}');
 		this.facing = quad(`void main(){vec3 p=at(v),r=at(v+vec2(px.x,0.)),l=at(v-vec2(px.x,0.)),t=at(v+vec2(0.,px.y)),b=at(v-vec2(0.,px.y));
-			vec3 dx=abs(r.z-p.z)<abs(p.z-l.z)?r-p:p-l,dy=abs(t.z-p.z)<abs(p.z-b.z)?t-p:p-b;gl_FragColor=vec4(normalize(cross(dx,dy)),1.);}`);
+			vec3 dx=abs(r.z-p.z)<abs(p.z-l.z)?r-p:p-l,dy=abs(t.z-p.z)<abs(p.z-b.z)?t-p:p-b;gl_FragColor=vec4(normalize(cross(dx,dy)),-p.z);}`);
 		this.gather = quad(`void main(){
 			vec3 p=at(v),n=texture2D(tNormal,v).xyz,sum=vec3(0.);if(-p.z>170.){gl_FragColor=vec4(0.);return;}
 			float spin=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -37,8 +37,8 @@ export class BouncePass extends Pass {
 				float from=max(dot(texture2D(tNormal,u).xyz,-d),0.)*.85+.15,to=max(dot(n,d),0.);
 				sum+=c.rgb*from*to*k/(1.+s*.16)*step(c.a,220.);}
 			gl_FragColor=vec4(sum/20.,1.);}`);
-		this.smooth = quad(`void main(){vec4 c=texture2D(tColor,v);vec3 n=texture2D(tNormal,v).xyz,s=vec3(0.);float w=0.;
-			for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 u=v+vec2(i,j)*px*jump;float k=exp(-float(i*i+j*j)*.28)*pow(max(dot(n,texture2D(tNormal,u).xyz),0.),6.)*exp(-abs(texture2D(tColor,u).a-c.a)*1.3)+1e-5;s+=texture2D(tLight,u).rgb*k;w+=k;}
+		this.smooth = quad(`void main(){vec4 n=texture2D(tNormal,v);vec3 s=vec3(0.);float w=0.;
+			for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 u=v+vec2(i,j)*px*jump;vec4 m=texture2D(tNormal,u);float k=exp(-float(i*i+j*j)*.28)*pow(max(dot(n.xyz,m.xyz),0.),6.)*exp(-abs(m.a-n.a)*1.3)+1e-5;s+=texture2D(tLight,u).rgb*k;w+=k;}
 			gl_FragColor=vec4(s/w,1.);}`);
 		// Brightens what's there in the colour of the light arriving, so surface detail stays sharp
 		this.add = quad('void main(){vec4 c=texture2D(tColor,v);vec3 l=texture2D(tLight,v).rgb;float lum=dot(c.rgb,vec3(.3,.59,.11));gl_FragColor=vec4(min(l*strength/(lum+.07),vec3(1.7)),1.);}',

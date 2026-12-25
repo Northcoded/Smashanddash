@@ -10,6 +10,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TIMES } from './presets.js';
 import { shared } from './materials.js';
 import { softenShadows } from './soft-shadows.js';
+import { skipIdleLights, wholeShadows } from './faster.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { FinishPass } from './finish.js';
 import { BouncePass } from './bounce.js';
 
@@ -19,6 +21,8 @@ export class Look {
 	constructor(renderer, scene, camera, { low = false } = {}) {
 		Object.assign(this, { renderer, scene, camera, low });
 		if (!low) softenShadows();
+		skipIdleLights();
+		wholeShadows();
 		renderer.toneMapping = THREE.NeutralToneMapping;
 		this.baker = new THREE.PMREMGenerator(renderer);
 		scene.fog = new THREE.FogExp2(0xffffff, 0.005);
@@ -125,8 +129,7 @@ export class Look {
 				float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 				float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 				void main(){
-					vec2 q=u.xy/u.w;vec3 c=vec3(0.);float w=0.;
-					for(int i=-8;i<=8;i++)for(int j=-1;j<=1;j++){float g=exp(-float(i*i)/26.-float(j*j)*.5);c+=min(textureLod(tDiffuse,q+vec2(float(j)*.0024,float(i)*.0052),1.8).rgb,vec3(3.))*g;w+=g;}
+					vec2 q=u.xy/u.w;vec3 c=texture2D(tDiffuse,q).rgb;float w=1.;
 					// Puddles mirror strongly, dry road only faintly.
 					float wet=smoothstep(.5,.6,n(g*.21)*.7+n(g*.62)*.3);
 					gl_FragColor=vec4(c/w*strength*mix(.42,1.55,wet)*(1.-smoothstep(60.,150.,far)),1.);}`,
@@ -134,6 +137,20 @@ export class Look {
 		});
 		const pic = m.getRenderTarget().texture;   // smaller copies too, so the blur has no dots in it
 		pic.generateMipmaps = true; pic.minFilter = THREE.LinearMipmapLinearFilter;
+		// Wet roads smear what they mirror. The smear is the same wherever you look, so it's done once for the whole
+		// reflection, in two sweeps, instead of again for every pixel of road.
+		const rt = () => new THREE.WebGLRenderTarget(960, 540, { type: THREE.HalfFloatType, depthBuffer: false }), one = rt(), two = rt();
+		const sweep = (n, step, soft, lod) => new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+			fragmentShader: `uniform sampler2D t;varying vec2 v;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-${n};i<=${n};i++){float g=exp(-float(i*i)*${soft});c+=min(textureLod(t,v+vec2(${step})*float(i),${lod}).rgb,vec3(3.))*g;w+=g;}gl_FragColor=vec4(c/w,1.);}` }));
+		const down = sweep(8, '0.,.0052', '.0384615', '1.8'), across = sweep(1, '.0024,0.', '.5', '0.'), shoot = m.onBeforeRender;
+		m.onBeforeRender = function (r, s, c) {
+			shoot.call(this, r, s, c);
+			const back = r.getRenderTarget();
+			down.material.uniforms.t.value = pic; r.setRenderTarget(one); down.render(r);
+			across.material.uniforms.t.value = one.texture; r.setRenderTarget(two); across.render(r);
+			r.setRenderTarget(back);
+		};
+		m.material.uniforms.tDiffuse.value = two.texture;
 		m.material.transparent = true;
 		m.material.depthWrite = false;
 		m.material.blending = THREE.AdditiveBlending;
@@ -255,8 +272,8 @@ export class Look {
 		const flash = this.bolt > 0 ? Math.max(0, Math.sin(this.bolt * 19)) * this.bolt : 0;
 		this.hemi.intensity = t.fill + flash * 3.2;
 		this.sun.intensity = t.sunIntensity + flash * 4;
-		// The sun travels with the action. Whole-unit steps keep shadow edges from crawling.
-		const p = new THREE.Vector3(Math.round(focus.x), 0, Math.round(focus.z));
+		// The sun travels with the action. Steps of a few metres keep shadow edges from crawling, and let faster.js reuse the buildings' shadows.
+		const p = new THREE.Vector3(Math.round(focus.x / 4) * 4, 0, Math.round(focus.z / 4) * 4);
 		this.sun.target.position.copy(p);
 		this.sun.position.copy(p).add(new THREE.Vector3(...t.sunDir).setLength(120));
 		// Where the sun is on screen, or which edge it's off, and how much we're facing it.
@@ -272,7 +289,7 @@ export class Look {
 		shared.uAhead.value.copy(ahead);
 	}
 
-	render() {
+	render(timer) {
 		if (this.ao) {
 			const d = this.composer.readBuffer.depthTexture;
 			this.ao.gtaoMaterial.uniforms.tDepth.value = d;
@@ -280,6 +297,8 @@ export class Look {
 			this.finish.u.tDepth.value = d;
 			this.bounce.u.tDepth.value = d;
 		}
+		if (timer) this.composer.passes.forEach((p, i) => { p.plain ??= p.render; const name = ['scene', 'corners', 'bounce', 'shafts', 'bloom', 'output', 'grade'][i] ?? i; p.render = function (...a) { return timer.run(name, () => this.plain(...a)); }; });
+		else for (const p of this.composer.passes) if (p.plain) { p.render = p.plain; p.plain = undefined; }
 		this.composer.render();
 	}
 

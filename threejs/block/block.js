@@ -12,6 +12,7 @@ import { Effects } from '../effects.js';
 import { Car } from '../car.js';
 import { ChaseCamera } from '../camera.js';
 import { addXray } from '../xray.js';
+import { KeptShadows, CardTimer } from '../faster.js';
 import { GROUP, interactionGroups } from '../groups.js';
 import * as K from './kit.js';
 import { car80, Fleet, materials, kinds } from './cars80.js';
@@ -35,8 +36,8 @@ for (const [k, , t] of LOOKS) TIMES[k] = t;
 
 // ---- Setting up
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
-const SHARPEST = low ? 1 : Math.min(devicePixelRatio, 1.5);
-let sharp = Math.min(SHARPEST, 1.25);
+const SHARPEST = low ? 1 : Math.min(devicePixelRatio, 2);
+let sharp = SHARPEST;
 renderer.setPixelRatio(sharp);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -94,6 +95,8 @@ for (const [a, h, b] of [[AX, H, SZ], [SZ, H, AX]]) for (const s of [-1, 1]) {
 const holes = Array.from({ length: 9 }, (_, i) => [(i % 2 ? 1 : -1) * AX + 1.7, -42 + i * 11]);
 for (const [x, z] of holes) put(new THREE.CircleGeometry(.42, 20).rotateX(-Math.PI / 2), darkM, x, .024, z, 0, false);
 K.flush(false);
+// The road is the dearest thing to draw, so it goes after whatever might stand in front of it
+for (const m of K.stage.children) if (m.material === lotM || m.material === walkM || m.material === kerbM) m.renderOrder = .5;
 
 // ---- Buildings
 const styles = ['brickR', 'brickT', 'cream', 'brickD', 'sage', 'white', 'pinkish', 'conc', 'conc2'];
@@ -339,7 +342,7 @@ const perches = [];
 	}
 	const strung = new THREE.Mesh(mergeGeometries(wires), new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: .7 }));
 	strung.castShadow = true; strung.renderOrder = 3;   // after the cars, so a thin wire never triggers their outline
-	scene.add(strung);
+	K.stage.add(strung);
 	// Roof edges that look over a street
 	const street = (x, z) => Math.abs(x) < 72 && Math.abs(z) < 88 && (Math.abs(Math.abs(x) - AX) < H + SW && Math.abs(z) < SZ + 14 || Math.abs(Math.abs(z) - SZ) < H + SW && Math.abs(x) < AX + 14);
 	for (const b of near) for (const [x0, z0, x1, z1, ox, oz] of [[b.min.x, b.min.z, b.min.x, b.max.z, -1, 0], [b.max.x, b.min.z, b.max.x, b.max.z, 1, 0], [b.min.x, b.min.z, b.max.x, b.min.z, 0, -1], [b.min.x, b.max.z, b.max.x, b.max.z, 0, 1]]) {
@@ -351,7 +354,7 @@ const perches = [];
 const birds = new Birds(scene, perches, [5, 3, 1, 4, 2]);
 K.flush(false);
 props.build();
-buildSigns(scene, K.signs, K.cutaway);
+buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
 const paintGlow = bakeGlow(K.lights);
 let dirty = false;
@@ -487,6 +490,7 @@ addEventListener('keydown', (e) => {
 	if (e.code === 'KeyR') restart();
 	if (e.code === 'KeyT') setLook(lookAt + 1);
 	if (e.code === 'KeyH') setHigh(!high);
+	if (e.code === 'KeyP') { stages = !stages; card.ms = {}; }
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
 addEventListener('blur', () => { for (const k in input) input[k] = false; });
@@ -625,20 +629,10 @@ function startFleetAway() { startFleet(); const p = car.group.position; for (con
 const frustum = new THREE.Frustum(), sight = new THREE.Matrix4(), orb = new THREE.Sphere();
 function seen(x, y, z, r, d = Math.hypot(x - chase.focus.x, z - chase.focus.z)) { if (d < 26) return true; if (d > 105) return false; orb.center.set(x, y, z); orb.radius = r; return frustum.intersectsSphere(orb); }
 people.seen = seen;
-// The siren's shadow is drawn in six directions, so only cars and people go into it
-{
-	const draw6 = renderer.shadowMap.render, siren = copLight[0];
-	let still = null;
-	renderer.shadowMap.render = function (lights, s, c) {
-		const mineToo = lights.includes(siren);
-		draw6.call(this, mineToo ? lights.filter((l) => l !== siren) : lights, s, c);
-		if (!mineToo || !siren.shadow.needsUpdate) return;
-		if (!still) { const live = new Set(people.groups.map((g) => g.mesh)); for (const l of fleet.lots) for (const m of l.big) live.add(m); for (const u of [car, ...cops.map((q) => q.car)]) u.group.traverse((m) => live.add(m)); still = []; scene.traverse((m) => { if (m.isMesh && m.castShadow && !live.has(m)) still.push(m); }); }
-		for (const m of still) m.castShadow = false;
-		draw6.call(this, [siren], s, c);
-		for (const m of still) m.castShadow = true;
-	};
-}
+// Shadows of buildings are kept, not redrawn. The siren's is drawn in six directions, so only cars and people go into it.
+const shadows = new KeptShadows(renderer, K.stage, [look.sun, ...lampSpots]);
+let still = null;
+shadows.only.set(copLight[0], () => { if (!still) { const live = new Set(people.groups.map((g) => g.mesh)); for (const l of fleet.lots) for (const m of l.big) live.add(m); for (const u of [car, ...cops.map((q) => q.car)]) u.group.traverse((m) => live.add(m)); still = []; scene.traverse((m) => { if (m.isMesh && m.castShadow && !live.has(m)) still.push(m); }); } return still; });
 let hole = 0, tick = 0, sprayT = 0, steamT = 0;
 const white = new THREE.Color(0xffffff), flashCol = new THREE.Color(), rnd = () => Math.random() - .5;
 function vapour(dt, lead, n) {
@@ -715,7 +709,7 @@ function draw(dt) {
 	car.headlight.shadow.autoUpdate = false; car.headlight.shadow.needsUpdate = high && n > .2;
 	tick++;
 	if (high && tick & 1) reflectLive(car.group.position);
-	look.render();
+	if (stages) look.render(card); else card.run('card', () => look.render());
 	hud();
 }
 function hud() {
@@ -740,11 +734,14 @@ function frame(real) {
 	const dt = real * (1 - .7 * Math.min(1, slow / .25));
 	acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
 	draw(dt);
-	frames++; since += real;
-	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness`; frames = since = 0; }
+	frames++; since += real; card.read();
+	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join(''); frames = since = 0; }
 }
 setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
+// P lists how long the graphics card spends on each part of the picture
+const card = new CardTimer(renderer);
+let stages = false;
 let slowness = 1 / 60, wait = 3, ceiling = SHARPEST, easy = 0;
 function pace(real) {
 	if (real > .2 || document.hidden) return;
