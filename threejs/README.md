@@ -10,13 +10,13 @@ The town models come from the Kenney kit in `../assets/kenney/`. The lighting pr
 
 ## Run it
 
-Browsers block module and model loading from `file://`, so serve the repo over HTTP. From the repo root:
+Browsers block module and model loading from `file://`, so serve the repo over HTTP. You need Node.js installed. From the repo root:
 
 ```
-python3 -m http.server 8000
+npx serve .
 ```
 
-Then open http://localhost:8000/threejs/. It needs internet access the first time, to load the libraries from the CDN.
+Then open the address it prints, with `/threejs/` on the end (usually http://localhost:3000/threejs/). The first run downloads `serve` from npm, and the page needs internet access to load the libraries from the CDN.
 
 ## Controls
 
