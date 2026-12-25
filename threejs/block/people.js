@@ -1,10 +1,11 @@
 // People on the street. Three body types, each one mesh, animated on the graphics card and drawn in one go.
 // They walk, jump clear of cars, and tumble if they're not quick enough. They always get back up.
 import * as THREE from 'three';
+import { shared } from '../materials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Colour slots
-const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8;
+const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8, BROLLY = 9;
 // Moving parts: 0 still, 1/2 legs, 3/4 shins, 5/6 arms, 7/8 forearms
 const V = (x, y) => new THREE.Vector2(x, y);
 
@@ -52,6 +53,11 @@ function body(kind) {
 	p.push(piece(cap, HAIR));
 	if (hood) p.push(piece(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 12, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.25).translate(0, 1.775, 0.075), HAIR));
 	else p.push(piece(new THREE.SphereGeometry(0.1, 10, 8).scale(0.92, coat ? 1.6 : 0.95, 0.6).translate(0, coat ? 1.66 : 1.735, -0.062), HAIR));
+	// umbrella: only opened by some people, and only in the rain
+	const top = [], under = [];
+	for (let i = 0; i < 7; i++) { const a = i / 6 * 1.25, r = 0.002 + Math.sin(a) * 0.62, y = 2.24 - (1 - Math.cos(a)) * 0.34; top.push([r, y]); under.push([r, y - 0.012]); }
+	p.push(piece(lathe([...under, ...top.reverse()], 1, 1, 8).translate(-0.1, 0, 0.14), BROLLY));
+	p.push(piece(new THREE.CylinderGeometry(0.009, 0.009, 1.0, 5).rotateX(-0.2).rotateZ(-0.12).translate(-0.18, 1.76, 0.25), BROLLY));
 	for (const s of [-1, 1]) {
 		const k = s < 0 ? 0 : 1;
 		p.push(piece(tube(0.088, 0.062, 0.86, 0.49, s * 0.092), LEGS, 1 + k));
@@ -79,21 +85,32 @@ export class People {
 		this.groups = ['jacket', 'coat', 'hoodie'].map((kind) => {
 			const n = Math.ceil(count / 3), geo = body(kind);
 			const attr = (name, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); geo.setAttribute(name, a); return a; };
-			const slots = ['cTop', 'cLegs', 'cSkin', 'cHair', 'cShoe', 'cInner'].map((s) => attr(s, 3)), gait = attr('gait', 3);
+			const slots = ['cTop', 'cLegs', 'cSkin', 'cHair', 'cShoe', 'cInner'].map((s) => attr(s, 3)), gait = attr('gait', 3), life = attr('life', 4);
 			gait.setUsage(THREE.DynamicDrawUsage);
 			const mat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
 			const move = `
-				attribute vec2 part;attribute vec3 gait;attribute vec3 cTop;attribute vec3 cLegs;attribute vec3 cSkin;attribute vec3 cHair;attribute vec3 cShoe;attribute vec3 cInner;varying vec3 vC;varying float vY;varying vec3 vP;varying float vSlot;varying float vWho;
+				uniform float uTime,uWet;attribute vec4 life;attribute vec2 part;attribute vec3 gait;attribute vec3 cTop;attribute vec3 cLegs;attribute vec3 cSkin;attribute vec3 cHair;attribute vec3 cShoe;attribute vec3 cInner;varying vec3 vC;varying float vY;varying vec3 vP;varying float vSlot;varying float vWho;
 				vec3 bend(vec3 p,float y,float a){float c=cos(a),s=sin(a);p.y-=y;return vec3(p.x,p.y*c-p.z*s+y,p.y*s+p.z*c);}
 				// gait: x is where in the stride, y how big the stride is, z how much the limbs flail
-				vec3 pose(vec3 p){float L=part.y,sd=mod(L,2.)<.5?1.:-1.;if(L<.5){float h=smoothstep(1.02,.62,p.y)*step(part.x,.5);p.x*=1.+h*.10*(1.+gait.y);p.z=p.z*(1.+h*.16*(1.+gait.y))+h*(sin(gait.x*2.+p.x*9.)*.035*gait.y-.05*gait.y+.12*gait.z*sin(gait.x*3.+p.x*7.));return p;}float w=gait.x+(sd>0.?3.1416:0.),k=gait.y,f=gait.z;
+				// Everything above the hips: a counter-twist and dip with each step, a slouch, and a head that looks about
+				vec3 upper(vec3 p){float k=gait.y,calm=1.-min(1.,gait.z),up=smoothstep(.82,1.08,p.y);
+					float hd=smoothstep(1.52,1.6,p.y)*step(p.y,1.95)*step(part.x,8.5)*calm,busy=step(.5,life.x)*step(life.x,1.5)*step(k,.4);
+					float look=(sin(uTime*.45+life.w*9.)+sin(uTime*.27+life.w*23.))*.42*hd*(1.-busy)*(1.-.5*min(1.,k)),nod=(busy*.45+life.y*.12)*hd;
+					if(hd>0.){float c=cos(look),s=sin(look);p.xz=vec2(p.x*c+p.z*s,-p.x*s+p.z*c);p=bend(p,1.56,nod);}
+					float t=sin(gait.x)*.13*min(k,1.2)*up+sin(uTime*.6+life.w*7.)*.05*(1.-min(1.,k))*up,c=cos(t),s=sin(t);p.xz=vec2(p.x*c+p.z*s,-p.x*s+p.z*c);
+					p=bend(p,.92,(life.y*.11+.05*k)*up*calm);p.x+=sin(gait.x)*.018*k*up+sin(uTime*.5+life.w*5.)*.02*(1.-min(1.,k))*up;p.y+=(abs(cos(gait.x))-.6)*.035*min(k,1.3)+sin(uTime*1.7+life.w*6.)*.004*up;return p;}
+				vec3 pose(vec3 p){float L=part.y,sd=mod(L,2.)<.5?1.:-1.;if(part.x>8.5){if(life.x<2.5||uWet<.4||gait.z>.15)return vec3(0.,1.2,0.);return upper(p);}if(L<.5){float h=smoothstep(1.02,.62,p.y)*step(part.x,.5);p.x*=1.+h*.10*(1.+gait.y);p.z=p.z*(1.+h*.16*(1.+gait.y))+h*(sin(gait.x*2.+p.x*9.)*.035*gait.y-.05*gait.y+.12*gait.z*sin(gait.x*3.+p.x*7.));return upper(p);}float w=gait.x+(sd>0.?3.1416:0.),k=gait.y,f=gait.z;
 					if(L<4.5){float hip=sin(w)*.55*k+f*sin(gait.x*1.7+sd)*.9;if(L>2.5)p=bend(p,.48,(max(0.,sin(w-1.9))*.95+.06)*k+f*.8);return bend(p,.86,-hip);}
-					float arm=-sin(w)*.5*k+f*(1.8+sin(gait.x*2.3+sd*2.));if(L>6.5)p=bend(p,1.13,-.28-.35*k-f*.5);p=bend(p,1.4,-arm);return p;}
+					float arm=-sin(w)*.5*k*life.z+f*(1.8+sin(gait.x*2.3+sd*2.)),fore=.28+.35*k*life.z+f*.5,still=1.-min(1.,f*3.);
+						float phone=step(.5,life.x)*step(life.x,1.5)*step(k,.4)*step(sd,0.),pocket=step(1.5,life.x)*step(life.x,2.5)*step(k,1.2),hold=step(2.5,life.x)*step(.4,uWet)*step(0.,-sd);
+						arm=mix(arm,.5,phone*still);fore=mix(fore,1.85,phone*still);arm=mix(arm,-.12,pocket*still);fore=mix(fore,.62,pocket*still);arm=mix(arm,.42,hold*still);fore=mix(fore,1.75,hold*still);
+						if(L>6.5)p=bend(p,1.13,-fore);p=bend(p,1.4,-arm);return upper(p);}
 `;
 			const patch = (m, color) => {
 				m.onBeforeCompile = (s) => {
+					s.uniforms.uTime = shared.uTime; s.uniforms.uWet = shared.uWet;
 					s.vertexShader = move + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{vec3 q=pose(position+objectNormal*.01)-pose(position);objectNormal=normalize(q);}')
-						.replace('#include <begin_vertex>', 'vec3 transformed=pose(position);vY=position.y;vC=part.x<.5?cTop:part.x<1.5?cLegs:part.x<2.5?cSkin:part.x<3.5?cHair:part.x<4.5?cShoe:part.x<5.5?cInner:part.x<6.5?vec3(.82):part.x<7.5?vec3(.02):cSkin*vec3(.72,.42,.40);vP=position;vSlot=part.x;vWho=cTop.r*91.+cTop.g*57.+cHair.b*400.+gait.z*0.;');
+						.replace('#include <begin_vertex>', 'vec3 transformed=pose(position);vY=position.y;vC=part.x<.5?cTop:part.x<1.5?cLegs:part.x<2.5?cSkin:part.x<3.5?cHair:part.x<4.5?cShoe:part.x<5.5?cInner:part.x<6.5?vec3(.82):part.x<7.5?vec3(.02):part.x<8.5?cSkin*vec3(.72,.42,.40):life.w<.5?vec3(.016,.017,.022):life.w<.68?vec3(.30,.025,.02):life.w<.84?vec3(.03,.07,.16):vec3(.42,.30,.08);vP=position;vSlot=part.x;vWho=cTop.r*91.+cTop.g*57.+cHair.b*400.+gait.z*0.;');
 					if (color) s.fragmentShader = 'varying vec3 vC;varying float vY;varying vec3 vP;varying float vSlot;varying float vWho;\n' + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC*mix(.72,1.08,smoothstep(.1,1.5,vY));
 						// Cloth: some stripes, some checks, and creases that gather at the joints
 						float w=fract(sin(floor(vWho*3.))*437.5),fold=0.;
@@ -111,6 +128,8 @@ export class People {
 			scene.add(mesh);
 			for (let i = 0; i < n; i++) {
 				['top', 'legs', 'skin', 'hair', 'shoe', 'inner'].forEach((k, j) => { const c = new THREE.Color(PALETTE[k][Math.floor(Math.random() * PALETTE[k].length)]); slots[j].setXYZ(i, c.r, c.g, c.b); });
+				// Habit (0 none, 1 phone, 2 hands in pockets, 3 umbrella), slouch, arm swing, a number of their own
+				const h = Math.random(); life.setXYZW(i, h < 0.42 ? 3 : h < 0.6 ? 1 : h < 0.78 ? 2 : 0, Math.random() ** 2, 0.55 + Math.random() * 0.8, Math.random());
 				const r = routes[Math.floor(Math.random() * routes.length)], loop = 2 * (r[2] - r[0] + r[3] - r[1]);
 				this.list.push({ mesh, gait, i, r, u: Math.random() * loop, loop, dir: Math.random() < 0.5 ? 1 : -1, off: (Math.random() - 0.5) * 1.9, size: 0.94 + Math.random() * 0.12, pace: 1.1 + Math.random() * 0.6, idle: Math.random() < 0.22,
 					stride: Math.random() * 6, pos: new THREE.Vector3(), yaw: Math.random() * 6, vel: null, dodge: new THREE.Vector3(), down: 0, tip: 0, roll: 0, flail: 0 });
@@ -155,7 +174,7 @@ export class People {
 				if (p.down <= 0) { p.tip = 0; const [x, z] = this._on(p); p.dodge.set(p.pos.x - x, 0, p.pos.z - z); }
 			} else {
 				p.flail = Math.max(0, p.flail - dt * 4);
-				if (!p.idle) p.u = (p.u + p.pace * p.dir * dt + p.loop) % p.loop;
+				if (!p.idle) p.u = (p.u + p.pace * (1 + 0.35 * shared.uWet.value) * p.dir * dt + p.loop) % p.loop;
 				const [x, z, dx, dz] = this._on(p);
 				let scared = 0;
 				for (const c of cars) {
@@ -180,8 +199,8 @@ export class People {
 				if (!p.vel) {
 					p.pos.set(nx, this.y, nz);
 					p.yaw += Math.atan2(Math.sin(face - p.yaw), Math.cos(face - p.yaw)) * Math.min(1, dt * 8);
-					stride = scared ? 1.6 : p.idle ? 0 : 0.8;
-					p.stride += dt * (scared ? 15 : p.pace * 4.3);
+					stride = scared ? 1.6 : p.idle ? 0 : 0.62 + 0.13 * p.pace;
+					p.stride += dt * (scared ? 15 : p.pace * (1 + 0.35 * shared.uWet.value) * 4.3);
 				}
 			}
 			p.k = (p.k ?? stride) + (stride - (p.k ?? stride)) * Math.min(1, dt * 8);

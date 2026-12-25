@@ -95,7 +95,7 @@ export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind];m.on
  if(uWet>.3){float sd=step(.6,abs(vNO.x));vec2 u=(sd>.5?vO.zy:vO.xz)*34.;if(sd>.5)u.y+=floor(uTime*1.2+ph(vec2(floor(u.x),3.))*9.)*.0+uTime*mix(.2,2.4,ph(vec2(floor(u.x),7.)));vec2 c=floor(u),q=fract(u)-.5-(vec2(ph(c),ph(c+5.))-.5)*.5;float rr=.16+.22*ph(c+9.);if(sd>.5)q.y*=.45;float in1=step(length(q),rr)*step(.45,ph(c+2.))*(1.-smoothstep(.35,.9,fwidth(u.x)+fwidth(u.y)));
  vec3 bump=(sd>.5?vec3(0.,q.y,q.x):vec3(q.x,0.,q.y))/rr*in1;vec3 wn=normalize((viewMatrix*vec4(bump,0.)).xyz+1e-5);
  #ifdef USE_CLEARCOAT
- clearcoatNormal=normalize(clearcoatNormal+wn*.75*in1);
+ clearcoatNormal=normalize(clearcoatNormal+wn*.28*in1);
  #endif
  grime*=1.-.5*uWet;}`).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-grime*.95;\n#endif')};m.customProgramCacheKey=()=>'aged'+kind;return m}
 function plateMap(text){const c=document.createElement('canvas');c.width=256;c.height=120;const g=c.getContext('2d');g.fillStyle='#d9d6c8';g.fillRect(0,0,256,120);g.fillStyle='#8c2f26';g.fillRect(0,0,256,22);g.fillStyle='#1d2b4a';g.textAlign='center';g.font='900 74px Arial Narrow, Arial';g.fillText(text,128,96,236);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}

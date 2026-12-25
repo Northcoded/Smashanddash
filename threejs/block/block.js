@@ -18,6 +18,7 @@ import * as K from './kit.js';
 import { car80, Fleet, materials, kinds } from './cars80.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
+import { Birds } from './birds.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S, building } = K;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
@@ -26,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 // ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
 	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x050a1c, skyMid: 0x0e1c44, horizon: 0x24407a, fog: 0x14254e, fogDensity: .0085, sun: 0x7fa2ff, sunIntensity: 1.1, sunDir: [-16, 26, 14], skyLight: 0x3560c8, groundLight: 0x2a2338, fill: 1.5, env: .6, exposure: 1.2, shafts: .04, night: 1, reflect: 1.15, rain: true, bloom: .32, wet: 1 }],
-	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0xb4c4dc, groundLight: 0xa8967a, fill: 1.5, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
+	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0xc6cbd2, groundLight: 0xb09a7c, fill: 1.75, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
 	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa98f8a, fogDensity: .0045, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-20, 15, 20], skyLight: 0x9fb0ee, groundLight: 0x8a6c58, fill: 2.1, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
 	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .55, rain: true, wet: .9 }],
 ];
@@ -180,7 +181,7 @@ class Props {
 			const [parts, half, mass] = PROPS[k], geo = mergeGeometries(parts.map((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a); return g; }));
 			const mesh = new THREE.InstancedMesh(geo, propM, l.length);
 			mesh.castShadow = mesh.receiveShadow = true;
-			mesh.frustumCulled = false;
+			mesh.frustumCulled = false; mesh.renderOrder = 3;
 			scene.add(mesh);
 			l.forEach((p, i) => {
 				p.mesh = mesh; p.i = i; p.half = half;
@@ -320,6 +321,32 @@ const mist = new Mist(scene);
 
 // ---- People, signs, light
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84);
+// Cables slung across the streets, and everywhere a bird might sit
+const perches = [];
+{
+	const wires = [];
+	const sling = (a, b, sag) => {
+		const at = (u) => new V3().lerpVectors(a, b, u).setY(a.y + (b.y - a.y) * u - sag * 4 * u * (1 - u)), len = a.distanceTo(b);
+		wires.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, i) => at(i / 10))), 20, .026, 4));
+		return Array.from({ length: Math.floor((len - 5) / .42) }, (_, i) => at((2.5 + i * .42) / len)).map((p) => ({ x: p.x, y: p.y + .02, z: p.z, yaw: Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2 }));
+	};
+	const reach = H + SW - .1;
+	for (const s of [-1, 1]) {
+		for (const z of [-33, -13, 16, 33]) { const c = s * AX, tilt = (R() - .5) * 5; perches.push(sling(new V3(c - reach, 6.7, z), new V3(c + reach, 6.9, z + tilt), .8)); sling(new V3(c - reach, 6.3, z + .5), new V3(c + reach, 6.5, z + tilt + .3), .95); }
+		for (const x of [-16, 3, 18]) { const c = s * SZ, tilt = (R() - .5) * 5; perches.push(sling(new V3(x, 6.7, c - reach), new V3(x + tilt, 6.9, c + reach), .8)); sling(new V3(x + .5, 6.3, c - reach), new V3(x + tilt + .3, 6.5, c + reach), .95); }
+	}
+	const strung = new THREE.Mesh(mergeGeometries(wires), new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: .7 }));
+	strung.castShadow = true; strung.renderOrder = 3;   // after the cars, so a thin wire never triggers their outline
+	scene.add(strung);
+	// Roof edges that look over a street
+	const street = (x, z) => Math.abs(x) < 72 && Math.abs(z) < 88 && (Math.abs(Math.abs(x) - AX) < H + SW && Math.abs(z) < SZ + 14 || Math.abs(Math.abs(z) - SZ) < H + SW && Math.abs(x) < AX + 14);
+	for (const b of near) for (const [x0, z0, x1, z1, ox, oz] of [[b.min.x, b.min.z, b.min.x, b.max.z, -1, 0], [b.max.x, b.min.z, b.max.x, b.max.z, 1, 0], [b.min.x, b.min.z, b.max.x, b.min.z, 0, -1], [b.min.x, b.max.z, b.max.x, b.max.z, 0, 1]]) {
+		if (!street((x0 + x1) / 2 + ox * 3, (z0 + z1) / 2 + oz * 3)) continue;
+		const n = Math.floor((Math.hypot(x1 - x0, z1 - z0) - 2) / .5);
+		perches.push(Array.from({ length: n }, (_, i) => { const u = (i + 2) / (n + 3); return { x: x0 + (x1 - x0) * u - ox * .12, y: b.max.y + 1.2, z: z0 + (z1 - z0) * u - oz * .12, yaw: Math.atan2(ox, oz) }; }));
+	}
+}
+const birds = new Birds(scene, perches, low ? 9 : 17, 9);
 K.flush(false);
 props.build();
 buildSigns(scene, K.signs, K.cutaway);
@@ -345,9 +372,18 @@ function rubber() {
 	skLast = e; skG.attributes.position.needsUpdate = true;
 }
 
-// Where to go: a soft column of light and a ring on the road
-const beam = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 16, 32, 1, true).translate(0, 8, 0), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() }, t: shared.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float y;void main(){y=position.y/16.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;uniform float t;varying float y;void main(){gl_FragColor=vec4(c*(pow(1.-y,3.)*.55+smoothstep(.025,.0,abs(y-fract(t*.45)*.35))*.4*(1.-fract(t*.45))),1.);}' }));
-beam.layers.set(1); scene.add(beam);
+// Where to go: a ring of light turning on the road, with a slim shaft above it to spot from far off
+const beamU = { c: { value: new THREE.Color() }, t: shared.uTime, uNight: shared.uNight }, beam = new THREE.Group();
+{
+	const glow = { uniforms: beamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+	const ring = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...glow, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 c;uniform float t,uNight;varying vec2 p;void main(){float r=length(p),a=atan(p.y,p.x)/6.2832,w=fwidth(r)*1.2;
+		float dash=smoothstep(.0,.03,abs(fract(a*12.+t*.12)-.5)-.09),line=smoothstep(.13+w,.13,abs(r-3.1))*dash,thin=smoothstep(.035+w,.035,abs(r-2.7))*.6;
+		float pulse=fract(t*.55),wave=smoothstep(.3,0.,abs(r-pulse*3.))*(1.-pulse)*.35,fill=exp(-r*r*.16)*.22*smoothstep(5.,3.,r);gl_FragColor=vec4(c*(line*1.7+thin+wave+fill)*mix(1.5,1.,uNight),1.);}` }));
+	ring.position.y = .06;
+	const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.55, 1.1, 15, 24, 1, true).translate(0, 7.5, 0), new THREE.ShaderMaterial({ ...glow, vertexShader: 'varying float y;varying vec3 n,v;void main(){y=position.y/15.;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}', fragmentShader: 'uniform vec3 c;uniform float uNight;varying float y;varying vec3 n,v;void main(){float e=pow(clamp(abs(dot(n,v)),0.,1.),2.4);gl_FragColor=vec4(c*e*pow(max(0.,1.-y),1.5)*mix(1.15,.75,uNight),1.);}' }));
+	for (const m of [ring, shaft]) { m.layers.set(1); m.renderOrder = 3; beam.add(m); }
+}
+scene.add(beam);
 
 // ---- Changing the look
 let lookAt = -1, high = false;
@@ -424,7 +460,7 @@ function goal(phase) {
 	state.phase = phase; state.hold = state.bust = 0;
 	last = state.at; state.at = far(state.at);
 	beam.position.set(state.at.x, 0, state.at.z);
-	beam.material.uniforms.c.value.setHex(phase === 'pickup' ? 0x59ff8f : 0xffc93c);
+	beamU.c.value.setHex(phase === 'pickup' ? 0x59ff8f : 0xffc93c);
 }
 const crossings = [[AX, SZ], [-AX, SZ], [-AX, -SZ], [AX, -SZ]].map(([x, z]) => new V3(x, 0, z));
 function sendCops() {
@@ -547,6 +583,7 @@ function step(dt) {
 	if (cool <= 0 && lost > 6.5 && !input.down) {
 		cool = .7; effects.crashSparks(p.clone().addScaledVector(car.forward(), 2.2)); chase.shake(Math.min(1, lost / 14));
 		effects.bits(p.clone().addScaledVector(car.forward(), 2.2).setY(.8), new V3(0, 4, 0), Math.round(lost), 0x8a8d90);
+		birds.startle(p.x, p.z, 26 + lost);
 		if (lost > 12) slow = .5;
 	}
 	if (car.drifting) { skT += dt; if (skT > .05) { skT = 0; rubber(); if (shared.uWet.value < .5 || Math.random() < .35) { const w = shared.uWet.value; for (const x of [-.8, .8]) mist.puff(car.group.localToWorld(new V3(x + rnd() * .3, -.1, 1.6)), { x: rnd() * 1.6, y: .7 + Math.random() * .7, z: rnd() * 1.6 }, { size: .5, grow: 2.4, life: 1.3 + Math.random() * .8, alpha: w > .5 ? .34 : .62, bright: 1.5 }); } } } else skLast = null;
@@ -620,6 +657,8 @@ function draw(dt) {
 	copLight.forEach((l, i) => { l.intensity = lead && lead.car.bar[i].on ? 10 + 55 * n : 0; if (lead) l.position.copy(lead.car.group.position).setY(2.6); });
 	if (high) { const red = lead?.car.bar[0].on; copLight[0].color.setHex(red ? 0xff2222 : 0x2a55ff); copLight[0].intensity = lead ? 14 + 80 * n : 0; copLight[0].distance = 26; copLight[1].intensity = 0; } else { copLight[0].color.setHex(0xff2222); copLight[0].distance = 14; }
 	vapour(dt, lead, n);
+	const moving = [car, ...cops.filter((u) => u.on && !u.dead).map((u) => u.car)].map((c) => { const v = c.body.linvel(); return { x: c.group.position.x, z: c.group.position.z, vx: v.x, vz: v.z }; });
+	birds.update(dt, moving);
 	people.update(dt, [car, ...cops.filter((u) => u.on).map((u) => u.car), ...traffic.map((c) => ({ body: c.body, group: { position: c.body.translation() } }))].map((c) => { const v = c.body.linvel(), q = c.group.position; return { x: q.x, z: q.z, vx: v.x, vz: v.z, you: c === car }; }), (who, c) => { if (c.you) { chase.shake(.25); state.cash = Math.max(0, state.cash - 25); say('WATCH IT!  -$25', true); } });
 	effects.update(dt);
 	chase.update(dt, car, [], false, null);
@@ -678,5 +717,5 @@ function frame(real) {
 setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => { if (!window.game?.paused) frame(Math.min(clock.getDelta(), .1)); });
-window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();
