@@ -329,7 +329,10 @@ car.headlight.position.set(0, .5, -2.75); car.headlight.shadow.mapSize.setScalar
 const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
 
 // ---- People, signs, light
-const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84);
+const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
+	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => props.list.filter((q) => q.lamp !== undefined && !(q.up < .85)), awnings: K.awnings });
+// A bobbing pointer over any of the crew who aren't in the car
+const pointers = people.crew.map((p) => { const m = new THREE.Mesh(new THREE.ConeGeometry(.3, .55, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(p.f.look.inner).multiplyScalar(2.4), fog: false, depthTest: false, transparent: true })); m.visible = false; m.renderOrder = 5; m.layers.set(1); scene.add(m); return m; });
 // Cables slung across the streets, and everywhere a bird might sit
 const perches = [];
 {
@@ -473,17 +476,35 @@ function goal(phase) {
 const crossings = [[AX, SZ], [-AX, SZ], [-AX, -SZ], [AX, -SZ]].map(([x, z]) => new V3(x, 0, z));
 function sendCops() {
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
-	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; });
+	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
 function mend() { car.body80.userData.repair(); for (const u of cops) u.car.body80.userData.repair(); fleet.repair(); lastV.clear(); }
-function clearCops() { for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
+// ---- People coming out of cars the quick way
+const NAMES = ['RED', 'GREEN', 'GOLDIE'], MONEY = [0x9fc487, 0xb2d398, 0x86ab70];
+const fillSeats = () => [1, 2, 3].forEach((i) => car.body80.userData.seat(i, true));
+const seatAt = (c, i) => { c.group.updateMatrixWorld(true); return c.body80.localToWorld(new V3(...c.body80.userData.seats[i])); };
+const heading = (c) => { const f = c.forward(); return Math.atan2(f.x, f.z); };
+// force: how much speed the crash took off. v: how the car was moving just before
+function throwCrew(force, v) {
+	const sat = people.crew.filter((p) => !p.out).slice(0, force > 13 ? 2 : 1);
+	for (const [n, p] of sat.entries()) {
+		const at = seatAt(car, p.seat); car.body80.userData.seat(p.seat, false);
+		people.throwOut(p, at, { x: v.x * (.62 + n * .12) + rnd() * 3, y: 5.2 + force * .16 + Math.random() * 1.5, z: v.z * (.62 + n * .12) + rnd() * 3 }, heading(car));
+		effects.bits(at, new V3(v.x * .4, 4, v.z * .4), 7, 0xa9c4cc);
+	}
+	if (sat.length) say(sat.length > 1 ? 'TWO THROUGH THE WINDSCREEN!' : `${NAMES[people.crew.indexOf(sat[0])]} WENT THROUGH THE WINDSCREEN!`, true);
+	return sat.length;
+}
+// A few notes always get away
+function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose.flutter(at, v, n, MONEY); } }
+function clearCops() { for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
 	if (!keep) { state.cash = 0; state.drops = 0; }
 	clearCops(); state.bag = 0;
 	car.place(-AX - 5.1, -24, Math.PI);
-	recent.length = 0; marks.clear(); car.loose = car.turn = 0; effects.clear(); mist.clear(); mend();
+	recent.length = before.length = 0; marks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
-	props.reset(); startFleet();
+	props.reset(); startFleet(); people.reset(); fillSeats();
 	state.at = null; goal('pickup');
 }
 // Fade out, change something, fade back in
@@ -524,22 +545,23 @@ function blocked(a, b, y = 1, yb = y, grow = 1.4) {
 	}
 	return false;
 }
+// The next place to head for to get from p to somewhere, round the block by the shortest way if there's a building between
+function wayTo(p, you, near = 4) {
+	if (!blocked(p, you, 1, 1, .5)) return you;
+	let best = 1e9, to = you;
+	for (const [i, k] of crossings.entries()) {
+		if (p.distanceTo(k) < near || blocked(p, k, 1, 1, .4)) continue;
+		let d = p.distanceTo(k);
+		d += blocked(k, you, 1, 1, .4) ? Math.min(...[1, 3].map((s) => { const n = crossings[(i + s) % 4]; return k.distanceTo(n) + n.distanceTo(you) + (blocked(n, you, 1, 1, .4) ? 90 : 0); })) : k.distanceTo(you);
+		if (d < best) { best = d; to = k; }
+	}
+	return to;
+}
 function driveCop(u, dt) {
 	const c = u.car, p = c.group.position, you = car.group.position;
 	if ((u.wait -= dt) > 0) { c.update({ handbrake: true }, dt); return; }
 	if (u.dead) { c.update({ handbrake: true }, dt); return; }
-	let to = you.clone().addScaledVector(new V3().copy(car.body.linvel()), .35);
-	if (blocked(p, you)) {
-		// Round the block by the shortest way
-		let best = 1e9;
-		for (const [i, k] of crossings.entries()) {
-			if (p.distanceTo(k) < 7) continue;
-			if (blocked(p, k, 1, 1, .4)) continue;
-			let d = p.distanceTo(k);
-			d += blocked(k, you, 1, 1, .4) ? Math.min(...[1, 3].map((s) => { const n = crossings[(i + s) % 4]; return k.distanceTo(n) + n.distanceTo(you) + (blocked(n, you, 1, 1, .4) ? 90 : 0); })) : k.distanceTo(you);
-			if (d < best) { best = d; to = k.clone(); }
-		}
-	}
+	const to = wayTo(p, you, 7).clone(); if (to.distanceToSquared(you) < .01) to.addScaledVector(new V3().copy(car.body.linvel()), .35);
 	const f = c.forward(), want = to.sub(p).setY(0), dist = want.length(); want.normalize();
 	const turn = f.x * want.z - f.z * want.x, face = f.dot(want), cmd = { up: true, left: turn < -.08, right: turn > .08, down: false, handbrake: false };
 	if (face < .75 && c.horizontalSpeed() > 11) { cmd.up = false; cmd.down = true; }
@@ -553,13 +575,17 @@ function driveCop(u, dt) {
 	u.cool = (u.cool ?? 0) - dt;
 	if (u.was - now > 6.5 && u.cool <= 0 && !cmd.down) {
 		u.cool = .8; effects.crashSparks(p);
-		if (--u.hp <= 0) { u.dead = 1; state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7); }
+		if (--u.hp <= 0) { u.dead = 1; state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
+			// And out they come
+			const f = c.forward(), i = cops.indexOf(u) * 2;
+			for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); people.throwOut(people.police[i + k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
+		}
 	}
 	u.was += (now - u.was) * Math.min(1, dt * 12);
 }
 
-const recent = [];
-let cool = 0, wedged = 0, smokeT = 0;
+const recent = [], before = [];
+let cool = 0, flung = 0, wedged = 0, smokeT = 0;
 // What sliding tyres leave behind: rubber on the road and smoke in the air, or a sheet of water when it's wet
 const corner = new V3(), owed = [0, 0];
 function tyres(dt) {
@@ -581,7 +607,7 @@ function tyres(dt) {
 function step(dt) {
 	world.timestep = dt;
 	const v = car.body.linvel(), p = car.group.position;
-	recent.push(Math.hypot(v.x, v.z)); if (recent.length > 14) recent.shift();
+	recent.push(Math.hypot(v.x, v.z)); before.push({ x: v.x, z: v.z }); if (recent.length > 14) { recent.shift(); before.shift(); }
 	const held = fade || state.phase === 'loading';
 	car.update(held ? { handbrake: true } : input, dt);
 	wedged = !held && !((car.loose ?? 0) > .2) && (input.up || input.down) && car.horizontalSpeed() < 1.5 ? wedged + dt : 0;
@@ -622,7 +648,11 @@ function step(dt) {
 		effects.bits(p.clone().addScaledVector(car.forward(), 2.2).setY(.8), new V3(0, 4, 0), Math.round(lost), 0x8a8d90);
 		birds.startle(p.x, p.z, 26 + lost);
 		if (lost > 12) slow = .5;
+		if (Math.random() < .4) leak(5, p.clone().setY(1.6), { x: before[0].x * .5, y: 3, z: before[0].z * .5 });
 	}
+	// Only a flat-out smash sends anyone through the windscreen
+	flung -= dt;
+	if (flung <= 0 && lost > 10.9 && !input.down && !fade && state.phase !== 'loading') { flung = 3; slow = .7; if (throwCrew(lost, before[0])) leak(14, p.clone().setY(1.6), { x: before[0].x * .5, y: 4, z: before[0].z * .5 }); }
 	tyres(dt);
 	smokeT += dt; if (smokeT > .09) { smokeT = 0; for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
 	job(dt, p);
@@ -636,14 +666,15 @@ function job(dt, p) {
 		if (state.hold > 2.6) { state.bag = Math.round(state.bag); say('COPS! MAKE THE DROP', true); sendCops(); goal('run'); }
 	} else if (state.phase === 'run') {
 		if (there && speed < 9) {
-			state.cash += state.bag; state.drops++;
+			state.cash += Math.round(state.bag); state.drops++;
 			const next = (lookAt + 1) % LOOKS.length;
-			cutTo(`DROP ${state.drops} MADE  +$${state.bag}`, `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); mend(); goal('pickup'); props.reset(); startFleetAway(); setLook(next); });
+			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
+			cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); mend(); goal('pickup'); props.reset(); people.reset(); fillSeats(); startFleetAway(); setLook(next); });
 			return;
 		}
-		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2;
+		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
 		state.bust = caught ? state.bust + dt : Math.max(0, state.bust - dt * 2);
-		if (state.bust > 4) cutTo('BUSTED', `THEY TOOK THE $${state.bag}`, () => restart(true));
+		if (state.bust > 4) cutTo('BUSTED', `THEY TOOK THE $${Math.round(state.bag)}`, () => restart(true));
 	}
 }
 // Put the street back without dropping a car on top of you
@@ -688,10 +719,32 @@ function knock(c, body, yaw80) {
 	const s = Math.sin(yaw80), k = Math.cos(yaw80);
 	return dentAt({ x: dx * k - dz * s, z: dx * s + dz * k }, (hit - 1.5) * .045);
 }
+// Every car a person might be hit by, or land on
+function vehicles() {
+	const all = [], f = chase.focus, add = (body, x, z, fx, fz, half, more) => { const v = body.linvel(); all.push({ x, z, fx, fz, half, vx: v.x, vz: v.z, spin: body.angvel().y, y: onWalk(x, z) ? .15 : 0, ...more }); };
+	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) { const p = c.group.position, d = c.forward(); add(c.body, p.x, p.z, d.x, d.z, kinds[c.kind].L / 2, { you: c === car, cop: c !== car }); }
+	for (const c of fleetList) { const t = c.body.translation(); if (Math.abs(t.x - f.x) > 75 || Math.abs(t.z - f.z) > 75) continue; const q = c.body.rotation(), yaw = 2 * Math.atan2(q.y, q.w); add(c.body, t.x, t.z, Math.sin(yaw), Math.cos(yaw), kinds[c.kind].L / 2); }
+	return all;
+}
+const you = { get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
+let flair = 0;   // a good one earns a beat of slow motion and a closer look, but not every time
+const SORRY = ['WATCH IT!', 'EXCUSE ME!', 'HE WAS NEARLY HOME', 'THAT WILL SMART', 'MIND YOUR BACK!', 'NOTHING BROKEN. PROBABLY'];
+// What the street has to say about it
+function gossip(what, who, c, force) {
+	if (what === 'thud' && who.pos.distanceTo(chase.focus) < 60) {
+		const p = who.f.p, wet = shared.uWet.value;
+		for (let i = 0; i < 4; i++) mist.puff({ x: p[24] + rnd() * .6, y: .15, z: p[26] + rnd() * .6 }, { x: rnd() * 5, y: .5 + wet * 1.6, z: rnd() * 5 }, { size: .22, grow: .8 + force * .07, life: .45 + Math.random() * .3, alpha: .2 + .12 * wet, bright: 1.7 + 2.5 * look.t.night, drag: 3 });
+	}
+	if (what === 'aboard') { car.body80.userData.seat(who.seat, true); say(`${NAMES[who.seat - 1]}'S BACK IN`); }
+	if (what === 'hit' && c.you) {
+		chase.shake(.25); if (force > 9 && flair <= 0) { flair = 5; slow = Math.max(slow, .4); }
+		if (who.kind === 'cop') say('SORRY, OFFICER'); else if (who.kind !== 'crew') { state.cash = Math.max(0, state.cash - 25); say(`${who.mascot ? 'ONE HOT DOG, TO GO' : SORRY[Math.floor(Math.random() * SORRY.length)]}  -$25`, true); }
+	}
+}
 function draw(dt) {
 	shared.uTime.value += dt;
 	const n = look.t.night, p = car.group.position;
-	camera.fov += (38 + 7 * Math.min(1, car.horizontalSpeed() / 23) ** 2 - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix();
+	flair -= dt; camera.fov += (38 + 7 * Math.min(1, car.horizontalSpeed() / 23) ** 2 - (flair > 3.6 ? 7 : 0) - camera.fov) * (1 - Math.exp(-(flair > 3.6 ? 7 : 3) * dt)); camera.updateProjectionMatrix();
 	car.animate(dt, input, n > .2 ? n : 0);
 	const braking = (input.down && car.forwardSpeed > .5) || input.handbrake;
 	car.body80.userData.tail.emissiveIntensity = braking ? 4 : n > .2 ? 1.2 : 0; car.body80.userData.head.emissiveIntensity = n > .2 ? 3 : 0;
@@ -706,13 +759,14 @@ function draw(dt) {
 	birds.update(dt, moving);
 	camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 	fleet.sync(seen, chase.focus.x, chase.focus.z);
-	people.update(dt, [car, ...cops.filter((u) => u.on).map((u) => u.car), ...traffic.map((c) => ({ body: c.body, group: { position: c.body.translation() } }))].map((c) => { const v = c.body.linvel(), q = c.group.position; return { x: q.x, z: q.z, vx: v.x, vz: v.z, you: c === car }; }), (who, c) => { if (c.you) { chase.shake(.25); state.cash = Math.max(0, state.cash - 25); say('WATCH IT!  -$25', true); } });
+	people.update(dt, vehicles(), gossip, you);
+	pointers.forEach((m, i) => { const q = people.crew[i]; m.visible = q.out; if (q.out) { m.position.set(q.pos.x, Math.max(q.pos.y, q.f.p[1] - 1) + 2.5 + Math.sin(shared.uTime.value * 5) * .15, q.pos.z); m.rotation.y = shared.uTime.value * 2; } });
 	effects.update(dt);
 	// Rise over whatever is in the way, rather than staring at a roof
 	let rise = 1;
 	for (const l of [0, .35, .7]) { const b = 22 - 9 * l; if (!blocked({ x: p.x - chase.dir.x * b, z: p.z - chase.dir.z * b }, p, 15.5 + 11 * l, 1, .4)) { rise = l; break; } }
 	chase.lift = (chase.lift ?? 0) + (rise - (chase.lift ?? 0)) * (1 - Math.exp(-dt * (rise > (chase.lift ?? 0) ? 4.5 : 1.4)));
-	chase.update(dt, car, [], false, null);
+	chase.update(dt, car, people.crewOut.filter((q) => q.pos.distanceTo(p) < 34).map((q) => q.pos), false, null);
 	camera.updateMatrixWorld();
 	// A clean round window opens in any building that hides the car
 	const c = camera.position, hid = blocked(c, p, c.y, 1, .2);

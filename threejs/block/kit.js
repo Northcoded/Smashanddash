@@ -15,7 +15,9 @@ export const stage = new THREE.Group();
 const statics = [];
 const pipeG = new THREE.CylinderGeometry(.07, .07, 1, 8);
 let sd=5;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(R()*a.length)];
-const boxes=[],trunks=[],lights=[],signs=[];
+const boxes=[],trunks=[],lights=[],signs=[],awnings=[];
+// Remembered so people can bounce off them
+const springy=(at,u,w)=>{const[x,,z]=at(u,0,0),[x1,,z1]=at(u,1,0),[x2,,z2]=at(u+1,0,0);awnings.push({x,z,nx:x1-x,nz:z1-z,tx:x2-x,tz:z2-z,half:w*.43,deep:1.66,y:3.33,drop:.33})};
 // wall textures, 3 m square
 function tex(draw){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');draw(g);for(let i=0;i<2600;i++){g.fillStyle=`rgba(${R()<.5?'0,0,0':'255,255,255'},${R()*.06})`;g.fillRect(R()*256,R()*256,2+R()*5,1+R()*3)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const brick=tex(g=>{g.fillStyle='#b5aa9b';g.fillRect(0,0,256,256);for(let y=0;y<32;y++)for(let x=-1;x<9;x++){const v=205+R()*50;g.fillStyle=`rgb(${v},${v*.96},${v*.93})`;g.fillRect(x*32+(y%2)*16+1,y*8+1,30,6)}});
@@ -100,7 +102,7 @@ let building=function(x0,x1,z0,z1,floors,style,o={}){
     inst('g',pane,glassM,...at(u-sw*.12,.03,1.75),ry,sw*.6,2.3);inst('g',pane,glassM,...at(u+sw*.33,.03,1.5),ry,1.05,2.5);
     for(const v of[-sw*.42,sw*.18,sw*.25,sw*.41])inst('d',unit,darkM,...at(u+v,.06,1.65),ry,.12,2.9,.18);
     inst('d',unit,darkM,...at(u-sw*.12,.06,.42),ry,sw*.6,.4,.16);inst('d',unit,darkM,...at(u,.06,3.02),ry,sw*.86,.14,.18);
-    if(R()<.65){const a=new THREE.Mesh(new THREE.BoxGeometry(sw*.86,.07,1.7),fb);a.position.set(...at(u,.85,3.05));a.rotation.set(.32,ry,0,'YXZ');a.castShadow=a.receiveShadow=true;statics.push(a);inst('f'+fabric.indexOf(fb),unit,fb,...at(u,1.66,2.68),ry,sw*.86,.28,.05)}
+    if(R()<.65){springy(at,u,sw);const a=new THREE.Mesh(new THREE.BoxGeometry(sw*.86,.07,1.7),fb);a.position.set(...at(u,.85,3.05));a.rotation.set(.32,ry,0,'YXZ');a.castShadow=a.receiveShadow=true;statics.push(a);inst('f'+fabric.indexOf(fb),unit,fb,...at(u,1.66,2.68),ry,sw*.86,.28,.05)}
     signs.push({pos:new THREE.Vector3(...at(u,.24,3.85)),yaw:ry,w:Math.min(4.2,sw*.62),h:.95,pick:p,base:new THREE.Vector3(),tall:.01});
     lights.push({x:at(u,2.2,0)[0],z:at(u,2.2,0)[2],r:6.5,color:pick([0xffc070,0xffb060,0xff7a9a,0x6fd0ff]),power:.7})}}
   else if(floors<4&&R()<.6)inst('d',unit,darkM,...at((R()-.5)*len*.6,.05,1.3),ry,1.1,2.2,.1)}
@@ -182,7 +184,7 @@ function oldBuilding(x0,x1,z0,z1,floors,name,o){
     for(const v of[-sw/2+.24,sw/2-.24]){const g=uvFix(new THREE.BoxGeometry(.48,3.6,.34).translate(u+v,1.8,0));put(g,W,...at(0,-.1,.15),ry)}
     if(shut){const q=Math.round((sw-1)/1.5),c=(sw-1)/q;for(let j=0;j<q;j++)kit3('rollershutter_door',0x8a8a88,...at(u-(sw-1)/2+(j+.5)*c,-.24,.17),ry,c/1.08,1.38,1);if(R()<.6){const g=Math.floor(R()*4);inst('stag'+g,pane,tags[g],...at(u+(R()-.5)*.5,.1,1.45),ry,Math.min(4.2,sw*.72),2)}}
     else{inst('og2',pane,glassM,...at(u-sw*.10,-.16,1.85),ry,sw*.62,2.5);inst('og2',pane,glassM,...at(u+sw*.33,-.3,1.6),ry,1.0,2.6);for(const v of[-sw*.41,-sw*.1,sw*.21,sw*.25,sw*.42])inst('d',unit,darkM,...at(u+v,-.12,1.7),ry,.09,3.1,.14);inst('d',unit,darkM,...at(u-sw*.1,-.1,.4),ry,sw*.62,.5,.18);inst('d',unit,darkM,...at(u,-.1,3.2),ry,sw*.86,.2,.18);
-     if(R()<.6){const a=new THREE.Mesh(new THREE.BoxGeometry(sw*.86,.05,1.6),fb);a.position.set(...at(u,.8,3.1));a.rotation.set(.34,ry,0,'YXZ');a.castShadow=a.receiveShadow=true;statics.push(a);inst('f'+fabric.indexOf(fb),unit,fb,...at(u,1.55,2.71),ry,sw*.86,.26,.04)}}
+     if(R()<.6){springy(at,u,sw);const a=new THREE.Mesh(new THREE.BoxGeometry(sw*.86,.05,1.6),fb);a.position.set(...at(u,.8,3.1));a.rotation.set(.34,ry,0,'YXZ');a.castShadow=a.receiveShadow=true;statics.push(a);inst('f'+fabric.indexOf(fb),unit,fb,...at(u,1.55,2.71),ry,sw*.86,.26,.04)}}
     if(shut&&R()<.8)inst('pap',pane,paperM,...at(u+sw/2-.24,.09,1.7),ry,.5,1.2);
     if(!shut||R()<.4){signs.push({pos:new THREE.Vector3(...at(u,.2,3.83)),yaw:ry,w:Math.min(3.7,sw*.62),h:Math.min(3.7,sw*.62)*.25,pick:p,base:new THREE.Vector3(),tall:.01});lights.push({x:at(u,2.2,0)[0],z:at(u,2.2,0)[2],r:6,color:pick([0xffc070,0xffb060,0xff7a9a,0x6fd0ff]),power:.7})}}
    for(let i=0;i<Math.ceil(len/3);i++){const q=len/Math.ceil(len/3);kit3('crown_standard_standard_01',stone,...at(-len/2+(i+1)*q,.0,G-.12),ry,q/3,.62,.8)}
@@ -216,4 +218,4 @@ export function flush(cut){
   stage.add(k);if(name.startsWith('pan')&&m.side===THREE.FrontSide)(pans[geo.uuid+key.split('@')[1]]??={geo,l:[]}).l.push(k);if(cut)cutaway(m);if(cut&&flat)cutDone.add(m0);delete bag[key]}
  for(const{geo,l}of Object.values(pans)){const q=new THREE.InstancedMesh(geo,sketchI,l.reduce((a,k)=>a+k.count,0));let i=0;for(const k of l){q.instanceMatrix.array.set(k.instanceMatrix.array,i*16);i+=k.count}q.computeBoundingSphere();sketch(q)}}
 export function cull(at){for(const[m,far]of details){const c=m.boundingSphere;m.visible=Math.hypot(c.center.x-at.x,c.center.z-at.z)<far+c.radius}}
-export {R,pick,boxes,trunks,lights,signs,put,box,wall,inst,unit,pane,mat,darkM,metalM,fabric,S,building,ground,wallMat,decalM,cv,tags,uvFix,pbr};
+export {R,pick,boxes,trunks,lights,signs,awnings,put,box,wall,inst,unit,pane,mat,darkM,metalM,fabric,S,building,ground,wallMat,decalM,cv,tags,uvFix,pbr};

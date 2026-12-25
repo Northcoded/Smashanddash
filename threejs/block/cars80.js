@@ -116,12 +116,12 @@ export const kinds=KINDS;
 const riderM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});
 function riders(kind,who){const K=KINDS[kind],sf=K.base[0]-1.02,sb=Math.max(sf-.92,K.base[1]+.32),drop=(1.46-K.H),l=[],add=(g,c)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const q=new THREE.Color(c),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([q.r,q.g,q.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));l.push(g)};
  const seats=[[.38,sf+.0],[-.38,sf+.0],[.38,sb+.02],[-.38,sb+.02]],sk=[0xd9a583,0x7c4c32,0xb27a52,0xe2b697];
- who.forEach((w,i)=>{const[x,z]=seats[i],y=1.24-drop*.95-(i>1?.05:0),skin=sk[i%4];
+ const from=[],place=[];who.forEach((w,i)=>{from.push(l.reduce((a,g)=>a+g.attributes.position.count,0));const[x,z]=seats[i],y=1.24-drop*.95-(i>1?.05:0),skin=sk[i%4];place.push([x,y,z]);
   add(new THREE.SphereGeometry(.21,12,8).scale(1,1.15,.62).translate(x,y-.36,z),w.top);add(new THREE.CylinderGeometry(.05,.055,.1,8).translate(x,y-.12,z),w.mask??skin);
   add(new THREE.SphereGeometry(.105,14,10).scale(.88,1.12,1.02).translate(x,y,z),w.mask??skin);if(w.mask){add(new THREE.BoxGeometry(.13,.035,.03).translate(x,y+.022,z+.095),skin);for(const e of[-.032,.032])add(new THREE.SphereGeometry(.012,6,5).translate(x+e,y+.022,z+.112),0x0a0a0a)}else add(new THREE.SphereGeometry(.111,12,8,0,7,0,1.5).scale(.92,1.1,1.04).translate(x,y+.012,z-.008),w.hair??0x1c1410);
   if(w.cap){add(new THREE.CylinderGeometry(.125,.108,.055,14).translate(x,y+.1,z),w.cap);add(new THREE.CylinderGeometry(.1,.1,.012,12,1,false,-Math.PI/2,Math.PI).translate(x,y+.075,z+.055),0x0b0b0d)}
   if(i===0)for(const e of[-.14,.14]){const a=new THREE.Vector3(x+e*1.35,y-.28,z+.05),b=new THREE.Vector3(x+e,K.deck+.03,sf+.56),g=new THREE.CylinderGeometry(.032,.045,a.distanceTo(b),7);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize())).translate(...a.lerp(b,.5).toArray());add(g,w.top)}});
- return mergeGeometries(l)}
+ const all=mergeGeometries(l);all.userData={from:[...from,all.attributes.position.count],place};return all}
 export function car80(kind,color,{number='',crew=null}={}){
  const G=cache[kind+'+']??=parts(kind,true),g=new THREE.Group(),M=materials(kind);M.paint=agedPaint(M.paint.clone(),kind);M.paint.color.set(color);g.userData.kind=kind;
  g.userData.tail=M.tail=M.tail.clone();g.userData.head=M.head=M.head.clone();
@@ -132,7 +132,9 @@ export function car80(kind,color,{number='',crew=null}={}){
  g.userData.dent=(at,dir,deep)=>{for(const m of soft){const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,W=m.userData.was[0],moved=new Uint8Array(P.count);let any=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),d=Math.hypot(x-at.x,(y-at.y)*.8,z-at.z);if(d>1.15)continue;const h=Math.sin(Math.floor(x*7)*12.9+Math.floor(y*7)*78.2+Math.floor(z*7)*37.7)*43758.5,w=(1-d/1.15)**2*deep*(.55+.9*(h-Math.floor(h)));let nx=x+dir.x*w,nz=z+dir.z*w,ny=y+(y>.8?.35:-.1)*w;const o=i*3,lx=nx-W[o],lz=nz-W[o+2],q=Math.hypot(lx,lz);if(q>.42){nx=W[o]+lx/q*.42;nz=W[o+2]+lz/q*.42}P.setXYZ(i,nx,Math.min(ny,W[o+1]+.12),nz);moved[i]=1;any=1}
   if(!any)continue;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<P.count;i+=3){if(!moved[i]&&!moved[i+1]&&!moved[i+2])continue;a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c);if(b.lengthSq()<1e-12)continue;b.normalize();for(let j=i;j<i+3;j++){const o=j*3,n=m.userData.was[1];a.set(n[o],n[o+1],n[o+2]).multiplyScalar(.45).addScaledVector(b,.55).normalize();N.setXYZ(j,a.x,a.y,a.z)}}P.needsUpdate=N.needsUpdate=true}};
  g.userData.repair=()=>{for(const m of soft){m.geometry.attributes.position.array.set(m.userData.was[0]);m.geometry.attributes.normal.array.set(m.userData.was[1]);m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true}};
- g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM);m.castShadow=true;m.receiveShadow=true;g.add(m)}
+ g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM),P=m.geometry.attributes.position,was=P.array.slice(),{from,place}=m.geometry.userData;m.castShadow=true;m.receiveShadow=true;g.add(m);
+  // Empty or fill a seat
+  g.userData.seat=(i,taken)=>{for(let k=from[i]*3;k<from[i+1]*3;k+=3){P.array[k]=taken?was[k]:0;P.array[k+1]=taken?was[k+1]:.5;P.array[k+2]=taken?was[k+2]:0}P.needsUpdate=true};g.userData.seats=place}
  if(kind==='cruiser'){const K=KINDS.cruiser,a=decal(number||'84',.8,.52,'#15171d');a.rotation.set(-Math.PI/2,0,Math.PI);a.position.set(0,K.H+.056,-.72);const b=decal('POLICE',1.0,.24,'#f2f0ea');b.rotation.set(-Math.PI/2,0,Math.PI);b.position.set(0,K.deck+.032,-1.98);g.add(a,b);for(const s of[-1,1]){const d=decal('POLICE',1.25,.26,'#15171d');d.position.set(s*.914,.72,-.1);d.rotation.y=s*Math.PI/2;g.add(d)}}
  return g;
 }

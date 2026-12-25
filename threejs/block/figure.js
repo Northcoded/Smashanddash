@@ -1,0 +1,280 @@
+// The body everyone shares: fourteen points joined by bones. A walk, a tumble and getting back up all come down to
+// moving those points, so anyone can go from one to another at any moment without a jump. The skin is stretched over
+// the bones on the graphics card, and each kind of outfit is drawn in one go.
+import * as THREE from 'three';
+import { shared, NOISE, TOGETHER } from '../materials.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const HEAD = 0, NECK = 1, SHL = 2, SHR = 3, ELL = 4, ELR = 5, HAL = 6, HAR = 7, HIL = 8, HIR = 9, KNL = 10, KNR = 11, FOL = 12, FOR = 13, POINTS = 14;
+// Where each point sits on someone standing still, facing +Z. Left is +X.
+export const REST = [[0, 1.70, 0], [0, 1.50, 0], [.185, 1.42, 0], [-.185, 1.42, 0], [.197, 1.14, 0], [-.197, 1.14, 0], [.205, .87, 0], [-.205, .87, 0], [.095, .92, 0], [-.095, .92, 0], [.10, .50, 0], [-.10, .50, 0], [.10, .08, 0], [-.10, .08, 0]];
+// Bones: hips, chest, head, upper arms, forearms, thighs, shins, feet, and whatever they're holding up
+const B = { HIPS: 0, CHEST: 1, HEAD: 2, UAL: 3, UAR: 4, FAL: 5, FAR: 6, THL: 7, THR: 8, SHL: 9, SHR: 10, FTL: 11, FTR: 12, HELD: 13 }, BONES = 14, INFO = 6, WIDE = INFO + BONES * 3;
+const PIVOT = [[0, .92, 0], [0, 1.42, 0], REST[NECK], REST[SHL], REST[SHR], REST[ELL], REST[ELR], REST[HIL], REST[HIR], REST[KNL], REST[KNR], REST[FOL], REST[FOR], REST[HAR]];
+
+// ---- Shapes
+const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8, BROLLY = 9, GOLD = 10, NAVY = 11;
+// Things only some people have, each a yes or no
+export const HAS = { short: 1, long: 2, bun: 3, cap: 4, beanie: 5, brim: 6, bald: 7, tie: 8, phone: 9, bag: 10, brolly: 11, case: 12, beard: 13, glasses: 14, mask: 15, police: 16, tash: 17 };
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function body(kind) {
+	const out = [], coat = kind === 'coat', hood = kind === 'hoodie' || kind === 'crew', dog = kind === 'hotdog', cop = kind === 'cop';
+	// on: which bone, or a function giving [bone, second bone, how much of the second]. fat: how much it swells on a big person
+	const add = (geo, slot, on, { has = 0, fat = 0 } = {}) => {
+		const n = geo.attributes.position.count, p = geo.attributes.position, bone = new Float32Array(n * 3), part = new Float32Array(n * 3);
+		for (let i = 0; i < n; i++) {
+			const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+			bone.set(typeof on === 'function' ? on(x, y, z) : [on, on, 0], i * 3);
+			part.set([slot, has, typeof fat === 'function' ? fat(x, y, z) : fat], i * 3);
+		}
+		geo.deleteAttribute('uv');
+		geo.setAttribute('bone', new THREE.BufferAttribute(bone, 3)); geo.setAttribute('part', new THREE.BufferAttribute(part, 3));
+		out.push(geo);
+	};
+	// Round enough from where the camera sits, and no rounder
+	const few = (n) => Math.max(5, Math.round(n * .62));
+	const lathe = (pts, sx = 1, sz = 1, seg = 14, x = 0, z = 0) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, .0005), y)), few(seg) + 1).scale(sx, 1, sz).translate(x, 0, z);
+	const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, a = 12, b = 9) => new THREE.SphereGeometry(r, few(a), Math.max(4, Math.round(b * .62))).scale(sx, sy, sz).translate(x, y, z);
+	const block = (w, h, d, x, y, z, rx = 0, rz = 0) => new THREE.BoxGeometry(w, h, d, 1, h > .2 ? 4 : 1, 1).rotateX(rx).rotateZ(rz).translate(x, y, z);
+	const spine = (x, y) => [B.HIPS, B.CHEST, ss(.94, 1.26, y)], belly = (x, y, z) => ss(.8, 1.0, y) * ss(1.42, 1.18, y) * (1.1 + (z > 0 ? 1.4 : .2) * Math.abs(z) / .13);
+
+	if (dog) {
+		// Somebody's nephew, dressed as lunch
+		const bun = (s) => { const g = new THREE.CapsuleGeometry(.23, 1.02, 7, 16).scale(.78, 1, 1.15).translate(s * .17, 1.33, -.03); return g; };
+		for (const s of [-1, 1]) add(bun(s), TOP, spine);
+		add(new THREE.CapsuleGeometry(.155, 1.36, 8, 16).translate(0, 1.36, .15), INNER, spine);
+		const zig = []; for (let i = 0; i <= 13; i++) zig.push(new THREE.Vector3((i % 2 ? 1 : -1) * .07, .74 + i * .1, .305 - (i > 7 && i < 10 ? .02 : 0)));
+		add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zig), 40, .022, 5), HAIR, spine);
+		add(ball(.10, 0, 1.70, .235, .95, 1.1, .75), SKIN, spine);
+		for (const s of [-1, 1]) { add(ball(.02, s * .036, 1.725, .305), WHITE, spine); add(ball(.011, s * .036, 1.725, .322), DARK, spine); }
+		add(ball(.026, 0, 1.655, .30, 1.2, .5, .6), LIP, spine);
+	} else {
+		if (coat) {
+			// Long coat: the skirt swings with the knees
+			const skirt = (x, y) => y > .95 ? spine(x, y) : [B.HIPS, x > 0 ? B.THL : B.THR, ss(.96, .5, y) * .8 * ss(0, .09, Math.abs(x))];
+			add(lathe([[.001, .545], [.235, .55], [.245, .57], [.225, .72], [.198, .92], [.172, 1.08], [.182, 1.2], [.2, 1.32], [.19, 1.41], [.12, 1.475], [.065, 1.5]], 1, .72, 20), TOP, skirt, { fat: belly });
+			add(lathe([[.186, 1.03], [.19, 1.05], [.186, 1.09]], 1, .72, 18), DARK, spine, { fat: belly });
+			add(block(.012, .82, .02, .0, 1.0, .142, -.06), DARK, skirt, { fat: belly });
+		} else {
+			add(lathe([[.17, .815], [.196, .825], [.2, .88], [.19, .98], [.188, 1.08], [.206, 1.22], [.212, 1.33], [.196, 1.415], [.125, 1.478], [.065, 1.5]], 1, .68, 20), TOP, spine, { fat: belly });
+			add(lathe([[.001, .79], [.1, .795], [.165, .84], [.176, .92], [.17, .97]], 1, .7, 16), LEGS, B.HIPS, { fat: belly });
+			add(lathe([[.180, .862], [.186, .872], [.186, .9], [.180, .91]], 1, .7, 18), DARK, B.HIPS, { fat: belly });
+		}
+		// Shirt and lapels, collar, hood
+		if (!hood && !cop) {
+			add(block(.10, .30, .02, 0, 1.31, .137, .07), coat ? INNER : WHITE, spine, { fat: belly });
+			for (const s of [-1, 1]) add(block(.052, .30, .016, s * .072, 1.315, .143, .07, s * .17), TOP, spine, { fat: belly });
+			add(block(.034, .27, .012, 0, 1.30, .152, .07), LIP, spine, { has: HAS.tie, fat: belly });
+		}
+		if (cop) {
+			add(block(.03, .27, .012, 0, 1.30, .146, .06), DARK, spine, { fat: belly }); add(ball(.024, .09, 1.35, .142, 1, 1.2, .4), GOLD, spine, { fat: belly });
+			for (const [x, z, w] of [[-.17, .03, .06], [.17, .03, .06], [.09, .125, .05], [-.09, .125, .05]]) add(block(w, .10, .05, x, .86, z), DARK, B.HIPS, { fat: belly });
+			add(block(.026, .30, .026, -.2, .74, -.02), DARK, B.HIPS);
+		}
+		if (hood) { add(ball(.125, 0, 1.475, -.085, 1.2, .62, .85), TOP, B.CHEST); add(block(.26, .13, .03, 0, 1.0, .132, -.04), TOP, spine, { fat: belly }); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.006, .006, .16, 5).translate(s * .035, 1.35, .15), WHITE, B.CHEST); }
+		else add(new THREE.TorusGeometry(.078, .026, 5, 10).rotateX(Math.PI / 2 - .22).translate(0, 1.495, 0), cop ? NAVY : TOP, B.CHEST);
+		// Neck and head, a touch larger than life so they read from up high
+		const h = (g) => g.translate(0, -1.5, 0).scale(1.12, 1.1, 1.12).translate(0, 1.472, 0), face = (g, slot, o) => add(h(g), slot, B.HEAD, o);
+		add(new THREE.CylinderGeometry(.052, .062, .13, 10).translate(0, 1.535, 0), SKIN, (x, y) => [B.CHEST, B.HEAD, ss(1.48, 1.59, y)]);
+		face(lathe([[.001, 1.578], [.042, 1.584], [.067, 1.612], [.084, 1.66], [.093, 1.71], [.094, 1.752], [.084, 1.80], [.054, 1.838], [.001, 1.851]], .92, 1.08, 16), SKIN);
+		face(ball(.034, 0, 1.612, .052, 1.05, .7, .8), SKIN); face(ball(.0165, 0, 1.692, .100, .85, 1.25, 1.1), SKIN);
+		for (const s of [-1, 1]) {
+			face(ball(.022, s * .088, 1.70, -.002, .5, 1.2, .9, 8, 6), SKIN);
+			face(ball(.0165, s * .034, 1.722, .0845, 1.2, .95, .6, 9, 7), WHITE); face(ball(.0095, s * .034, 1.722, .0935, 1, 1, .6, 7, 6), DARK);
+			face(block(.036, .0085, .012, s * .036, 1.749, .0885, 0, -s * .1), HAIR);
+			face(new THREE.TorusGeometry(.024, .0035, 3, 9).translate(s * .036, 1.722, .101), DARK, { has: HAS.glasses });
+		}
+		face(ball(.023, 0, 1.643, .080, 1.2, .32, .5), LIP);
+		face(ball(.05, 0, 1.622, .050, 1.15, .72, .82), HAIR, { has: HAS.beard });
+		face(ball(.03, 0, 1.660, .088, 1.45, .42, .55), HAIR, { has: HAS.tash });
+		// Hair and hats. Seen from above, this is most of what tells people apart
+		const cap = () => lathe([[.099, 1.725], [.104, 1.765], [.098, 1.81], [.07, 1.853], [.03, 1.872], [.001, 1.876]], .94, 1.1, 16, 0, -.012), back = (sy, y, z) => ball(.092, 0, y, z, .98, sy, .62);
+		for (const has of [HAS.short, HAS.long, HAS.bun]) { face(cap(), HAIR, { has }); face(back(.85, 1.725, -.052), HAIR, { has }); face(ball(.05, .02, 1.838, .062, 1.4, .5, .9), HAIR, { has }); }
+		face(lathe([[.001, 1.40], [.05, 1.41], [.085, 1.46], [.098, 1.58], [.102, 1.72], [.09, 1.80]], 1, .52, 14, 0, -.066), HAIR, { has: HAS.long });
+		face(ball(.05, 0, 1.845, -.07), HAIR, { has: HAS.bun });
+		face(lathe([[.097, 1.67], [.101, 1.70], [.099, 1.735], [.092, 1.75]], .95, 1.0, 14, 0, -.018), HAIR, { has: HAS.bald });
+		face(lathe([[.100, 1.745], [.107, 1.752], [.106, 1.79], [.088, 1.845], [.045, 1.872], [.001, 1.878]], .97, 1.1, 16, 0, -.006), LIP, { has: HAS.cap }); face(new THREE.CylinderGeometry(.088, .092, .010, 16, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.35).rotateX(.12).translate(0, 1.758, .068), LIP, { has: HAS.cap });
+		face(lathe([[.101, 1.70], [.111, 1.708], [.112, 1.75], [.105, 1.76], [.104, 1.80], [.08, 1.862], [.03, 1.89], [.001, 1.893]], .97, 1.09, 16, 0, -.008), LIP, { has: HAS.beanie });
+		face(lathe([[.001, 1.752], [.185, 1.742], [.19, 1.752], [.112, 1.765], [.104, 1.80], [.094, 1.862], [.06, 1.876], [.001, 1.862]], .95, 1.12, 20), LIP, { has: HAS.brim }); face(lathe([[.113, 1.765], [.116, 1.77], [.110, 1.795]], .95, 1.12, 18), DARK, { has: HAS.brim });
+		// Robbers' balaclava, with the eyes left open
+		face(lathe([[.05, 1.55], [.075, 1.605], [.092, 1.655], [.099, 1.70], [.101, 1.755], [.092, 1.81], [.06, 1.85], [.001, 1.864]], .94, 1.12, 18), LIP, { has: HAS.mask }); face(ball(.05, 0, 1.722, .066, 1.45, .42, .82), SKIN, { has: HAS.mask });
+		for (const s of [-1, 1]) { face(ball(.0185, s * .036, 1.722, .100, 1.15, .95, .6, 9, 7), WHITE, { has: HAS.mask }); face(ball(.0105, s * .036, 1.722, .111, 1, 1, .6, 7, 6), DARK, { has: HAS.mask }); }
+		// Police cap: wide flat top, shiny peak
+		face(lathe([[.101, 1.755], [.104, 1.79], [.142, 1.825], [.146, 1.838], [.12, 1.856], [.001, 1.862]], .97, 1.08, 20), NAVY, { has: HAS.police }); face(new THREE.CylinderGeometry(.085, .1, .012, 16, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.15).rotateX(.25).translate(0, 1.762, .062), DARK, { has: HAS.police }); face(ball(.018, 0, 1.808, .118, 1, 1.1, .4), GOLD, { has: HAS.police });
+	}
+	for (const s of [1, -1]) {
+		const L = s > 0, U = L ? B.UAL : B.UAR, F = L ? B.FAL : B.FAR, T = L ? B.THL : B.THR, K = L ? B.SHL : B.SHR, X = L ? B.FTL : B.FTR;
+		const arm = (x, y) => y > 1.26 ? [U, B.CHEST, ss(1.38, 1.5, y) * .45] : [U, F, ss(1.21, 1.07, y)];
+		add(lathe([[.001, .893], [.05, .895], [.052, .93], [.055, 1.02], [.058, 1.12], [.061, 1.2], [.067, 1.32], [.070, 1.385], [.062, 1.435], [.036, 1.462], [.001, 1.468]], 1, 1.08, 12, s * .192), dog ? DARK : TOP, arm, { fat: .55 });
+		if (!dog) add(lathe([[.0535, .893], [.056, .9], [.056, .925], [.0535, .93]], 1, 1, 12, s * .2), kind === 'jacket' ? INNER : TOP, F);
+		// Hand: palm, curled fingers, thumb
+		const glove = kind === 'crew' ? DARK : dog ? WHITE : SKIN;
+		add(ball(.046, s * .204, .852, .004, .62, 1.05, .95, 10, 8), glove, F); add(ball(.04, s * .200, .806, .010, .62, .95, .95, 10, 7), glove, F); add(ball(.018, s * .186, .842, .042, .8, 1.7, .9, 7, 6), glove, F);
+		const leg = (x, y) => y > .74 ? [T, B.HIPS, ss(.78, .94, y) * .6] : [T, K, ss(.57, .43, y)];
+		add(lathe(coat ? [[.001, .10], [.036, .105], [.052, .25], [.056, .34], [.054, .44], [.06, .52], [.07, .66], [.078, .84], [.001, .88]] : [[.001, .085], [.062, .088], [.06, .12], [.063, .30], [.066, .45], [.072, .56], [.086, .72], [.097, .84], [.085, .91], [.001, .94]], 1, 1.04, 12, s * .1), coat ? DARK : dog ? DARK : LEGS, leg, { fat: .6 });
+		// Shoe: sole, toe, heel
+		add(new THREE.CapsuleGeometry(.05, .15, 3, 7).rotateX(Math.PI / 2).scale(.98, .62, 1).translate(s * .1, .058, .045), SHOE, X); add(ball(.05, s * .1, .085, -.012, .9, .85, 1.05, 10, 7), SHOE, X); add(new THREE.CapsuleGeometry(.052, .16, 2, 7).rotateX(Math.PI / 2).scale(1, .22, 1).translate(s * .1, .018, .045), DARK, X);
+	}
+	// Things in hand
+	if (!cop && !dog) {
+		add(block(.07, .14, .012, -.196, .79, .05, .25), DARK, B.FAR, { has: HAS.phone }); add(block(.058, .118, .004, -.196, .7885, .0435, .25), WHITE, B.FAR, { has: HAS.phone });
+		add(block(.17, .30, .30, .215, .60, .01), BROLLY, B.FAL, { has: HAS.bag }); for (const z of [-.05, .07]) add(new THREE.TorusGeometry(.055, .006, 4, 10, Math.PI).rotateY(Math.PI / 2).translate(.215, .75, z), BROLLY, B.FAL, { has: HAS.bag });
+		add(block(.10, .29, .42, .215, .63, .01), DARK, B.FAL, { has: HAS.case }); add(new THREE.TorusGeometry(.045, .010, 5, 10, Math.PI).rotateY(Math.PI / 2).translate(.215, .775, .01), DARK, B.FAL, { has: HAS.case });
+		const hx = REST[HAR][0], hy = REST[HAR][1];
+		add(brolly().translate(hx, hy, 0), BROLLY, B.HELD, { has: HAS.brolly }); add(new THREE.CylinderGeometry(.010, .010, 1.0, 6).translate(hx, hy + .42, 0), DARK, B.HELD, { has: HAS.brolly });
+	}
+	return mergeGeometries(out);
+}
+export function brolly() {
+	const top = [], under = [];
+	for (let i = 0; i < 8; i++) { const a = i / 7 * 1.3, r = .002 + Math.sin(a) * .60, y = .98 - (1 - Math.cos(a)) * .36; top.push(new THREE.Vector2(r, y)); under.push(new THREE.Vector2(r, y - .012)); }
+	return new THREE.LatheGeometry([...under, ...top.reverse()], 8);
+}
+
+// ---- Poses. q says how the body is held; the points come out in the person's own space, facing +Z.
+const V = new Float64Array(POINTS * 3);
+const put = (p, i, x, y, z) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; };
+// legs: [swing forward, out, knee]. arms: [swing forward, out, elbow, inward]. Left first.
+export function pose(q, out = V) {
+	const { lean = 0, roll = 0, twist = 0, sway = 0, hipTurn = 0, legs, arms } = q;
+	const cl = Math.cos(lean), sl = Math.sin(lean), cr = Math.cos(roll), sr = Math.sin(roll), ux = -sr * cl, uy = cl * cr, uz = sl;
+	const ch = Math.cos(hipTurn), sh = Math.sin(hipTurn), ct = Math.cos(twist), st = Math.sin(twist);
+	let low = 1e9;
+	for (const s of [0, 1]) {
+		const k = s ? -1 : 1, hx = sway + k * .095 * ch, hz = -k * .095 * sh, [a, o, n] = legs[s], a2 = a - n, so = Math.sin(o) * k, co = Math.cos(o);
+		const kx = hx + so * .42 + k * .005, ky = -Math.cos(a) * co * .42, kz = hz + Math.sin(a) * .42, fx = kx + so * .42, fy = ky - Math.cos(a2) * co * .42, fz = kz + Math.sin(a2) * .42;
+		put(out, HIL + s, hx, 0, hz); put(out, KNL + s, kx, ky, kz); put(out, FOL + s, fx, fy, fz);
+		low = Math.min(low, fy, ky);
+	}
+	const y = q.hip ?? .08 - low;
+	for (const i of [HIL, HIR, KNL, KNR, FOL, FOR]) out[i * 3 + 1] += y;
+	const nx = sway + ux * .58, ny = y + uy * .58, nz = uz * .58, cx = nx - ux * .08, cy = ny - uy * .08, cz = nz - uz * .08;
+	put(out, NECK, nx, ny, nz);
+	const p = q.headPitch ?? 0, hl = lean * .55 + p; put(out, HEAD, nx + ux * .2, ny + Math.cos(hl) * .2, nz + Math.sin(hl) * .2);
+	for (const s of [0, 1]) {
+		const k = s ? -1 : 1, sx = cx + k * .185 * ct * cr, sy = cy + k * .185 * sr, sz = cz - k * .185 * st, [a, o, e, inn] = arms[s], w = Math.cos(o);
+		let dx = Math.sin(o) * k, dy = -Math.cos(a) * w, dz = Math.sin(a) * w;
+		const ex = sx + dx * .28 + k * .008, ey = sy + dy * .28, ez = sz + dz * .28;
+		const b = a + e; dx = Math.sin(o - inn) * k; const w2 = Math.cos(o - inn); dy = -Math.cos(b) * w2; dz = Math.sin(b) * w2;
+		put(out, SHL + s, sx, sy, sz); put(out, ELL + s, ex, ey, ez); put(out, HAL + s, ex + dx * .27, ey + dy * .27, ez + dz * .27);
+	}
+	return out;
+}
+// From someone's own space to the street
+export function place(local, out, x, y, z, yaw, size) {
+	const c = Math.cos(yaw) * size, s = Math.sin(yaw) * size;
+	for (let i = 0; i < POINTS * 3; i += 3) { const a = local[i], b = local[i + 2]; out[i] = x + a * c + b * s; out[i + 1] = y + local[i + 1] * size; out[i + 2] = z - a * s + b * c; }
+}
+
+// ---- Points to bones. Matrices are columns X, Y, Z.
+const sub = (p, a, b) => [p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]];
+const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1e-6; v[0] /= l; v[1] /= l; v[2] /= l; return v; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export function frameOf(side, up) { const y = unit(up), d = dot(side, y), x = unit([side[0] - y[0] * d, side[1] - y[1] * d, side[2] - y[2] * d]), z = cross(x, y); return [x, y, z]; }
+export const torso = (p) => { const c = [(p[HIL * 3] + p[HIR * 3]) / 2, (p[HIL * 3 + 1] + p[HIR * 3 + 1]) / 2, (p[HIL * 3 + 2] + p[HIR * 3 + 2]) / 2]; return { at: c, up: [p[3] - c[0], p[4] - c[1], p[5] - c[2]] }; };
+// Turns frame R by the smallest turn that takes direction a to b
+function swing(R, a, b) {
+	const v = cross(a, b), c = dot(a, b);
+	if (c < -.9995) return [R[0], R[1].map((n) => -n), R[2].map((n) => -n)];
+	const k = 1 / (1 + c);
+	return R.map((u) => { const d = dot(v, u) * k, w = cross(v, u); return [u[0] * c + w[0] + v[0] * d, u[1] * c + w[1] + v[1] * d, u[2] * c + w[2] + v[2] * d]; });
+}
+const turnY = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a); return [x.map((n, i) => n * c - z[i] * s), y, z.map((n, i) => n * c + x[i] * s)]; };
+const turnX = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a); return [x, y.map((n, i) => n * c + z[i] * s), z.map((n, i) => n * c - y[i] * s)]; };
+function writeBone(buf, o, b, R, p, i, size) {
+	const v = PIVOT[b], k = o + (INFO + b * 3) * 4, [X, Y, Z] = R;
+	for (let r = 0; r < 3; r++) { const a = X[r] * size, c = Y[r] * size, d = Z[r] * size; buf[k + r * 4] = a; buf[k + r * 4 + 1] = c; buf[k + r * 4 + 2] = d; buf[k + r * 4 + 3] = p[i * 3 + r] - (a * v[0] + c * v[1] + d * v[2]); }
+}
+const mid = new Float64Array(3);
+function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, up = 1 }) {
+	const { at, up: u } = torso(p), hips = frameOf(sub(p, HIL, HIR), u), chest = frameOf(sub(p, SHL, SHR), u.slice()), down = chest[1].map((n) => -n);
+	mid.set(at); writeBone(buf, o, B.HIPS, hips, mid, 0, size);
+	mid.set([(p[SHL * 3] + p[SHR * 3]) / 2, (p[SHL * 3 + 1] + p[SHR * 3 + 1]) / 2, (p[SHL * 3 + 2] + p[SHR * 3 + 2]) / 2]); writeBone(buf, o, B.CHEST, chest, mid, 0, size);
+	let h = frameOf(chest[0], sub(p, HEAD, NECK)); if (headYaw) h = turnY(h, headYaw); if (headNod) h = turnX(h, headNod);
+	writeBone(buf, o, B.HEAD, h, p, NECK, size);
+	for (const s of [0, 1]) {
+		const a = unit(sub(p, ELL + s, SHL + s)), b = unit(sub(p, HAL + s, ELL + s)), A = swing(chest, down, a), F = swing(A, a, b);
+		writeBone(buf, o, B.UAL + s, A, p, SHL + s, size); writeBone(buf, o, B.FAL + s, F, p, ELL + s, size);
+		const c = unit(sub(p, KNL + s, HIL + s)), d = unit(sub(p, FOL + s, KNL + s)), T = swing(hips, hips[1].map((n) => -n), c), K = swing(T, c, d);
+		writeBone(buf, o, B.THL + s, T, p, HIL + s, size); writeBone(buf, o, B.SHL + s, K, p, KNL + s, size); writeBone(buf, o, B.FTL + s, turnX(K, s ? toeR : toeL), p, FOL + s, size);
+	}
+	writeBone(buf, o, B.HELD, up ? turnX(turnY([[1, 0, 0], [0, 1, 0], [0, 0, 1]], 0), .06) : h, p, HAR, size);
+}
+
+// ---- Drawing
+const COLOURS = ['top', 'legs', 'skin', 'hair', 'shoe', 'inner'];
+export class Figures {
+	// room: how many of each kind there can be, as { jacket: 30, ... }. outlined: kinds that glow through walls, with their colour
+	constructor(scene, room, outlined = {}) {
+		const total = Object.values(room).reduce((a, b) => a + b, 0);
+		this.data = new Float32Array(WIDE * total * 4);
+		this.tex = new THREE.DataTexture(this.data, WIDE, total, THREE.RGBAFormat, THREE.FloatType);
+		this.free = 0; this.groups = [];
+		const uBody = { value: this.tex };
+		const head = `uniform sampler2D uBody;attribute float who;attribute vec3 bone,part;
+			vec4 bodyAt(int x){return texelFetch(uBody,ivec2(x,int(who+.5)),0);}
+			vec3 onBone(vec4 p,float b){int x=${INFO}+int(b+.5)*3;return vec3(dot(bodyAt(x),p),dot(bodyAt(x+1),p),dot(bodyAt(x+2),p));}
+			vec3 skinned(vec3 p,float w){vec4 q=vec4(p,w);vec3 a=onBone(q,bone.x);return bone.z<.002?a:mix(a,onBone(q,bone.y),bone.z);}
+			vec3 fleshed(vec3 p,vec3 n){int has=int(part.y+.5);if(has>0&&((int(bodyAt(0).w+.5)>>has)&1)==0)return vec3(0.,1.,0.);return p+n*vec3(1.,.25,1.)*part.z*bodyAt(1).w*.075;}\n`;
+		const patch = (m, look) => {
+			m.onBeforeCompile = (s) => {
+				Object.assign(s.uniforms, shared, { uBody });
+				s.vertexShader = head + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
+					.replace('#include <begin_vertex>', `vec3 transformed=skinned(fleshed(position,normal),1.);${look ? `
+						float S=part.x;int k=int(S+.5);vC=k<6?bodyAt(k).rgb:k==6?vec3(.80):k==7?vec3(.018):k==10?vec3(.75,.52,.14):vec3(.018,.028,.062);
+						float seed=bodyAt(3).w;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):bodyAt(2).rgb*vec3(.72,.42,.40);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
+						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);` : ''}`);
+				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;uniform float uTime,uNight;${NOISE}${TOGETHER}` + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC;
+					// Cloth: stripes, checks and knits, and creases that gather where it bends
+					float fine=smoothstep(.02,.006,fwidth(vP.y)),S=vInfo.x,w=vInfo.y;
+					if(S<1.5){if(S<.5){if(w>.5&&w<1.5)diffuseColor.rgb*=mix(1.,.45,step(.5,fract(vP.y*13.)));else if(w>1.5&&w<2.5)diffuseColor.rgb*=(.55+.45*step(.35,fract(vP.y*11.)))*(.6+.4*step(.35,fract((vP.x+vP.z)*11.)));}
+						float f=(n2(vec2(vP.x*9.+vP.z*7.,vP.y*26.))-.5)*(exp(-pow((vP.y-1.14)*6.,2.))+exp(-pow((vP.y-.5)*7.,2.))+.35)+(n2(vec2((vP.x+vP.z)*30.,vP.y*7.))-.5)*.5;diffuseColor.rgb*=1.+f*.5*mix(.5,1.,fine);}
+					else if(S>2.5&&S<3.5)diffuseColor.rgb*=.75+.5*n2(vec2(vP.x*70.,vP.z*40.+vP.y*12.));`)
+					.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+					// Street light finds them the same way it finds the walls, and catches their edges
+					{vec3 near=spill(vW);float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+					totalEmissiveRadiance+=(diffuseColor.rgb*.95+.012)*near*2.2+diffuseColor.rgb*uNight*vec3(.10,.105,.14)+rim*(near*.30+uNight*vec3(.035,.045,.075));}`);
+			};
+			m.customProgramCacheKey = () => 'figure' + (look ? 1 : 0);
+			return m;
+		};
+		const skin = patch(new THREE.MeshStandardMaterial({ roughness: .8 }), true), depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false), far = patch(new THREE.MeshDistanceMaterial(), false);
+		for (const [kind, n] of Object.entries(room)) {
+			const geo = body(kind), who = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
+			geo.setAttribute('who', who);
+			const make = (mat) => { const m = new THREE.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) m.setMatrixAt(i, new THREE.Matrix4()); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); return m; };
+			const mesh = make(skin), g = { kind, mesh, who, first: this.free, room: n, used: 0, list: [] };
+			mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = far; mesh.castShadow = mesh.receiveShadow = true; mesh.renderOrder = 2;
+			if (outlined[kind] !== undefined) {
+				const m = new THREE.ShaderMaterial({ uniforms: { uBody, color: { value: new THREE.Color(outlined[kind]).multiplyScalar(1.5) } }, depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+					vertexShader: head + 'varying vec3 n,v;void main(){vec4 p=viewMatrix*vec4(skinned(fleshed(position,normal),1.),1.);n=normalize(mat3(viewMatrix)*skinned(normal,0.));v=normalize(-p.xyz);gl_Position=projectionMatrix*p;vec4 q=projectionMatrix*vec4(p.xy,min(p.z+3.,-1.5),1.);gl_Position.z=q.z/q.w*gl_Position.w;}',
+					fragmentShader: 'uniform vec3 color;varying vec3 n,v;void main(){float e=pow(1.-clamp(abs(dot(n,v)),0.,1.),1.4);gl_FragColor=vec4(color*(.75+1.1*e),mix(.62,1.,e));}' });
+				g.ghost = make(m); g.ghost.renderOrder = 1; g.ghost.layers.set(1);
+			}
+			this.free += n; this.groups.push(g);
+		}
+	}
+
+	// Someone new. look: { top, legs, skin, hair, shoe, inner, has: [names], girth, cloth, seed }
+	add(kind, look) {
+		const g = this.groups.find((q) => q.kind === kind), row = g.first + g.used++;
+		const f = { row, g, at: row * WIDE * 4, p: new Float64Array(POINTS * 3), size: look.size ?? 1, hidden: false, look };
+		const c = new THREE.Color();
+		COLOURS.forEach((k, i) => { c.set(look[k] ?? 0x888888); this.data.set([c.r, c.g, c.b, 0], f.at + i * 4); });
+		this.data[f.at + 7] = look.girth ?? 0; this.data[f.at + 11] = look.cloth ?? 0; this.data[f.at + 15] = look.seed ?? Math.random();
+		f.has = new Set(look.has ?? []); this.wear(f); g.list.push(f);
+		return f;
+	}
+	// After taking something off or putting it on
+	wear(f) { let m = 0; for (const h of f.has) m |= 1 << HAS[h]; this.data[f.at + 3] = m; }
+
+	// Draws whoever can be seen. extras: how the head and toes are held
+	begin() { for (const g of this.groups) g.n = 0; }
+	show(f, extras) { bones(this.data, f.at, f.p, extras); f.g.who.array[f.g.n++] = f.row; }
+	end() {
+		for (const g of this.groups) for (const m of [g.mesh, g.ghost]) if (m) { m.count = g.n; m.visible = g.n > 0; }
+		for (const g of this.groups) g.who.needsUpdate = true;
+		this.tex.needsUpdate = true;
+	}
+}

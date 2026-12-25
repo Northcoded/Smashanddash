@@ -125,7 +125,7 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 - `../faster.js` draws the same picture for less: lamps that add nothing are skipped, building shadows are kept, plain-coloured pieces are drawn together. Nothing in it may change how things look.
 - Sizes are real metres. Brick courses are 7.5 cm, cracks a centimetre or two. Oversized surface detail makes it look like a model.
 - Buildings keep their size. When one hides your car, a clean round window opens in it (`cutaway` in `kit.js`).
-- Not carried over yet: crew, robbing on foot, gadgets, garage, arrests, breakable buildings.
+- Not carried over yet: robbing on foot, gadgets, garage, arrests, breakable buildings.
 - Textures and building parts in `block/assets/` are from Poly Haven (CC0).
 - Two render targets must never share a cloned depth texture: three gives both the same one on the card, and the later passes then read a wiped depth. That silently switched off bounced light until this was fixed.
 - Sliding (`_slide` in `car.js`): `loose` is how far the back has let go. Handbrake breaks it loose, throttle and steering keep it loose, and grip returns gradually. In a doughnut the camera holds still; in a slide it looks where the car is going.
@@ -134,3 +134,6 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 - Never share a material between plain and instanced meshes, or render inside a render: three re-picks every shader each time it switches.
 - `block/windows.js`: rooms behind the glass, found by following the line of sight in. Per-shop choices must be keyed to a rounded wall position, or they flicker.
 - Road wear follows the street (`rd` in `ground()`: x across, y along). Cracks are lines across and along it, never contour lines of noise.
+- People: `block/figure.js` is the shared body (fourteen points, bones worked out from them, skin stretched on the card), `block/doll.js` the ragdoll, `block/people.js` who they are and what they do, `block/loose.js` what they drop. Walking, flying and getting up all just move the points, so any one can follow any other.
+- Being pushed out of something isn't speed: `_touch` in `doll.js` moves the old position too. Without that, a car bumper throws people sixteen metres up.
+- Crew only go through the windscreen when a crash takes off more than 10.9 m/s, which means nearly flat out into something solid. They run back by themselves and dive in once you slow down.
