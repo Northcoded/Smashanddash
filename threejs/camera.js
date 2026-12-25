@@ -60,6 +60,8 @@ export class ChaseCamera {
 		const k = this.wide * this.wide * (3 - 2 * this.wide);
 		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 7 * lift - 4 * (this.calm ?? 0)).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));
+		// A glance at something worth seeing, then back to the road
+		if (this.glance) { const g = this.glance; g.t += dt; if (g.t > g.time) this.glance = null; else look.lerp(g.at(), Math.sin(Math.PI * Math.min(1, g.t / g.time)) * g.much); }
 		this.camera.lookAt(look);
 		// Shake after a hit, dying away.
 		this.jolt = Math.max(0, (this.jolt ?? 0) - dt * 2.2);

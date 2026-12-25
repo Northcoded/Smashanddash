@@ -34,12 +34,22 @@ function stance(a) {
 	const beat = t * 6.4, D = w.dance;
 	blend(L, [2.3 + Math.sin(beat) * .5, .55, .6 + Math.sin(beat * 2) * .4, 0], D); blend(R, [2.3 - Math.sin(beat) * .5, .55, .6 - Math.sin(beat * 2) * .4, 0], D);
 	if (D > .01) { legs[0][2] += D * .5 * Math.max(0, Math.sin(beat)); legs[1][2] += D * .5 * Math.max(0, -Math.sin(beat)); legs[0][0] += D * .25 * Math.max(0, Math.sin(beat)); legs[1][0] += D * .25 * Math.max(0, -Math.sin(beat)); legs[0][1] += D * .1; legs[1][1] += D * .1; }
+	// Showing off. None of this is subtle
+	const wig = Math.sin(t * 26);
+	blend(L, [2.55, .62 + wig * .07, .12 + wig * .16, 0], w.tada); blend(R, [2.55, .62 - wig * .07, .12 - wig * .16, 0], w.tada); blend(legs[0], [.95, .16, 1.5], w.tada); blend(legs[1], [-.06, .10, .04], w.tada);
+	blend(L, [-.40, .66, 1.60, .9], w.cool); blend(R, [2.15 + Math.sin(t * 7) * .22, .42, 1.75 + Math.sin(t * 7 + 1) * .2, .5], w.cool); blend(legs[0], [.34, .20, .12], w.cool); blend(legs[1], [-.02, .05, .04], w.cool);
+	blend(L, [-.9, .85, .15, 0], w.bow); blend(R, [.75, .10, 1.55, 1.1], w.bow); blend(legs[0], [.62, .06, .02], w.bow); blend(legs[1], [.12, .10, .75], w.bow);
+	const j = t * 10.5, J = w.jelly;
+	blend(L, [Math.sin(j * .7) * 1.1, .55 + Math.sin(j) * .5, .8 + Math.sin(j * 1.3) * .8, 0], J); blend(R, [Math.sin(j * .7 + 2) * 1.1, .55 - Math.sin(j) * .5, .8 + Math.sin(j * 1.3 + 2) * .8, 0], J);
+	blend(legs[0], [.45 + Math.sin(j) * .5, .15 + Math.sin(j * .5) * .35, .75 + Math.sin(j) * .7], J); blend(legs[1], [.45 - Math.sin(j) * .5, .15 - Math.sin(j * .5) * .35, .75 - Math.sin(j) * .7], J);
+	// Walking off as if nothing happened, far too hard
+	const P = w.strut; if (P > .01) { legs[0][0] += P * .75 * Math.max(0, C); legs[1][0] += P * .75 * Math.max(0, -C); legs[0][2] += P * .55 * Math.max(0, C); legs[1][2] += P * .55 * Math.max(0, -C); L[0] -= P * S * .7; R[0] += P * S * .7; L[1] += P * .25; R[1] += P * .25; }
 	const z = w.dizzy, go = Math.min(1, w.walk + w.run);
 	blend(L, [.5 + Math.sin(t * 3.3) * .5, 1.0, .3, 0], z * .9); blend(R, [.5 - Math.sin(t * 3.7) * .5, 1.0, .3, 0], z * .9);
-	const nod = w.phone * (.55 - .25 * go) + a.slouch * .12 - w.panic * .25 - w.fist * .08;
-	a.nod = nod; a.look = (Math.sin(t * .45 + a.seed * 9) + Math.sin(t * .27 + a.seed * 23)) * .42 * (1 - w.phone) * (1 - .5 * go) * (1 - w.panic) + z * Math.sin(t * 5) * .5 + w.panic * Math.sin(t * 13) * .4;
+	const nod = w.phone * (.55 - .25 * go) + a.slouch * .12 - w.panic * .25 - w.fist * .08 - w.tada * .35 - w.cool * .15 + w.bow * .4 + P * Math.sin(a.phase * 2) * .18;
+	a.nod = nod; a.look = (Math.sin(t * .45 + a.seed * 9) + Math.sin(t * .27 + a.seed * 23)) * .42 * (1 - w.phone) * (1 - .5 * go) * (1 - w.panic) + z * Math.sin(t * 5) * .5 + w.panic * Math.sin(t * 13) * .4 + J * Math.sin(j * .9) * .7;
 	a.toes = legs.map((l) => (l[0] - l[2]) * .55);
-	return { lean: .03 + .05 * w.walk + .30 * w.run + a.slouch * .10 + z * Math.sin(t * 2.9) * .24 - w.fist * .03, roll: z * Math.cos(t * 2.3) * .26 + S * .03 * w.walk + D * Math.sin(beat) * .16, twist: -S * (.16 * w.walk + .30 * w.run) + D * Math.sin(beat * .5) * .3, hipTurn: S * .10 * go, headPitch: nod * .35,
+	return { lean: .03 + .05 * w.walk + .30 * w.run + a.slouch * .10 + z * Math.sin(t * 2.9) * .24 - w.fist * .03 - w.tada * .30 - w.cool * .12 + w.bow * 1.25 + J * Math.sin(j * .6) * .35 - P * .20, roll: w.cool * .16 + J * Math.cos(j * .5) * .35 + P * S * .13 + z * Math.cos(t * 2.3) * .26 + S * .03 * w.walk + D * Math.sin(beat) * .16, twist: -S * (.16 * w.walk + .30 * w.run) + D * Math.sin(beat * .5) * .3, hipTurn: S * .10 * go, headPitch: nod * .35,
 		sway: C * .022 * w.walk + still * a.weight * .035 + z * Math.sin(t * 2.3) * .05 + D * Math.sin(beat) * .07, legs, arms };
 }
 const lift = (a) => a.w.run * .05 * Math.abs(Math.cos(a.phase)) + a.w.dance * .05 * Math.abs(Math.sin(a.t * 6.4));
@@ -48,7 +58,9 @@ const SIT = { hip: .13, lean: -.16, legs: [[1.50, .24, .16], [1.42, .30, .42]], 
 const FOURS = { hip: .50, lean: 1.30, headPitch: -.7, legs: [[-.05, .10, 1.45], [.12, .10, 1.62]], arms: [[.05, .12, .10, 0], [.05, .12, .10, 0]] };
 const CROUCH = { lean: .75, headPitch: -.3, legs: [[1.35, .14, 2.25], [.70, .12, 2.05]], arms: [[.9, .15, .5, 0], [.7, .15, .7, 0]] };
 
-const NEW = { walk: 0, run: 0, panic: 0, fist: 0, phone: 0, pocket: 0, carry: 0, brolly: 0, talk: 0, dizzy: 0, dance: 0 };
+const NEW = { walk: 0, run: 0, panic: 0, fist: 0, phone: 0, pocket: 0, carry: 0, brolly: 0, talk: 0, dizzy: 0, dance: 0, tada: 0, cool: 0, bow: 0, jelly: 0, strut: 0 };
+// What they do once they're up, for the benefit of anyone watching. time: how long they keep it up. fall: how often it ends on the floor, and which way
+const ACTS = { tada: { time: 1.5, fall: .7, way: -1 }, cool: { time: 2.4, fall: .6, way: -1 }, bow: { time: 1.7, fall: .65, way: 1 }, jelly: { time: 2.3, fall: .5, way: 0 } };
 class Person {
 	constructor(cast, kind, look) {
 		this.cast = cast; this.kind = kind; this.f = cast.figures.add(kind, look); this.size = this.f.size;
@@ -64,7 +76,7 @@ class Person {
 		const l = Math.hypot(v.x, v.z) || 1, k = tumble * (style === 'dive' ? 1 : Math.random() < .7 ? 1 : -1);
 		this.stand();
 		this.doll = new Doll(this.f.p, this.size, v, { x: v.z / l * k + rnd() * tumble * .4, y: rnd() * tumble * .8, z: -v.x / l * k + rnd() * tumble * .4 }, style);
-		this.mode = 'limp'; this.rest = 0; this.falls = (this.falls ?? 0) + 1;
+		this.mode = 'limp'; this.act = null; this.rest = 0; this.acted = 0; this.star = !!this.r && !((this.shows ?? 0) % 2) && Math.random() < .7; this.ham = this.r && !this.star && Math.random() < .4; this.falls = (this.falls ?? 0) + 1;
 	}
 	// Puts the points where the pose says
 	stand() { if (this.mode === 'up') place(pose(stance(this), P0), this.f.p, this.pos.x, this.pos.y + lift(this), this.pos.z, this.yaw, this.size); }
@@ -81,6 +93,9 @@ class Person {
 	}
 
 	update(dt, env) {
+		// Mouth open for as long as there's something coming out of it
+		this.shout = Math.max(0, (this.shout ?? 0) - dt); const loud = this.mode === 'limp' && this.doll.still <= 0 ? 1 : this.shout > 0 ? .45 + .45 * Math.sin(this.t * 27) : this.mode === 'up' && this.w.panic > .5 ? .7 : 0;
+		this.f.yell = (this.f.yell ?? 0) + (loud - (this.f.yell ?? 0)) * Math.min(1, dt * 16);
 		this.t += dt; this.moodFor -= dt; if (this.moodFor <= 0) this.mood = null;
 		if (this.mode === 'limp') return this._limp(dt, env);
 		if (this.mode === 'rise') return this._rise(dt);
@@ -90,12 +105,13 @@ class Person {
 	}
 
 	_limp(dt, env) {
-		const d = this.doll; d.update(dt, env.around(this.f.p[NECK * 3], this.f.p[NECK * 3 + 2]));
+		const d = this.doll; if (d.let) { d.let = 0; env.tell?.('off', this); } if (d.yelp) { d.yelp = 0; env.tell?.('yelp', this); } if (d.sprang) { d.sprang = 0; env.tell?.('boing', this); } d.update(dt, env.around(this.f.p[NECK * 3], this.f.p[NECK * 3 + 2]));
 		if (d.thud > 5) env.thud?.(this, d.thud);
 		// Lying there. One leg gives a twitch
-		if (d.still > .25) { this.rest += dt; if (this.rest > .5 && !this.twitched && Math.random() < dt * 1.5) { this.twitched = 1; const o = (Math.random() < .5 ? 12 : 13) * 3; d.v[o + 1] += 4; } }
+		if (d.still > .25) { this.rest += dt; if (!this.acted) { this.acted = 1; if (this.ham) { d.reach = 1.5; d.plea = Math.random() < .5; this.stay = 2.0; } }
+			if (this.rest > .5 && !this.ham && !this.twitched && Math.random() < dt * 1.5) { this.twitched = 1; const o = (Math.random() < .5 ? 12 : 13) * 3; d.v[o + 1] += 4; } }
 		const { at } = torso(this.f.p); this.pos.set(at[0], this.cast.floor(at[0], at[2]), at[2]);
-		if (this.rest > (this.stay ?? .9) / this.grit || d.age > 9) this._start(env);
+		if (!d.grip && (this.rest > (this.star ? .35 : this.stay ?? .9) / this.grit || d.age > 14)) this._start(env);
 	}
 
 	_start() {
@@ -109,7 +125,7 @@ class Person {
 	}
 
 	_rise(dt) {
-		const r = this.rising += dt * this.grit, p = this.f.p, A = new Float64Array(POINTS * 3), B = new Float64Array(POINTS * 3), low = this.back ? SIT : FOURS, sway = this.back ? Math.sin(this.t * 2.6) * .10 : 0;
+		const r = this.rising += dt * (this.star ? 2.1 : this.grit), p = this.f.p, A = new Float64Array(POINTS * 3), B = new Float64Array(POINTS * 3), low = this.back ? SIT : FOURS, sway = this.back ? Math.sin(this.t * 2.6) * .10 : 0;
 		const to = (q, o) => place(pose(q, P0), o, this.pos.x, this.pos.y, this.pos.z, this.yaw, this.size), mix = (x, y, k) => { k = ease(k); for (let i = 0; i < p.length; i++) p[i] = lerp(x[i], y[i], k); };
 		// Up on the elbows, a good shake of the head, then on to the feet
 		this.look = r > .5 && r < 1.35 ? Math.sin(r * 24) * .6 * (1 - Math.abs(r - .92) / .45) : 0; this.nod = 0; this.toes = [0, 0];
@@ -204,12 +220,18 @@ export class People {
 	// tell(what, person, car, force): 'hit', 'dive', 'thud', 'trip', 'aboard'. you: { pos, speed, way(from) } your car
 	update(dt, cars, tell = () => {}, you = null) {
 		this.cars = cars;
-		const env = { around: (x, z) => this.around(x, z), thud: (p, k) => tell('thud', p, null, k) }, live = this.everyone, moving = cars.filter((c) => c.vx * c.vx + c.vz * c.vz > 6), wet = shared.uWet.value;
+		const env = { around: (x, z) => this.around(x, z), thud: (p, k) => tell('thud', p, null, k), tell }, live = this.everyone, moving = cars.filter((c) => c.vx * c.vx + c.vz * c.vz > 6), wet = shared.uWet.value;
 		for (const p of live) {
 			p.update(dt, env);
-			if (p.mode === 'up') { this._watch(p, moving, dt, tell); }
+			if (p.mode === 'up') { this._watch(p, moving, dt, tell, live); }
 			if (p.mode !== 'up') continue;
-			if (p.kind === 'cop') this._copper(p, dt, you, tell); else if (p.kind === 'crew') this._mate(p, dt, you, tell); else this._stroller(p, dt, wet, you);
+			if (p.kind === 'cop') this._copper(p, dt, you, tell); else if (p.kind === 'crew') this._mate(p, dt, you, tell); else this._stroller(p, dt, wet, you, tell);
+		}
+		// Bowling: anyone sent flying takes out whoever's in the way
+		for (const a of live) if (a.mode === 'limp' && a.doll.speed > 4.2) for (const b of live) {
+			if (b.mode !== 'up' || b.hop || b.kind === 'crew') continue;
+			const x = b.pos.x - a.f.p[24], z = b.pos.z - a.f.p[26], y = a.f.p[25] - b.pos.y; if (x * x + z * z > .72 || y > 1.9) continue;
+			const v = a.doll.v, d = { x: v[24] * .62 + x * 2, y: 3.4 + a.doll.speed * .12, z: v[26] * .62 + z * 2 }; b.stay = .5 + Math.random(); b.stand(); b.spill(d); b.flop(d, 3 + Math.random() * 3); b.by = a.by; tell('bowled', b, a.by);
 		}
 		// Nobody stands inside anybody else
 		const lot = live.filter((p) => !p.r && p.mode === 'up' && !p.hop);
@@ -225,7 +247,7 @@ export class People {
 	}
 
 	// Cars: being hit by them, and doing something about it first
-	_watch(p, moving, dt, tell) {
+	_watch(p, moving, dt, tell, live) {
 		p.nerve = Math.max(0, p.nerve - dt); p.scared = 0;
 		for (const c of moving) {
 			const rx = p.pos.x - c.x, rz = p.pos.z - c.z; if (rx * rx + rz * rz > 260) continue;
@@ -233,8 +255,12 @@ export class People {
 			if (Math.abs(s) < 1.18 && Math.abs(a) < c.half + .3) {
 				if (speed < 3.5) { p.pos.x += c.fz * Math.sign(s) * dt * 3; p.pos.z -= c.fx * Math.sign(s) * dt * 3; continue; }
 				// Up and over. The faster you were going, the sillier it gets
-				const up = (3.8 + speed * .20) * (Math.random() < .22 ? 1.55 : .85 + Math.random() * .3), v = { x: c.vx * .78 + c.fz * s * 2.5, y: up, z: c.vz * .78 - c.fx * s * 2.5 };
-				p.stay = .5 + Math.random() * .9; p.stand(); p.spill(v); p.flop(v, 2.5 + speed * .28); p.by = c; tell('hit', p, c, speed); return;
+				const up = (4.4 + speed * .23) * (Math.random() < .3 ? 1.5 : .85 + Math.random() * .3), v = { x: c.vx * .78 + c.fz * s * 2.5, y: up, z: c.vz * .78 - c.fx * s * 2.5 };
+				p.stay = .5 + Math.random() * .9; p.stand(); p.spill(v);
+				// Some would rather hang on
+				const ride = c.you && speed > 8 && a > 0 && !live.some((o) => o.mode === 'limp' && o.doll.grip) && Math.random() < .3; p.by = c;
+				if (ride) { p.flop({ x: c.vx * .9, y: 5.5, z: c.vz * .9 }, 1.5, 'starfish'); p.doll.grip = { id: c.id, t: 0, hold: 2.6 + Math.random() * 3 }; p.ham = false; tell('ride', p, c, speed); return; }
+				p.flop(v, 3.5 + speed * .34); tell('hit', p, c, speed); return;
 			}
 			const fx = c.vx / speed, fz = c.vz / speed, ahead = rx * fx + rz * fz, side = rx * fz - rz * fx;
 			if (ahead < 0 || ahead > speed * .95 || Math.abs(side) > 2.5 || speed < 4.5) continue;
@@ -248,13 +274,29 @@ export class People {
 		}
 	}
 
-	_stroller(p, dt, wet, you) {
+	_stroller(p, dt, wet, you, tell = () => {}) {
 		const q = p.want, walls = this.street.walls, up = p.habit === 'brolly' && !p.gone && wet > .4 && p.mode === 'up';
 		q.brolly = up && !p.scared && !p.mood ? 1 : 0; if (p.habit === 'brolly') { const on = q.brolly > .5 && p.w.brolly > .5; if (on !== p.f.has.has('brolly')) { on ? p.f.has.add('brolly') : p.f.has.delete('brolly'); this.figures.wear(p.f); } }
 		q.panic = p.scared || p.mood === 'flee' ? 1 : 0; q.fist = p.mood === 'cross' ? 1 : 0; q.dizzy = p.mood === 'dizzy' ? 1 : 0;
 		q.carry = p.f.has.has('bag') || p.f.has.has('case') ? 1 - q.panic : 0; q.phone = p.f.has.has('phone') && !p.mood && !p.scared ? 1 : 0; q.pocket = p.habit === 'pocket' && !p.mood && !p.scared ? 1 : 0; q.dance = p.mascot && !p.mood && !p.scared ? 1 : 0;
 		q.talk = p.idle && p.chat && !p.mood && !p.scared && !q.phone ? 1 : 0;
-		if (!p.risen) { p.risen = () => { p.fled = 1; const n = Math.random(); p.feel(n < .42 ? 'cross' : n < .72 ? 'dizzy' : 'flee', 2 + Math.random() * 1.6); p.woozy = p.mood === 'dizzy' && Math.random() < .5; }; }
+		if (!p.risen) { p.risen = () => {
+			p.fled = 1; p.shows = (p.shows ?? 0) + 1;
+			// First time up, most of them play to the crowd. Second time they just want to go home
+			if (p.star) { p.star = false; p.act = pick(Object.keys(ACTS)); p.actT = 0; p.feel('act', ACTS[p.act].time + 1); tell(p.act, p); return; }
+			const n = Math.random(); if (n < .25) { p.feel('strut', 4.5); return; }
+		 p.feel(n < .42 ? 'cross' : n < .72 ? 'dizzy' : 'flee', 2 + Math.random() * 1.6); p.woozy = p.mood === 'dizzy' && Math.random() < .5; p.rant = 1; }; }
+		for (const k in ACTS) q[k] = p.act === k && !p.scared ? 1 : 0; q.strut = p.mood === 'strut' && !p.scared ? 1 : 0;
+		if (p.act && p.scared) p.act = null;
+		if (p.act) {
+			const a = ACTS[p.act], was = p.act; p.actT += dt; p.vel.set(0, 0, 0); p.pace(0, 0); if (you) p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 10);
+			if (p.actT > a.time) {
+				p.act = null; for (const k in ACTS) q[k] = 0;
+				if (Math.random() < a.fall) { const s = Math.sin(p.yaw) * a.way, c = Math.cos(p.yaw) * a.way; p.stay = 1.1; p.flop({ x: s * 1.5, y: was === 'cool' ? 2.6 : .7, z: c * 1.5 }, was === 'cool' ? 4.5 : 2.2, was === 'cool' ? 'seat' : 'starfish'); tell('faint', p); } else p.feel('strut', 4.5);
+			}
+			return;
+		}
+		if (p.rant && p.mood) { p.rant = 0; tell(p.mood === 'dizzy' ? 'mumble' : 'rant', p); }
 		if (p.scared) { p.vel.set(p.dodge[0] * 5.2, 0, p.dodge[1] * 5.2); p.face(Math.atan2(p.dodge[0], p.dodge[1]), dt, 14); p.move(dt, walls); p.pace(0, 1); p.fled = 1; return; }
 		if (p.mood === 'cross' && you) { p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 6); p.pace(0, 0); return; }
 		if (p.mood === 'dizzy') {
@@ -275,7 +317,8 @@ export class People {
 	// Police without a car. Keen, but not built for it
 	_copper(p, dt, you, tell) {
 		if (!you) return; const q = p.want, d = Math.hypot(you.pos.x - p.pos.x, you.pos.z - p.pos.z); q.fist = q.panic = q.dizzy = 0;
-		p.risen ??= () => p.feel('cross', .9);
+		p.risen ??= () => { p.feel('cross', .9); p.rant = 1; };
+		if (p.rant) { p.rant = 0; tell('rant', p); }
 		if (p.mood === 'cross' || d > 46) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 6); p.pace(0, 0); return; }
 		if (d < 2.7) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 8); p.pace(0, 0); p.tripIn = 1.2; return; }
 		const to = you.way(p.pos); p.go(to.x, to.z, p.wind, dt, this.street.walls); p.pace(0, 1);

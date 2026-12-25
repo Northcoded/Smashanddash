@@ -1,12 +1,16 @@
-// A body with nobody in charge of it. The fourteen points fly, fall and drag each other about, kept apart by the
+// A body with nobody in charge of it. The fifteen points fly, fall and drag each other about, kept apart by the
 // bones between them, and bounce off the road, walls, lamp posts, awnings and every car on the street.
-import { POINTS, REST, HEAD, NECK, SHL, SHR, ELL, ELR, HAL, HAR, HIL, HIR, KNL, KNR, FOL, FOR, pose, torso, frameOf } from './figure.js';
+import { POINTS, REST, HEAD, NECK, SHL, SHR, ELL, ELR, HAL, HAR, HIL, HIR, KNL, KNR, FOL, FOR, WAIST, pose, torso, frameOf } from './figure.js';
 
-const RADIUS = [.15, .09, .10, .10, .06, .06, .06, .06, .12, .12, .075, .075, .075, .075];
-const LIGHT = [.8, .5, .45, .45, 1, 1, 1.2, 1.2, .4, .4, .8, .8, 1, 1];   // how easily each point is pushed about
-const BONES = [[SHL, SHR], [HIL, HIR], [SHL, HIL], [SHR, HIR], [SHL, HIR], [SHR, HIL], [NECK, SHL], [NECK, SHR], [NECK, HIL], [NECK, HIR], [HEAD, NECK], [SHL, ELL], [SHR, ELR], [ELL, HAL], [ELR, HAR], [HIL, KNL], [HIR, KNR], [KNL, FOL], [KNR, FOR]].map(([a, b]) => [a, b, Math.hypot(...REST[a].map((v, i) => v - REST[b][i]))]);
+const RADIUS = [.15, .09, .10, .10, .06, .06, .06, .06, .12, .12, .075, .075, .075, .075, .11];
+const LIGHT = [.8, .5, .45, .45, 1, 1, 1.2, 1.2, .4, .4, .8, .8, 1, 1, .45];   // how easily each point is pushed about
+const BONES = [[SHL, SHR], [HIL, HIR], [WAIST, HIL], [WAIST, HIR], [WAIST, SHL], [WAIST, SHR], [WAIST, NECK], [NECK, SHL], [NECK, SHR], [HEAD, NECK], [SHL, ELL], [SHR, ELR], [ELL, HAL], [ELR, HAR], [HIL, KNL], [HIR, KNR], [KNL, FOL], [KNR, FOR]].map(([a, b]) => [a, b, Math.hypot(...REST[a].map((v, i) => v - REST[b][i]))]);
 // Pairs that can't come closer than this, so nobody folds into a knot
-const APART = [[HAL, SHL, .22], [HAR, SHR, .22], [FOL, HIL, .30], [FOR, HIR, .30], [HEAD, HIL, .62], [HEAD, HIR, .62], [HEAD, SHL, .27], [HEAD, SHR, .27], [KNL, KNR, .16], [FOL, FOR, .15], [KNL, SHL, .42], [KNR, SHR, .42], [HAL, HIL, .16], [HAR, HIR, .16], [HEAD, KNL, .35], [HEAD, KNR, .35], [HAL, HAR, .1]];
+const APART = [[HAL, SHL, .14], [HAR, SHR, .14], [FOL, HIL, .20], [FOR, HIR, .20], [HEAD, HIL, .36], [HEAD, HIR, .36], [NECK, HIL, .34], [NECK, HIR, .34], [HEAD, SHL, .21], [HEAD, SHR, .21], [KNL, KNR, .15], [FOL, FOR, .12], [KNL, SHL, .24], [KNR, SHR, .24], [HAL, HIL, .14], [HAR, HIR, .14], [HEAD, KNL, .22], [HEAD, KNR, .22], [WAIST, KNL, .30], [WAIST, KNR, .30], [HAL, HAR, .1]];
+// The waist folds freely, but a backbone keeps trying, feebly, to straighten and untwist
+const SPINE = [[NECK, HIL], [NECK, HIR], [SHL, HIL], [SHR, HIR], [SHL, HIR], [SHR, HIL]].map(([a, b]) => [a, b, Math.hypot(...REST[a].map((v, i) => v - REST[b][i]))]);
+// Someone holding on at speed: point, how far behind the hands, to which side, how high, how much it whips
+const FLAG = [[HEAD, .42, 0, .34, .03], [SHL, .62, -.19, .22, .02], [SHR, .62, .19, .22, .02], [NECK, .60, 0, .26, .02], [WAIST, .88, 0, .30, .05], [HIL, 1.10, -.10, .36, .08], [HIR, 1.10, .10, .36, .08], [KNL, 1.52, -.13, .44, .16], [KNR, 1.52, .13, .44, .16], [FOL, 1.92, -.16, .50, .27], [FOR, 1.92, .16, .50, .27]];
 const GRAVITY = 16.5;
 
 // What they do with their arms and legs on the way
@@ -38,7 +42,7 @@ export class Doll {
 		this.age += dt; this.t += dt; this.thud = 0;
 		const n = Math.max(1, Math.ceil(dt / .0095));
 		for (let i = 0; i < n; i++) this._step(dt / n, world);
-		const touching = this.hit.some((h, i) => h && (i < 4 || i === HIL || i === HIR));
+		const touching = !this.grip && this.hit.some((h, i) => h && (i < 4 || i === HIL || i === HIR || i === WAIST));
 		if (touching) { this.landed += dt; this.air = 0; } else this.air += dt;
 		this.fight = touching ? Math.max(0, this.fight - dt * 7) : Math.min(this.landed > .4 ? .35 : 1, this.fight + dt * 2);
 		this.still = this.speed < .55 && touching ? this.still + dt : 0;
@@ -46,12 +50,16 @@ export class Doll {
 
 	_step(h, world) {
 		const { p, v, old, size } = this;
-		if (this.fight > .02) this._flail(h);
+		if (this.fight > .02 && !this.grip) this._flail(h);
+		if (this.reach > 0) this._plead(h);
+		if (this.grip) this._wind(h);
 		const drag = Math.exp(-.12 * h);
 		for (let i = 0; i < POINTS; i++) { const o = i * 3; v[o + 1] -= GRAVITY * h; old[o] = p[o]; old[o + 1] = p[o + 1]; old[o + 2] = p[o + 2]; for (let k = 0; k < 3; k++) { v[o + k] *= drag; p[o + k] += v[o + k] * h; } this.hit[i] = null; }
 		for (let k = 0; k < 6; k++) {
 			for (const [a, b, l] of BONES) this._pull(a, b, l * size, 0);
 			for (const [a, b, l] of APART) this._pull(a, b, l * size, 1);
+			for (const [a, b, l] of SPINE) this._pull(a, b, l * size, 0, .018);
+			if (this.grip) this._cling(world, h);
 			if (k % 2) this._hinges();
 			for (let i = 0; i < POINTS; i++) this._collide(i, world, h);
 		}
@@ -70,18 +78,42 @@ export class Doll {
 		if (this.spring) this._sprung(this.spring);
 	}
 
+	// Hanging on to the front edge of somebody's roof
+	_cling(world, h) {
+		const g = this.grip, c = world.cars.find((q) => q.id === g.id), p = this.p; if (!c) { this.grip = null; return; }
+		const k = Math.min(1, .04 + g.t * .5);
+		for (const [i, s] of [[HAL, -.30], [HAR, .30]]) { const o = i * 3, a = .72; p[o] += (c.x + c.fx * a + c.fz * s - p[o]) * k; p[o + 1] += (1.50 + c.y - p[o + 1]) * k; p[o + 2] += (c.z + c.fz * a - c.fx * s - p[o + 2]) * k; }
+		// Laid out flat behind the hands, feet whipping about
+		const w = Math.min(1, (g.speed ?? 0) / 16) * Math.min(1, g.t * 3), f = this.t * 15;
+		if (w > .15) for (const [i, back, side, up, whip] of FLAG) { const o = i * 3, a = .72 - back * this.size, s = side + Math.sin(f * .7 - back * 2.2) * whip * 1.1, y = 1.62 + up * w + Math.sin(f - back * 2.6 + side * 5) * whip, q = .10 * w; p[o] += (c.x + c.fx * a + c.fz * s - p[o]) * q; p[o + 1] += (y + c.y - p[o + 1]) * q; p[o + 2] += (c.z + c.fz * a - c.fx * s - p[o + 2]) * q; }
+		g.spin = c.spin; g.speed = Math.hypot(c.vx, c.vz);
+	}
+	// The faster you go the more they stream out behind, like washing
+	_wind(h) {
+		const { p, v } = this, g = this.grip; g.t += h;
+		for (let i = 0; i < POINTS; i++) { const o = i * 3, loose = i === HAL || i === HAR ? 0 : 1; v[o] -= v[o] * 1.0 * h * loose; v[o + 2] -= v[o + 2] * 1.0 * h * loose; v[o + 1] += (Math.min(15.5, (g.speed ?? 0) * .95) + Math.sin(this.t * 17 + i * 1.7) * 26 * (i > 9 && i < 14 ? 1.4 : .5)) * h * loose; }
+		if (g.t > g.hold || g.t > .7 && (Math.abs(g.spin ?? 0) > 2.0 || (g.speed ?? 9) < 2.5)) { this.grip = null; this.let = 1; this.fight = 1; for (let i = 0; i < POINTS; i++) { v[i * 3] *= .42; v[i * 3 + 2] *= .42; v[i * 3 + 1] = 5.2 + (i > 9 && i < 14 ? 2.6 : 0); } }
+		else if (g.t > (g.next ??= 1.7)) { g.next = g.t + 1.1 + Math.random(); this.yelp = 1; }
+	}
+	// One hand to the heavens. Trembling
+	_plead(h) {
+		const { p, v, size } = this, s = this.plea ? SHL : SHR, e = this.plea ? ELL : ELR, a = this.plea ? HAL : HAR, r = this.reach -= h, k = 340 * Math.min(1, r * 4);
+		for (const [i, y] of [[e, .27], [a, .53]]) { const o = i * 3; v[o] += ((p[s * 3] + Math.sin(this.t * 31) * .05 - p[o]) * k - v[o] * 16) * h; v[o + 1] += ((p[s * 3 + 1] + y * size - p[o + 1]) * k - v[o + 1] * 16 + GRAVITY) * h; v[o + 2] += ((p[s * 3 + 2] + Math.cos(this.t * 27) * .05 - p[o + 2]) * k - v[o + 2] * 16) * h; }
+		v[HEAD * 3 + 1] += 26 * h * Math.min(1, r * 4);
+	}
+
 	// Boing. The whole body goes back up, turning over, and out toward the road
 	_sprung(a) {
-		this.spring = null; this.boing = this.t + .6; this.fight = 1; this.landed = 0;
+		this.spring = null; this.sprang = 1; this.boing = this.t + .6; this.fight = 1; this.landed = 0;
 		const { p, v } = this, { at } = torso(p); let fall = 0; for (const i of [SHL, SHR, HIL, HIR]) fall -= v[i * 3 + 1] / 4;
 		const up = Math.min(10.5, 5.8 + Math.max(0, fall) * .45), w = (Math.random() < .5 ? -1 : 1) * (4 + Math.random() * 4);
 		for (let i = 0; i < POINTS; i++) { const o = i * 3, y = p[o + 1] - at[1], n = (p[o] - at[0]) * a.nx + (p[o + 2] - at[2]) * a.nz; v[o] = a.nx * (2.6 + y * w) + v[o] * .25; v[o + 1] = up - n * w; v[o + 2] = a.nz * (2.6 + y * w) + v[o + 2] * .25; }
 	}
 
-	_pull(a, b, l, least) {
+	_pull(a, b, l, least, give = 1) {
 		const p = this.p, i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], d = Math.hypot(x, y, z) || 1e-6;
 		if (least && d >= l) return;
-		const wa = LIGHT[a], wb = LIGHT[b], k = (d - l) / d / (wa + wb) * (least ? .6 : 1);
+		const wa = LIGHT[a], wb = LIGHT[b], k = (d - l) / d / (wa + wb) * (least ? .6 : give);
 		p[i] += x * k * wa; p[i + 1] += y * k * wa; p[i + 2] += z * k * wa; p[j] -= x * k * wb; p[j + 1] -= y * k * wb; p[j + 2] -= z * k * wb;
 	}
 
@@ -91,7 +123,7 @@ export class Doll {
 		for (const [a, m, b, dir] of [[HIL, KNL, FOL, 1], [HIR, KNR, FOR, 1], [SHL, ELL, HAL, -1], [SHR, ELR, HAR, -1]]) {
 			const A = a * 3, M = m * 3, C = b * 3, out = ((p[M] - (p[A] + p[C]) / 2) * f[0] + (p[M + 1] - (p[A + 1] + p[C + 1]) / 2) * f[1] + (p[M + 2] - (p[A + 2] + p[C + 2]) / 2) * f[2]) * dir;
 			if (out > -.03) continue;
-			const k = (-.03 - out) * .35 * dir;
+			const k = (-.03 - out) * .13 * dir;
 			for (let i = 0; i < 3; i++) { p[M + i] += f[i] * k; p[C + i] -= f[i] * k * .6; }
 		}
 	}
@@ -110,9 +142,9 @@ export class Doll {
 	}
 
 	_collide(i, world, h) {
-		const p = this.p, o = i * 3, r = RADIUS[i] * this.size, big = i < 4 || i === HIL || i === HIR;
+		const p = this.p, o = i * 3, r = RADIUS[i] * this.size, big = i < 4 || i === HIL || i === HIR || i === WAIST;
 		const g = world.floor(p[o], p[o + 2]) + r;
-		if (p[o + 1] < g) this._touch(i, 0, 1, 0, g - p[o + 1], 0, 0, 0, big ? .34 : .2, world.slip);
+		if (p[o + 1] < g) this._touch(i, 0, 1, 0, g - p[o + 1], 0, 0, 0, big ? (this.landed < .12 ? .62 : .3) : .25, world.slip, big && this.landed < .05 ? 3.2 : 0);
 		for (const b of world.walls) {
 			const x0 = b.min.x - r, x1 = b.max.x + r, z0 = b.min.z - r, z1 = b.max.z + r, y1 = b.max.y + r, x = p[o], y = p[o + 1], z = p[o + 2];
 			if (x < x0 || x > x1 || z < z0 || z > z1 || y > y1) continue;

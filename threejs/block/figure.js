@@ -1,13 +1,13 @@
-// The body everyone shares: fourteen points joined by bones. A walk, a tumble and getting back up all come down to
+// The body everyone shares: fifteen points joined by bones. A walk, a tumble and getting back up all come down to
 // moving those points, so anyone can go from one to another at any moment without a jump. The skin is stretched over
 // the bones on the graphics card, and each kind of outfit is drawn in one go.
 import * as THREE from 'three';
 import { shared, NOISE, TOGETHER } from '../materials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const HEAD = 0, NECK = 1, SHL = 2, SHR = 3, ELL = 4, ELR = 5, HAL = 6, HAR = 7, HIL = 8, HIR = 9, KNL = 10, KNR = 11, FOL = 12, FOR = 13, POINTS = 14;
+export const HEAD = 0, NECK = 1, SHL = 2, SHR = 3, ELL = 4, ELR = 5, HAL = 6, HAR = 7, HIL = 8, HIR = 9, KNL = 10, KNR = 11, FOL = 12, FOR = 13, WAIST = 14, POINTS = 15;
 // Where each point sits on someone standing still, facing +Z. Left is +X.
-export const REST = [[0, 1.70, 0], [0, 1.50, 0], [.185, 1.42, 0], [-.185, 1.42, 0], [.197, 1.14, 0], [-.197, 1.14, 0], [.205, .87, 0], [-.205, .87, 0], [.095, .92, 0], [-.095, .92, 0], [.10, .50, 0], [-.10, .50, 0], [.10, .08, 0], [-.10, .08, 0]];
+export const REST = [[0, 1.70, 0], [0, 1.50, 0], [.185, 1.42, 0], [-.185, 1.42, 0], [.197, 1.14, 0], [-.197, 1.14, 0], [.205, .87, 0], [-.205, .87, 0], [.095, .92, 0], [-.095, .92, 0], [.10, .50, 0], [-.10, .50, 0], [.10, .08, 0], [-.10, .08, 0], [0, 1.16, 0]];
 // Bones: hips, chest, head, upper arms, forearms, thighs, shins, feet, and whatever they're holding up
 const B = { HIPS: 0, CHEST: 1, HEAD: 2, UAL: 3, UAR: 4, FAL: 5, FAR: 6, THL: 7, THR: 8, SHL: 9, SHR: 10, FTL: 11, FTR: 12, HELD: 13 }, BONES = 14, INFO = 6, WIDE = INFO + BONES * 3;
 const PIVOT = [[0, .92, 0], [0, 1.42, 0], REST[NECK], REST[SHL], REST[SHR], REST[ELL], REST[ELR], REST[HIL], REST[HIR], REST[KNL], REST[KNR], REST[FOL], REST[FOR], REST[HAR]];
@@ -85,7 +85,7 @@ function body(kind) {
 			face(block(.036, .0085, .012, s * .036, 1.749, .0885, 0, -s * .1), HAIR);
 			face(new THREE.TorusGeometry(.024, .0035, 3, 9).translate(s * .036, 1.722, .101), DARK, { has: HAS.glasses });
 		}
-		face(ball(.023, 0, 1.643, .080, 1.2, .32, .5), LIP);
+		face(ball(.023, 0, 1.643, .080, 1.2, .32, .5), LIP); face(block(.050, .014, .010, 0, 1.647, .108), WHITE);
 		face(ball(.05, 0, 1.622, .050, 1.15, .72, .82), HAIR, { has: HAS.beard });
 		face(ball(.03, 0, 1.660, .088, 1.45, .42, .55), HAIR, { has: HAS.tash });
 		// Hair and hats. Seen from above, this is most of what tells people apart
@@ -98,6 +98,7 @@ function body(kind) {
 		face(lathe([[.101, 1.70], [.111, 1.708], [.112, 1.75], [.105, 1.76], [.104, 1.80], [.08, 1.862], [.03, 1.89], [.001, 1.893]], .97, 1.09, 16, 0, -.008), LIP, { has: HAS.beanie });
 		face(lathe([[.001, 1.752], [.185, 1.742], [.19, 1.752], [.112, 1.765], [.104, 1.80], [.094, 1.862], [.06, 1.876], [.001, 1.862]], .95, 1.12, 20), LIP, { has: HAS.brim }); face(lathe([[.113, 1.765], [.116, 1.77], [.110, 1.795]], .95, 1.12, 18), DARK, { has: HAS.brim });
 		// Robbers' balaclava, with the eyes left open
+		if (kind === 'crew') face(ball(.022, 0, 1.643, .103, 1.2, .4, .5), LIP);
 		face(lathe([[.05, 1.55], [.075, 1.605], [.092, 1.655], [.099, 1.70], [.101, 1.755], [.092, 1.81], [.06, 1.85], [.001, 1.864]], .94, 1.12, 18), LIP, { has: HAS.mask }); face(ball(.05, 0, 1.722, .066, 1.45, .42, .82), SKIN, { has: HAS.mask });
 		for (const s of [-1, 1]) { face(ball(.0185, s * .036, 1.722, .100, 1.15, .95, .6, 9, 7), WHITE, { has: HAS.mask }); face(ball(.0105, s * .036, 1.722, .111, 1, 1, .6, 7, 6), DARK, { has: HAS.mask }); }
 		// Police cap: wide flat top, shiny peak
@@ -149,7 +150,9 @@ export function pose(q, out = V) {
 	}
 	const y = q.hip ?? .08 - low;
 	for (const i of [HIL, HIR, KNL, KNR, FOL, FOR]) out[i * 3 + 1] += y;
-	const nx = sway + ux * .58, ny = y + uy * .58, nz = uz * .58, cx = nx - ux * .08, cy = ny - uy * .08, cz = nz - uz * .08;
+	// The back curves rather than tipping like a plank
+	const half = lean * .55, wx = sway - sr * Math.cos(half) * .24, wy = y + Math.cos(half) * cr * .24, wz = Math.sin(half) * .24; put(out, WAIST, wx, wy, wz);
+	const nx = wx + ux * .34, ny = wy + uy * .34, nz = wz + uz * .34, cx = nx - ux * .08, cy = ny - uy * .08, cz = nz - uz * .08;
 	put(out, NECK, nx, ny, nz);
 	const p = q.headPitch ?? 0, hl = lean * .55 + p; put(out, HEAD, nx + ux * .2, ny + Math.cos(hl) * .2, nz + Math.sin(hl) * .2);
 	for (const s of [0, 1]) {
@@ -188,7 +191,7 @@ function writeBone(buf, o, b, R, p, i, size) {
 }
 const mid = new Float64Array(3);
 function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, up = 1 }) {
-	const { at, up: u } = torso(p), hips = frameOf(sub(p, HIL, HIR), u), chest = frameOf(sub(p, SHL, SHR), u.slice()), down = chest[1].map((n) => -n);
+	const { at } = torso(p), hips = frameOf(sub(p, HIL, HIR), [p[WAIST * 3] - at[0], p[WAIST * 3 + 1] - at[1], p[WAIST * 3 + 2] - at[2]]), chest = frameOf(sub(p, SHL, SHR), sub(p, NECK, WAIST)), down = chest[1].map((n) => -n);
 	mid.set(at); writeBone(buf, o, B.HIPS, hips, mid, 0, size);
 	mid.set([(p[SHL * 3] + p[SHR * 3]) / 2, (p[SHL * 3 + 1] + p[SHR * 3 + 1]) / 2, (p[SHL * 3 + 2] + p[SHR * 3 + 2]) / 2]); writeBone(buf, o, B.CHEST, chest, mid, 0, size);
 	let h = frameOf(chest[0], sub(p, HEAD, NECK)); if (headYaw) h = turnY(h, headYaw); if (headNod) h = turnX(h, headNod);
@@ -216,14 +219,22 @@ export class Figures {
 			vec4 bodyAt(int x){return texelFetch(uBody,ivec2(x,int(who+.5)),0);}
 			vec3 onBone(vec4 p,float b){int x=${INFO}+int(b+.5)*3;return vec3(dot(bodyAt(x),p),dot(bodyAt(x+1),p),dot(bodyAt(x+2),p));}
 			vec3 skinned(vec3 p,float w){vec4 q=vec4(p,w);vec3 a=onBone(q,bone.x);return bone.z<.002?a:mix(a,onBone(q,bone.y),bone.z);}
-			vec3 fleshed(vec3 p,vec3 n){int has=int(part.y+.5);if(has>0&&((int(bodyAt(0).w+.5)>>has)&1)==0)return vec3(0.,1.,0.);return p+n*vec3(1.,.25,1.)*part.z*bodyAt(1).w*.075;}\n`;
+			vec3 fleshed(vec3 p,vec3 n){int has=int(part.y+.5);if(has>0&&((int(bodyAt(0).w+.5)>>has)&1)==0)return vec3(0.,1.,0.);
+				// Rubber face: the whole head swells, eyes on stalks, eyebrows gone, jaw on the chest
+				float Y=bodyAt(4).w;if(int(part.x+.5)==6&&p.y<1.69&&bone.x>1.5&&bone.x<2.5){vec3 c=vec3(0.,1.655,.085);p=c+(p-c)*Y;p.y-=.030*Y;}if(Y>.01){int s=int(part.x+.5);bool hd=bone.x>1.5&&bone.x<2.5;
+					if(s==8&&has==0){vec3 c=hd?vec3(0.,1.643,.08):vec3(0.,1.655,.30);p=c+(p-c)*vec3(1.+.75*Y,1.+4.6*Y,1.-.35*Y);p+=vec3(0.,-.004,.012)*Y;}
+					else if(hd&&(s==6||s==7)&&p.z>.07&&p.y>1.70&&p.y<1.75){vec3 c=vec3(p.x<0.?-.035:.035,1.722,.09);p=c+(p-c)*(1.+(s==6?1.15:.5)*Y);p+=vec3(0.,.010,s==6?.012:.026)*Y;}
+					else if(hd&&s==3&&has==0)p+=vec3(0.,.034,.006)*Y;
+					else if(hd&&s!=6&&p.z>0.)p.y-=.062*Y*smoothstep(1.665,1.615,p.y);
+					if(hd){vec3 c=vec3(0.,1.56,0.);p=c+(p-c)*(1.+.45*Y);}}
+				return p+n*vec3(1.,.25,1.)*part.z*bodyAt(1).w*.075;}\n`;
 		const patch = (m, look) => {
 			m.onBeforeCompile = (s) => {
 				Object.assign(s.uniforms, shared, { uBody });
 				s.vertexShader = head + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
 					.replace('#include <begin_vertex>', `vec3 transformed=skinned(fleshed(position,normal),1.);${look ? `
 						float S=part.x;int k=int(S+.5);vC=k<6?bodyAt(k).rgb:k==6?vec3(.80):k==7?vec3(.018):k==10?vec3(.75,.52,.14):vec3(.018,.028,.062);
-						float seed=bodyAt(3).w;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):bodyAt(2).rgb*vec3(.72,.42,.40);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
+						float seed=bodyAt(3).w;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):mix(bodyAt(2).rgb*vec3(.72,.42,.40),vec3(.012,.001,.002),bodyAt(4).w);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
 						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);` : ''}`);
 				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;uniform float uTime,uNight;${NOISE}${TOGETHER}` + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC;
 					// Cloth: stripes, checks and knits, and creases that gather where it bends
@@ -271,7 +282,7 @@ export class Figures {
 
 	// Draws whoever can be seen. extras: how the head and toes are held
 	begin() { for (const g of this.groups) g.n = 0; }
-	show(f, extras) { bones(this.data, f.at, f.p, extras); f.g.who.array[f.g.n++] = f.row; }
+	show(f, extras) { this.data[f.at + 19] = f.yell ?? 0; bones(this.data, f.at, f.p, extras); f.g.who.array[f.g.n++] = f.row; }
 	end() {
 		for (const g of this.groups) for (const m of [g.mesh, g.ghost]) if (m) { m.count = g.n; m.visible = g.n > 0; }
 		for (const g of this.groups) g.who.needsUpdate = true;
