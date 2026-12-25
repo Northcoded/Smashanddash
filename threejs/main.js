@@ -77,7 +77,7 @@ const skidMat = new THREE.MeshStandardMaterial({
 const skids = [];
 
 function addSkid(car, localX) {
-	const local = new THREE.Vector3(localX, -0.25, 1.4);   // under the rear wheel, car frame
+	const local = new THREE.Vector3(localX, -0.17, 1.4);   // under the rear wheel, car frame
 	const world = car.group.localToWorld(local);
 	const len = Math.max(0.6, car.horizontalSpeed() * 0.1);
 	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, len), skidMat);
