@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Smash and Dash: city block</title>
+	<style>
+		html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0d14; color: #f2ede2; font: 700 18px "Arial Narrow", "Roboto Condensed", Arial, sans-serif; letter-spacing: .04em; }
+		canvas { display: block; }
+		#hud > * { position: fixed; pointer-events: none; text-shadow: 0 2px 6px #000b; }
+		#cash { top: 18px; right: 26px; font-size: 40px; color: #8fe39a; }
+		#bag { top: 64px; right: 28px; font-size: 20px; color: #ffc93c; }
+		#goal { top: 20px; left: 0; right: 0; text-align: center; font-size: 24px; }
+		#goal.bad { color: #ff5a48; }
+		#way { top: 54px; left: 50%; width: 80px; margin-left: -40px; text-align: center; transition: opacity .2s; }
+		#arrow { display: block; margin: 0 auto; width: 34px; height: 34px; }
+		#toast { top: 26%; left: 0; right: 0; text-align: center; font-size: 42px; opacity: 0; }
+		#toast.bad { color: #ff5a48; }
+		#toast.show { animation: toast 1.9s forwards; }
+		@keyframes toast { 0% { opacity: 0; transform: translateY(12px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+		#keys { left: 24px; bottom: 18px; font-size: 14px; opacity: .75; }
+		#fps { right: 26px; bottom: 18px; font-size: 14px; opacity: .75; }
+		#fade { position: fixed; inset: 0; background: #06080d; opacity: 0; pointer-events: none; transition: opacity .55s; display: grid; place-content: center; text-align: center; }
+		#fade.on { opacity: 1; }
+		#cardA { font-size: 54px; } #cardB { font-size: 24px; color: #ffc93c; margin-top: 10px; }
+		#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #06080d; font-size: 24px; z-index: 9; }
+	</style>
+	<script type="importmap">
+{
+		"imports": {
+			"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+			"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+			"@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs",
+			"three.quarks": "https://cdn.jsdelivr.net/npm/three.quarks@0.16.0/dist/three.quarks.esm.js",
+			"quarks.core": "https://cdn.jsdelivr.net/npm/quarks.core@0.16.0/dist/quarks.core.esm.js"
+		}
+	}
+	</script>
+</head>
+<body>
+	<div id="loading">Building the block...</div>
+	<div id="hud">
+		<div id="goal"></div>
+		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span></div>
+		<div id="cash"></div><div id="bag"></div><div id="toast"></div>
+		<div id="keys">WASD or arrows: drive &nbsp; Space: handbrake &nbsp; T: change the light &nbsp; R: restart</div>
+		<div id="fps"></div>
+	</div>
+	<div id="fade"><div id="cardA"></div><div id="cardB"></div></div>
+	<script type="module" src="block.js"></script>
+</body>
+</html>
