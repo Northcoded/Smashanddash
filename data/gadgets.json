@@ -1,0 +1,9 @@
+{
+  "gadgets": [
+    { "id": "oil", "name": "Oil Slick", "price": 500, "uses": 3, "text": "Cops spin out" },
+    { "id": "nails", "name": "Box of Nails", "price": 1000, "uses": 2, "text": "Blown tyres, slow cops" },
+    { "id": "donuts", "name": "Donuts", "price": 1800, "uses": 2, "text": "They can't help themselves" },
+    { "id": "piano", "name": "Grand Piano", "price": 3000, "uses": 2, "text": "Hard to swerve around" },
+    { "id": "castle", "name": "Bouncy Castle", "price": 4500, "uses": 1, "text": "Up they go" }
+  ]
+}

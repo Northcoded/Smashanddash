@@ -2,7 +2,7 @@
 // thrown out or robbing, it pulls back and up until the car and everyone outside fit in frame.
 import * as THREE from 'three';
 
-const CHASE = { back: 25, up: 16, ahead: 12 };
+const CHASE = { back: 22, up: 15.5, ahead: 10 };
 const WIDE = { back: 15, up: 20, perSpread: 1.35, maxSpread: 45 };
 const PULL_BACK_SPEED = 2.6;   // per second
 const RETURN_SPEED = 1.5;
@@ -21,14 +21,15 @@ export class ChaseCamera {
 	shake(power) { this.jolt = Math.min(1.4, Math.max(this.jolt ?? 0, power)); }
 
 	// close: a tighter view for robbing on foot.
-	update(dt, car, outside, close = false) {
+	// face: a fixed way to look, instead of following the car round.
+	update(dt, car, outside, close = false, face = null) {
 		const carPos = car.group.position;
 		const out = outside.length > 0;
 		this.wide += ((out ? 1 : 0) - this.wide) * (1 - Math.exp(-(out ? PULL_BACK_SPEED : RETURN_SPEED) * dt));
 
 		// Turn with the car, slower when pulled back so the view stays calm.
 		const turn = 1 - Math.exp(-(out ? 0.6 : 3.2) * dt);
-		this.dir.lerp(car.forward(), turn).setY(0);
+		this.dir.lerp(face ?? car.forward(), face ? 1 - Math.exp(-3 * dt) : turn).setY(0);
 		if (this.dir.lengthSq() < 0.01) this.dir.copy(car.forward());
 		this.dir.normalize();
 

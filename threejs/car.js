@@ -8,9 +8,9 @@ import { GROUP, interactionGroups } from './groups.js';
 
 export const CAR = {
 	mass: 1200,
-	engineAccel: 22,   // m/s² under throttle
-	brakeDecel: 30,    // m/s² under brake
-	maxSpeed: 32,      // m/s
+	engineAccel: 14,   // m/s² under throttle
+	brakeDecel: 27,    // m/s² under brake
+	maxSpeed: 23,      // m/s
 	maxReverse: 10,    // m/s
 	steerRate: 2.2,    // rad/s at full steer
 	grip: 14,          // sideways grip, per second
@@ -161,6 +161,20 @@ export class Car {
 		});
 	}
 
+	// Out of play: parked far below the map, touching nothing. (Switching the body off mid-crash
+	// can bring the physics engine down.)
+	stash() {
+		this.collider.setCollisionGroups(0);
+		this.body.setGravityScale(0, true);
+		this.body.resetForces(true);
+		this.place(Math.random() * 30, Math.random() * 30, 0, -60);
+	}
+
+	unstash() {
+		this.collider.setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS));
+		this.body.setGravityScale(1, true);
+	}
+
 	// Puts the car somewhere, at rest. A yaw of 0 faces -Z.
 	place(x, z, yaw, y = 0.3) {
 		this.body.setTranslation({ x, y, z }, true);
@@ -212,7 +226,7 @@ export class Car {
 		const hit = this.world.castRay(ray, this.tune.groundRayLength, true, undefined, undefined, this.collider);
 		this.grounded = hit !== null;
 
-		if (this.grounded) {
+		if (this.grounded && !(this.slip > 0)) {
 			// Throttle, brake, and reverse.
 			let accel = 0;
 			if (input.up && fs < this.tune.maxSpeed) accel += this.tune.engineAccel;
@@ -224,12 +238,29 @@ export class Car {
 		}
 
 		// Sideways grip pulls the car back in line. The handbrake drops it so the car slides.
-		const grip = input.handbrake ? this.tune.driftGrip : this.tune.grip;
+		this.slip = Math.max(0, (this.slip ?? 0) - dt);
+		const grip = this.slip > 0 ? 0.25 : input.handbrake ? this.tune.driftGrip : this.tune.grip;
 		this.body.addForce({ x: -latX * grip * mass, y: 0, z: -latZ * grip * mass }, true);
 
 		// Steering sets the turn rate directly, and only matters while moving.
-		const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+		let steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+		if (!this.police) {
+			// Turning hard scrubs off speed, so a corner taken flat out still works.
+			const over = Math.max(0, fs - 11.5) * Math.abs(this.wheel ?? 0);
+			if (this.grounded) this.body.addForce({ x: -fwd.x * over * 3.2 * mass, y: 0, z: -fwd.z * over * 3.2 * mass }, true);
+			// The wheel takes a moment to turn, and turns less the faster you go. The handbrake swings the tail.
+			const easing = steer ? 5.5 : 9;
+			this.wheel = (this.wheel ?? 0) + Math.max(-easing * dt, Math.min(easing * dt, steer - (this.wheel ?? 0)));
+			const pace = Math.max(0, Math.min(1, (Math.abs(fs) - 7) / 16));
+			const rate = (2.5 - 0.75 * pace) * (input.handbrake ? 1.55 : 1);
+			// Hands off the keys, the car settles back along the road.
+			const settle = !steer && !input.handbrake && fs > 5 ? this.assist?.(this, fwd) ?? 0 : 0;
+			if (this.slip > 0) { this.body.setAngvel({ x: 0, y: this.spin, z: 0 }, true); return; }
+			this.body.setAngvel({ x: 0, y: this.wheel * rate * Math.max(-1, Math.min(1, fs / 6)) + settle, z: 0 }, true);
+			return;
+		}
 		const turnScale = Math.max(-1, Math.min(1, fs / 6));
+		if (this.slip > 0) { this.body.setAngvel({ x: 0, y: this.spin, z: 0 }, true); return; }
 		this.body.setAngvel({ x: 0, y: steer * this.tune.steerRate * turnScale, z: 0 }, true);
 	}
 }

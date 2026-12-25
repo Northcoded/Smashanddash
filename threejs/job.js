@@ -4,21 +4,35 @@ import * as THREE from 'three';
 import { STATE } from './crew.js';
 
 const RUN = { player: 6.2, crew: 4 };
-const CARRY = { player: 3, crew: 2 };     // bundles in hand
-const GRAB_TIME = { player: 0.3, crew: 0.9 };
+const CARRY = { player: 3, crew: 1 };     // bundles in hand
+const GRAB_TIME = { player: 0.22, crew: 1.3 };
+const HOP_IN = { near: 5, slow: 11, hear: 28 };   // crew run to the car, and jump in if it's slow enough
 const NEAR_CAR = 3.6;
 const ALARM_AFTER = 7;                    // seconds the clerk needs alone
 const GUARD_RANGE = 3.4;
-const BUST = { range: 8, slow: 4, time: 5 };
-const ESCAPE = { fromCops: 60, time: 4 };
+const NAMES = ['The driver', 'The mechanic', 'The lookout', 'The gunner'];
+const WRECK_PAY = 100;
+const FREE = { crew: 1.7, mash: 0.2, self: 0.055, fade: 0.12 };   // seconds for crew to break cuffs, share per key press
+const BUST = { range: 8, slow: 3, time: 6.5 };
+const ESCAPE = { fromCops: 48, time: 4 };
 const PHONED_IN = 45;                     // metres from the store before someone calls the cops anyway
 
 export class Job {
-	constructor({ scene, def, starRules, station, car, crew, cops, hud, onReset }) {
-		Object.assign(this, { scene, def, starRules, station, car, crew, cops, hud, onReset });
+	constructor({ scene, def, station, car, crew, cops, hud, save, gadgets, wreck }) {
+		Object.assign(this, { scene, def, station, car, crew, cops, hud, save, gadgets, wreck });
 		this.me = crew[0];
 		this.bundleValue = 25;
-		this.people = crew.map((c) => ({ c, mine: c === this.me, pos: new THREE.Vector3(), yaw: 0, hands: [], wait: 0, spot: null }));
+		this.people = crew.map((c) => ({ c, mine: c === this.me, pos: new THREE.Vector3(), yaw: 0, hands: [], wait: 0, spot: null, cuffed: null, jailed: false, free: 0, safe: 0 }));
+		cops.people = this.people;
+		cops.onCuff = (p) => hud.toast(p.mine ? "You're cuffed! Mash E" : `${this._name(p)} is being arrested!`, true);
+		cops.onSpill = () => hud.toast('Prisoner loose! Go get them');
+		cops.onBackup = () => hud.toast('Backup has arrived', true);
+		cops.onJail = (p) => this._lost(p);
+		cops.onWreck = () => {
+			this.wrecks++;
+			hud.toast(cops.remaining ? 'Cop wrecked!' : 'All cops wrecked!');
+			gadgets.reward();
+		};
 		const cash = new THREE.MeshStandardMaterial({ color: 0x4fc46a, emissive: 0x2c8f45, emissiveIntensity: 0.5, roughness: 0.7 });
 		const band = new THREE.MeshStandardMaterial({ color: 0xfff3cf });
 		const wad = new THREE.BoxGeometry(0.46, 0.17, 0.27), strip = new THREE.BoxGeometry(0.13, 0.18, 0.28);
@@ -53,7 +67,11 @@ export class Job {
 				this.bundles.push(b);
 			}
 		}
-		for (const p of this.people) { p.hands = []; p.spot = null; p.wait = 0; }
+		for (const p of this.people) Object.assign(p, { hands: [], spot: null, wait: 0, cuffed: null, jailed: false, free: 0, safe: 0, mine: p === this.people[0] });
+		this.me = this.people[0].c;
+		this.wrecks = 0;
+		this.gadgets.reset();
+		this.tossed = [];
 		this.phase = 'arrive';
 		this.bag = 0;
 		this.robTime = 0;
@@ -72,11 +90,46 @@ export class Job {
 	}
 
 	get full() { return this.bag >= this.def.bag_limit; }
+	get my() { return this.people.find((p) => p.mine); }
+	_name(p) { return NAMES[this.people.indexOf(p)]; }
+
+	// Someone's been locked up. If it was you, you carry on as whoever's left.
+	_lost(p) {
+		for (const b of p.hands) b.visible = false;
+		p.hands = [];
+		const next = this.people.find((q) => !q.jailed && q.c.state === STATE.HELD) ?? this.people.find((q) => !q.jailed);
+		if (p.mine && next) {
+			p.mine = false;
+			next.mine = true;
+			this.me = next.c;
+			this.hud.toast(`Taken away! You're now ${this._name(next).toLowerCase()}`, true);
+		} else this.hud.toast(`${this._name(p)} is gone. Wreck that car to get them back`, true);
+	}
+
+	// G: from the car, pull in the nearest person outside, cuffed or not.
+	grab() {
+		if (this.phase !== 'escape' || this.me.state !== STATE.HELD) return;
+		for (const p of this.people) {
+			const cuffed = p.cuffed;
+			if (!p.jailed && p.c.tryGrab(this.car)) { if (cuffed) this.cops.free(p); return; }
+		}
+	}
+
 	get onFoot() { return this.me.state === STATE.WALKING; }
 	get robbing() { return this.phase === 'rob'; }
 
 	// E: jump out at the store, or get back in.
 	action() {
+		if (this.phase === 'rob' || this.phase === 'escape') {
+			// Break someone's cuffs, or fight your own.
+			const me = this.my;
+			if (me.cuffed) return this._pry(me, FREE.self);
+			if (this.onFoot) {
+				const mate = this.people.find((p) => p !== me && p.cuffed && p.pos.distanceTo(me.pos) < 2.4);
+				if (mate) return this._pry(mate, FREE.mash);
+			}
+		}
+		if (this.phase === 'escape' && this.onFoot && this._toCar(this.my) < NEAR_CAR) return this.me.stepIn();
 		if (this.phase === 'arrive') {
 			const at = this.station.toLocal(this.car.group.position);
 			if (this.car.horizontalSpeed() > 3 || !this.station.canPark(at) || this.crew.some((c) => c.isOut)) return;
@@ -91,12 +144,43 @@ export class Job {
 			});
 			this.hud.toast('Go, go, go!');
 		} else if (this.phase === 'rob' && this.onFoot) {
-			const me = this.people[0];
+			const me = this.my;
 			if (this._toCar(me) > NEAR_CAR || this.robTime < 1.5) return;
 			this._empty(me);
 			this.me.stepIn();
 			this.leaving = true;
 			this.hud.toast('Everybody in!');
+		}
+	}
+
+	_pry(p, share) {
+		p.free += share;
+		if (p.free >= 1) { this.cops.free(p); this.hud.toast(p.mine ? 'Broke free!' : `${this._name(p)} is free!`); }
+	}
+
+	// Crew run to anyone being arrested nearby. Returns true if they're busy with that.
+	_rescue(p, dt) {
+		const mate = this.people.filter((q) => q !== p && q.cuffed && q.pos.distanceTo(p.pos) < 30).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0];
+		if (!mate) return false;
+		if (p.pos.distanceTo(mate.pos) > 1.5) this._run(p, mate.pos, RUN.crew * 1.25, dt);
+		else { p.moving = false; this._pry(mate, dt / FREE.crew); }
+		return true;
+	}
+
+	_steer(p, input, ahead, dt) {
+		const f = (input.up ? 1 : 0) - (input.down ? 1 : 0), s = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+		this._move(p, ahead.x * f - ahead.z * s, ahead.z * f + ahead.x * s, RUN.player, dt);
+	}
+
+	// Where everyone is, and getting back on their feet after a tumble.
+	_track(dt) {
+		for (const p of this.people) {
+			p.safe = Math.max(0, p.safe - dt);
+			if (p.cuffed) p.free = Math.max(0, p.free - FREE.fade * dt);
+			if (!p.c.isOut || p.c.state === STATE.WALKING) continue;
+			const t = p.c.torsoBody.translation();
+			p.pos.set(t.x, 0, t.z);
+			if (p.c.state === STATE.STANDING) p.c.stepOut();
 		}
 	}
 
@@ -107,8 +191,9 @@ export class Job {
 	// Hands into the bag.
 	_empty(p) {
 		for (const b of p.hands) {
+			// Tossed into the car
+			this.tossed.push({ b, from: b.position.clone(), u: -0.12 * this.tossed.length });
 			this.bag = Math.min(this.def.bag_limit, this.bag + this.bundleValue);
-			b.visible = false;
 		}
 		if (p.hands.length) this.hud.pop(`+$${p.hands.length * this.bundleValue}`);
 		p.hands = [];
@@ -136,12 +221,45 @@ export class Job {
 			}
 		}
 		p.pos.copy(this.station.toWorld(l));
+		// Buildings that are still standing
+		const atStore = p.pos.distanceTo(this.station.toWorld(this.station.clerk)) < 24;
+		if (!atStore) for (const o of this.wreck.near(p.pos, 2)) {
+			if (o.prop || o.crop || o.cells) continue;
+			const { min, max } = o.bounds, x = p.pos.x, z = p.pos.z;
+			if (x < min.x - r || x > max.x + r || z < min.z - r || z > max.z + r) continue;
+			const out = [[x - min.x + r, -1, 0], [max.x + r - x, 1, 0], [z - min.z + r, 0, -1], [max.z + r - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+			p.pos.x += out[1] * out[0];
+			p.pos.z += out[2] * out[0];
+		}
 		// The car, as a box.
 		const c = this.car.group.worldToLocal(p.pos.clone());
 		if (Math.abs(c.x) < 1.3 && Math.abs(c.z) < 2.25) {
 			if (1.3 - Math.abs(c.x) < 2.25 - Math.abs(c.z)) c.x = Math.sign(c.x || 1) * 1.3; else c.z = Math.sign(c.z || 1) * 2.25;
 			p.pos.copy(this.car.group.localToWorld(c)).setY(0);
 		}
+	}
+
+	// Runs to a point on the ground, going round the car rather than into it.
+	_run(p, to, speed, dt) {
+		const a = this.car.group.worldToLocal(p.pos.clone()), b = this.car.group.worldToLocal(to.clone().setY(0));
+		let aim = to;
+		// Does the straight line cross the car?
+		let t0 = 0, t1 = 1;
+		for (const [s, e, h] of [[a.x, b.x, 1.32], [a.z, b.z, 2.27]]) {
+			const d = e - s;
+			if (Math.abs(d) < 1e-4) { if (Math.abs(s) > h) t1 = -1; continue; }
+			const u = (-h - s) / d, v = (h - s) / d;
+			t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+		}
+		if (t0 < t1 && Math.hypot(b.x, b.z) > 1.5) {
+			// Head for whichever corner makes the shorter way round, then along to the next.
+			const corners = [[-1.75, -2.7], [1.75, -2.7], [1.75, 2.7], [-1.75, 2.7]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+			const clear = corners.filter((c) => Math.abs(a.x) > 1.3 ? Math.sign(c.x) === Math.sign(a.x) : Math.sign(c.z) === Math.sign(a.z));
+			clear.sort((c, d) => c.distanceTo(a) + c.distanceTo(b) - d.distanceTo(a) - d.distanceTo(b));
+			const next = clear.find((c) => c.distanceTo(new THREE.Vector3(a.x, 0, a.z)) > 0.3) ?? clear[0];
+			aim = this.car.group.localToWorld(next.clone());
+		}
+		this._move(p, aim.x - p.pos.x, aim.z - p.pos.z, speed, dt);
 	}
 
 	// Walks toward a spot in the station, using the door when it's on the other side of the glass.
@@ -157,7 +275,7 @@ export class Job {
 			next = { x: aisle.x, z: Math.abs(here.x - aisle.x) > 0.35 ? here.z : goal.z };
 		}
 		const a = this.station.toWorld(next);
-		this._move(p, a.x - p.pos.x, a.z - p.pos.z, speed, dt);
+		this._run(p, a, speed, dt);
 	}
 
 	_grabFrom(p, dt) {
@@ -200,19 +318,16 @@ export class Job {
 	update(dt, input, ahead) {
 		const carPos = this.car.group.position;
 
+		if (this.phase === 'rob' || this.phase === 'escape') this._track(dt);
+
 		if (this.phase === 'rob') {
 			this.robTime += dt;
 			for (const p of this.people) {
-				if (p.c.state === STATE.STANDING) {
-					// Knocked down mid-robbery, back on their feet.
-					const t = p.c.torsoBody.translation();
-					p.pos.set(t.x, 0, t.z);
-					p.c.stepOut();
-				}
 				if (p.c.state !== STATE.WALKING) continue;
+				if (p.cuffed) { p.c.walk(p.pos, p.yaw, p.cuffed.act === 'drag', false, dt, true); continue; }
+				if (!p.mine && this._rescue(p, dt)) { p.c.walk(p.pos, p.yaw, p.moving, p.hands.length > 0, dt); continue; }
 				if (p.mine) {
-					const f = (input.up ? 1 : 0) - (input.down ? 1 : 0), s = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-					this._move(p, ahead.x * f - ahead.z * s, ahead.z * f + ahead.x * s, RUN.player, dt);
+					this._steer(p, input, ahead, dt);
 					if (p.hands.length && this._toCar(p) < NEAR_CAR - 0.6) this._empty(p);
 				} else this._crewMember(p, dt);
 				if (p.c.state === STATE.WALKING) this._grabFrom(p, dt);
@@ -246,17 +361,31 @@ export class Job {
 				if (this.timeLeft <= 0 || gone) {
 					this.timeLeft = 0;
 					const chase = this.car.horizontalSpeed() > 10;
-					this.cops.arrive(carPos, this.car.forward(), chase ? 7 : 13, chase ? 26 : 0);
+					this.cops.arrive(carPos, this.car.forward(), chase ? 6 : 13, chase ? 19 : 0);
 					this.hud.toast(gone ? 'Someone called the cops!' : 'Cops are here!', true);
 				}
 			}
-			const gap = this.cops.nearest(this.onFoot ? this.people[0].pos : carPos);
-			const caught = gap < BUST.range && (this.onFoot || this.car.horizontalSpeed() < BUST.slow);
+			// In the car, a cop pinning you is a bust. On foot, they have to arrest you.
+			const caught = this.me.state === STATE.HELD && this.cops.nearest(carPos, true) < BUST.range && this.car.horizontalSpeed() < BUST.slow;
 			this.bust = Math.max(0, this.bust + (caught ? dt : -dt * 0.8));
-			if (this.bust >= BUST.time) return this._finish(false);
+			if (this.bust >= BUST.time || this.people.every((p) => p.jailed)) return this._finish(false);
 		}
 
 		if (this.phase === 'escape') {
+			for (const p of this.people) {
+				if (p.c.state !== STATE.WALKING) continue;
+				p.moving = false;
+				if (p.cuffed) { p.c.walk(p.pos, p.yaw, p.cuffed.act === 'drag', false, dt, true); continue; }
+				if (p.mine) this._steer(p, input, ahead, dt);
+				else if (!this._rescue(p, dt)) {
+					// Leg it to the car, and dive in once it's slow enough.
+					const gap = this._toCar(p);
+					if (gap < HOP_IN.near && this.car.horizontalSpeed() < HOP_IN.slow && this.car.group.position.y < 1) { p.c.stepIn(); this.hud.pop(`${this._name(p)} is in`); continue; }
+					if (gap < HOP_IN.hear) this._move(p, carPos.x - p.pos.x, carPos.z - p.pos.z, RUN.crew * 1.2, dt);
+					else p.yaw = Math.atan2(carPos.x - p.pos.x, carPos.z - p.pos.z);
+				}
+				p.c.walk(p.pos, p.yaw, p.moving, false, dt);
+			}
 			const away = this.cops.active && this.cops.nearest(carPos) > ESCAPE.fromCops;
 			this.allIn = !this.crew.some((c) => c.isOut);
 			this.clear = away && this.allIn ? this.clear + dt : Math.max(0, this.clear - dt * 2);
@@ -272,10 +401,22 @@ export class Job {
 		const got = bonuses.filter((b) => b.met);
 		// One star to escape, one more for a bonus, three for all of them. An empty bag earns nothing.
 		const stars = !escaped || !this.bag ? 0 : got.length === bonuses.length ? 3 : got.length ? 2 : 1;
+		const lost = this.people.filter((p) => p.jailed).length;
 		const pay = escaped ? Math.round(this.def.base_payout * (this.bag / this.def.bag_limit)) : 0;
-		const total = pay + (stars ? got.reduce((n, b) => n + b.bonus_cash, 0) : 0);
+		// Anyone locked up takes their quarter with them.
+		const cut = Math.round(pay * lost / this.people.length), wrecks = this.wrecks * WRECK_PAY;
+		const total = pay - cut + wrecks + (stars ? got.reduce((n, b) => n + b.bonus_cash, 0) : 0);
+		const best = this.save.finish(this.def.id, stars, total);
 		this.last = { escaped, stars, total, bag: this.bag };
-		this.hud.result({ escaped, stars, pay, total, bonuses, bag: this.bag, limit: this.def.bag_limit });
+		this.hud.result({ escaped, stars, pay, total, bonuses, bag: this.bag, limit: this.def.bag_limit, lost, cut, wrecks, wrecked: this.wrecks, best });
+		this.hud.garage(this.gadgets.defs, this.save);
+	}
+
+	// Number keys or a click in the garage.
+	buy(n) {
+		const g = this.gadgets.defs[n];
+		if (this.phase !== 'result' || !g) return;
+		if (this.save.buy(g)) this.hud.garage(this.gadgets.defs, this.save, g.id);
 	}
 
 	draw(dt) {
@@ -289,6 +430,15 @@ export class Job {
 				b.rotation.y = p.yaw;
 			});
 		}
+		this.tossed = this.tossed.filter((t) => {
+			t.u += dt / 0.4;
+			const u = Math.max(0, t.u), to = this.car.group.position.clone().setY(1);
+			t.b.position.lerpVectors(t.from, to, Math.min(1, u)).y += Math.sin(Math.min(1, u) * Math.PI) * 1.8;
+			t.b.rotation.y += dt * 9;
+			if (u < 1) return true;
+			t.b.visible = false;
+			return false;
+		});
 		const clerk = this.station.toWorld(this.station.clerk);
 		const reaching = this.phase === 'rob' && !this.alarm && this.nerve > 1.5;
 		this.alert.visible = reaching;
@@ -297,17 +447,25 @@ export class Job {
 		let goal = '', prompt = '';
 		if (this.phase === 'arrive') {
 			const ok = this.station.canPark(this.station.toLocal(this.car.group.position));
-			goal = 'Pull in at the Quick Stop';
+			goal = 'Park on the yellow ring';
 			if (ok) prompt = this.car.horizontalSpeed() > 3 ? 'Stop the car' : 'Press E to rob the place';
 		} else if (this.phase === 'rob') {
-			goal = this.leaving ? 'Wait for the crew' : this.full ? 'Bag is full. Get back to the car' : 'Grab the cash and run it to the car';
-			if (this.onFoot && (this.bag || this.alarm) && this._toCar(this.people[0]) < NEAR_CAR) prompt = 'Press E to get in and go';
+			const n = this.onFoot ? this.my.hands.length : 0;
+			goal = this.leaving ? 'Wait for the crew' : this.full ? 'Bag is full! Get in the car' : n >= 3 ? 'Hands full! Run it to the car' : n ? 'Grab more, or run it to the car' : 'Run in and grab the green cash';
+			if (this.onFoot && (this.bag || this.alarm) && this._toCar(this.my) < NEAR_CAR) prompt = this.my.hands.length ? '' : 'Press E to leave with the cash';
 			else if (reaching) prompt = 'Get close to the clerk!';
 		} else if (this.phase === 'escape') {
-			goal = !this.allIn ? 'Go back for your crew. Press G next to them' : this.cops.active ? 'Lose the cops' : 'Get clear of the store';
+			goal = this.onFoot ? 'Get back to the car' : !this.allIn ? 'Slow down near your crew so they can jump in' : !this.cops.active ? 'Get clear of the store' : this.cops.remaining ? 'Lose the cops, or wreck them' : 'All clear';
+			if (this.onFoot && this._toCar(this.my) < NEAR_CAR) prompt = 'Press E to get in';
 		}
+		const me = this.my, playing = this.phase === 'rob' || this.phase === 'escape';
+		const held = !playing ? null : me.cuffed ? me : this.people.find((p) => p.cuffed && (p.pos.distanceTo(this.onFoot ? me.pos : this.car.group.position) < 9 || p.free > 0));
+		if (held === me) prompt = 'Mash E to break free!';
+		else if (held && this.onFoot) prompt = held.pos.distanceTo(me.pos) < 2.4 ? 'Mash E to free them!' : 'Run over and free them!';
+		else if (held && me.c.state === STATE.HELD && this.phase === 'escape') prompt = 'Press G close by to snatch them back';
 		this.hud.update({
-			phase: this.phase, goal, prompt, bag: this.bag, limit: this.def.bag_limit, copsHere: this.cops.active,
+			phase: this.phase, goal, prompt, bag: this.bag, limit: this.def.bag_limit, copsHere: this.cops.active, copsLeft: this.cops.remaining, free: held ? held.free : 0, held: !!held,
+			gadget: this.phase === 'escape' || this.phase === 'arrive' ? this.gadgets.current : null, left: this.gadgets.left,
 			time: this.phase === 'rob' || this.phase === 'escape' ? Math.max(0, this.timeLeft) : null,
 			nerve: this.phase === 'rob' && !this.alarm ? this.nerve / ALARM_AFTER : 0,
 			bust: this.bust / BUST.time, clear: this.clear / ESCAPE.time,

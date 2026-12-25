@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createPhysics } from './physics.js';
 import { buildTown, loadModel, START_POS, isRoad, TILE } from './map.js';
 import { Car } from './car.js';
-import { Crew } from './crew.js';
+import { Crew, STATE } from './crew.js';
 import { Effects } from './effects.js';
 import { ChaseCamera } from './camera.js';
 import { Look } from './look.js';
@@ -11,12 +11,16 @@ import { TIMES } from './presets.js';
 import { Cops } from './cops.js';
 import { Job } from './job.js';
 import { Hud } from './hud.js';
+import { Save } from './save.js';
+import { Gadgets } from './gadgets.js';
+import { Guide } from './guide.js';
 import { Wreckage } from './destruct.js';
 import { ROOFS, shared } from './materials.js';
 
 const STEP = 1 / 60;                 // fixed physics step, same as Godot's 60 Hz
-const CRASH_SPEED_DROP = 9.0;        // m/s lost within CRASH_WINDOW counts as a crash
-const CRASH_WINDOW = 6;              // physics steps, a tenth of a second. Full braking only loses 3 m/s in that.
+const BUMP = 8.5;                      // m/s lost within CRASH_WINDOW that shakes the car
+const THROW = 11.5;                  // m/s lost that starts throwing people out
+const CRASH_WINDOW = 18;             // physics steps, 0.3 seconds. Full braking only loses 8 m/s in that.
 const CRASH_COOLDOWN = 3.0;
 const SKID_INTERVAL = 0.05;
 const SKID_MAX = 1400;
@@ -75,11 +79,12 @@ world.timestep = STEP;
 const effects = new Effects(scene);
 const wreck = new Wreckage(scene, world, effects);
 wreck.palette = ROOFS;
-const [town, carModel, copModel, jobs] = await Promise.all([
+const [town, carModel, copModel, jobs, shop] = await Promise.all([
 	buildTown(scene, world, wreck),
 	loadModel('car-kit/sedan-sports'),
 	loadModel('car-kit/police'),
 	fetch('../data/jobs.json').then((r) => r.json()),
+	fetch('../data/gadgets.json').then((r) => r.json()),
 ]);
 look.ground = town.ground;
 look.onNight = town.onNight;
@@ -99,13 +104,30 @@ const crew = CREW_SEATS.map((s) => new Crew(scene, world, s.seat, s.shirt));
 
 car.sync();
 const chase = new ChaseCamera(camera, car);
-const cops = new Cops(scene, world, copModel, def.police.initial_units);
-const job = new Job({ scene, def, starRules: jobs.star_rules, station: town.station, car, crew, cops, hud: new Hud() });
+const cops = new Cops(scene, world, copModel, def.police.initial_units, { wreck, effects });
+const hud = new Hud(), save = new Save();
+const gadgets = new Gadgets({ scene, wreck, effects, car, cops, hud, save, defs: shop.gadgets });
+const job = new Job({ scene, def, station: town.station, car, crew, cops, hud, save, gadgets, wreck });
+hud.onBuy = (i) => job.buy(i);
 town.onLamp = (i, on) => look.lampOn(i, on);
-const cars = () => [car, ...(cops.active ? cops.units.map((u) => u.car) : [])];
+const cars = () => [car, ...(cops.active ? cops.units.filter((u) => u.alive).map((u) => u.car) : [])];
 let slow = 0;   // seconds of slow motion left
 wreck.onExplode = (at, radius) => { slow = Math.max(slow, 0.55); wreck.explode(at, radius, cars(), crew); };
 wreck.onShake = (power, at) => chase.shake(power * THREE.MathUtils.clamp(1.4 - at.distanceTo(car.group.position) / 50, 0, 1));
+const guide = new Guide(scene, job);
+
+// Road help: ease the car back in line with the street, and toward the middle of it.
+car.assist = (c, fwd) => {
+	const p = c.group.position, i = Math.round(p.x / TILE), j = Math.round(p.z / TILE);
+	if (!isRoad(i, j)) return 0;
+	const alongZ = Math.abs(fwd.z) > Math.abs(fwd.x), s = Math.sign(alongZ ? fwd.z : fwd.x);
+	if (!(alongZ ? isRoad(i, j + s) : isRoad(i + s, j))) return 0;
+	const off = alongZ ? (p.x - i * TILE) * s : -(p.z - j * TILE) * s;      // how far left of the middle
+	const turn = alongZ ? fwd.x * s : -fwd.z * s;                            // how far the nose points left
+	if (Math.abs(turn) > 0.5) return 0;
+	return -(turn * 3.2 + THREE.MathUtils.clamp(off * 0.22, -0.3, 0.3));
+};
+const INTO_STORE = new THREE.Vector3(1, 0, 0);
 const PARKED = { handbrake: true };
 
 function restart() {
@@ -117,6 +139,7 @@ function restart() {
 	car.place(START_POS.x, START_POS.z, Math.PI);
 	for (const c of crew) c.putBack(car);
 	recent.length = 0;
+	crashCooldown = bumpCooldown = 0;
 	chase.dir.copy(car.forward());
 	look.setTime(def.time_of_day);
 	job.reset();
@@ -131,10 +154,12 @@ window.addEventListener('keydown', (e) => {
 	if (e.repeat) return;
 	if (e.code === 'KeyE') job.action();
 	if (e.code === 'KeyR') restart();
-	if (e.code === GRAB_KEY && !job.robbing) {
-		for (const c of crew) {
-			if (c.tryGrab(car)) break;
-		}
+	if (e.code === GRAB_KEY) job.grab();
+	if (e.code === 'KeyF' && job.phase === 'escape' && job.me.state === STATE.HELD) gadgets.use();
+	if (e.code === 'KeyQ') gadgets.next();
+	if (job.phase === 'result') {
+		if (/^Digit[1-9]$/.test(e.code)) job.buy(Number(e.code[5]) - 1);
+		return;
 	}
 	if (e.code === 'KeyT') {
 		const names = Object.keys(TIMES);
@@ -155,6 +180,8 @@ window.addEventListener('resize', () => {
 // Crash and drift state
 const recent = [];   // the car's last few velocities, oldest first
 let crashCooldown = 0;
+let bumpCooldown = 0;
+let wedged = 0;
 let skidTimer = 0;
 let turf = 0;
 
@@ -171,13 +198,13 @@ function scatterParts(v) {
 	}
 }
 
-function crash() {
-	// Everyone who isn't belted in goes out the windows, carrying 40% of the car's speed.
+function crash(lost) {
+	// The harder the hit, the more people go out the windows. Belts keep you in.
 	const before = recent[0];
-	const carry = { x: before.x * 0.4, y: 0, z: before.z * 0.4 };
-	for (const c of crew) {
-		if (!c.belted && !c.isOut) c.launch(car, carry);
-	}
+	const carry = { x: before.x * 0.25, y: 0, z: before.z * 0.25 };
+	const loose = crew.filter((c) => !c.belted && c.state === STATE.HELD).sort(() => Math.random() - 0.5);
+	const count = Math.ceil((lost - THROW) / 3);
+	for (const c of loose.slice(0, count)) c.launch(car, carry);
 	effects.crashSparks(car.group.position);
 	chase.shake(0.9);
 	slow = 0.75;
@@ -190,8 +217,19 @@ function stepPhysics(dt) {
 	if (recent.length > CRASH_WINDOW) recent.shift();
 
 	// You drive unless you're on foot, waiting for the crew, or the job's over.
-	const driving = job.phase === 'arrive' || job.phase === 'escape';
-	car.update(driving ? input : PARKED, dt);
+	const driving = (job.phase === 'arrive' || job.phase === 'escape') && job.me.state === STATE.HELD;
+	car.update(driving ? input : job.phase === 'escape' ? {} : PARKED, dt);
+	gadgets.update(dt);
+
+	// Wedged against something? Keep your foot down and the car bursts free.
+	wedged = driving && (input.up || input.down) && car.horizontalSpeed() < 1.8 ? wedged + dt : 0;
+	if (wedged > 0.55) {
+		wedged = 0;
+		const f = car.forward().multiplyScalar(input.up ? 10.5 : -8.5);
+		car.body.setLinvel({ x: f.x, y: 0, z: f.z }, true);
+		effects.dust(car.group.position, 6, 1.4);
+		chase.shake(0.3);
+	}
 	cops.update(dt, car);
 	for (const c of crew) c.update(dt, car);
 	job.update(dt, input, chase.dir);
@@ -199,12 +237,20 @@ function stepPhysics(dt) {
 	world.step();
 	wreck.update(dt);
 	car.sync();
-	for (const u of cops.units) if (cops.active) u.car.sync();
+	for (const u of cops.units) if (u.alive) u.car.sync();
 
 	// Losing a lot of speed very quickly means a crash.
-	if (recent[0].speed - car.horizontalSpeed() > CRASH_SPEED_DROP && crashCooldown <= 0 && !job.robbing) {
-		crash();
-		crashCooldown = CRASH_COOLDOWN;
+	const lost = recent[0].speed - car.horizontalSpeed();
+	bumpCooldown -= dt;
+	if (!job.robbing) {
+		if (lost > THROW && crashCooldown <= 0) {
+			crash(lost);
+			crashCooldown = CRASH_COOLDOWN;
+		} else if (lost > BUMP && bumpCooldown <= 0) {
+			chase.shake(0.45);
+			effects.crashSparks(car.group.position);
+			bumpCooldown = 0.6;
+		}
 	}
 	crashCooldown -= dt;
 
@@ -254,19 +300,20 @@ function frame(real) {
 function draw(dt) {
 	shared.uTime.value += dt;
 	// Widen the view a little with speed.
-	const wide = 38 + 7 * Math.min(1, car.horizontalSpeed() / 32) ** 2;
+	const wide = 38 + 7 * Math.min(1, car.horizontalSpeed() / 23) ** 2;
 	camera.fov += (wide - camera.fov) * (1 - Math.exp(-3 * dt));
 	camera.updateProjectionMatrix();
 	for (const c of crew) c.syncVisual();
-	car.animate(dt, job.robbing ? {} : input, look.t.night);
+	car.animate(dt, job.me.state === STATE.HELD ? input : {}, look.t.night);
 	cops.draw(dt, look.t.night);
 	job.draw(dt);
+	guide.draw(dt);
 	effects.update(dt);
 	const outside = crew.filter((c) => c.isOut).map((c) => {
 		const t = c.torsoBody.translation();
 		return new THREE.Vector3(t.x, t.y, t.z);
 	});
-	chase.update(dt, car, outside, job.robbing);
+	chase.update(dt, car, outside, job.robbing || job.onFoot, job.robbing ? INTO_STORE : null);
 	// Barns squash out of the way like the rest of the town.
 	for (const b of town.barns) b.scale.y = THREE.MathUtils.lerp(0.3, 1, THREE.MathUtils.smoothstep(b.position.clone().sub(chase.focus).dot(chase.dir), -10, 6));
 	for (const m of town.cover) m.visible = m.boundingSphere.center.distanceTo(chase.focus) < 105 + m.boundingSphere.radius * 0.5;
@@ -276,6 +323,6 @@ function draw(dt) {
 animate();
 
 // Handy in the console for tuning, and used by automated checks.
-window.game = { car, crew, world, scene, renderer, stepPhysics, draw, frame, input, look, chase, job, cops, restart, wreck, effects };
+window.game = { car, crew, world, scene, renderer, stepPhysics, draw, frame, input, look, chase, job, cops, restart, wreck, effects, gadgets, save };
 
 document.getElementById('loading')?.remove();

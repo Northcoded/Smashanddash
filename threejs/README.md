@@ -40,7 +40,7 @@ If it runs slowly, add `?q=low` to the address. That turns off road reflections,
 2. You run one person. The other three grab cash on their own. Walk over cash to pick it up (up to three bundles), and run it to the car.
 3. If nobody is near the clerk for 7 seconds, they hit the alarm and the cops come sooner.
 4. Get in with E. The rest of the crew run back.
-5. There's always a chase. The cops can keep up for the first 20 seconds, then you can shake them. Stay slow next to one for 5 seconds and you're busted.
+5. There's always a chase. The cops can keep up for the first 13 seconds or so, then you can shake them.
 6. Stars follow `star_rules` in `../data/jobs.json`: one for escaping, two with a bonus, three with every bonus.
 
 Everyone gets back in unbuckled.
@@ -63,12 +63,15 @@ Everyone gets back in unbuckled.
 - Gas pumps explode, and take most things nearby with them.
 - Restarting the job (R) rebuilds the town.
 
-## Next: arrests and gadgets
+## Cops, arrests and gadgets
 
-- When you crash and someone is thrown out, a cop gets out and cuffs them. Another player has to break them free before they're dragged to the police car.
-- Anyone put in a police car is gone for the job, unless that car crashes. Then they fly out and can be picked up.
-- The aim is to get rid of the cops. You earn things to throw out of the car: oil slicks first, then stranger ones.
-- If everyone is caught, you're busted.
+- Two cruisers chase you, with two more in reserve. Lose them, or wreck them all. Each wreck pays $100.
+- A hard hit throws people out, more of them the harder you hit. They run for the car and jump in if you slow down nearby. G pulls them in from a little further away.
+- A cop will get out and cuff anyone left in the road, then drag them to the cruiser. Crew nearby run to help. On foot, mash E next to them. In the car, press G close by, or run the officer over.
+- Anyone put in a cruiser is gone for the job, and a quarter of the pay with them, unless that cruiser crashes. Then they fly out.
+- If you're the one taken, you carry on as another crew member. If everyone is taken, or a cop pins your car for too long, you're busted.
+- Gadgets are unlocked in the garage after a job, with what you've earned. Prices and uses are in `../data/gadgets.json`. F drops one behind the car, Q switches. Wrecking a cop gives you an extra use.
+- To try them all, add `?cash=20000` to the address, finish or fail a job, and buy them.
 
 ## Files
 
@@ -84,7 +87,10 @@ Everyone gets back in unbuckled.
 - `car.js`, `crew.js`, `effects.js`: the car, the ragdolls, sparks and tyre smoke
 - `job.js`: the robbery, from pulling in to the stars
 - `cops.js`: police driving and arrivals
-- `hud.js`: everything on screen, and the saved best score
+- `guide.js`: the signs, trail and rings that show what to do
+- `gadgets.js`: things you throw out of the car
+- `save.js`: money, unlocked gadgets and best scores
+- `hud.js`: everything on screen, and the garage
 - `physics.js`, `groups.js`: Rapier setup and collision groups
 
 ## Still open

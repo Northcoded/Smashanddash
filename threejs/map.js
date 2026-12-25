@@ -134,14 +134,21 @@ function planTown(rand) {
 					if (rand() < 0.8) put(pick(TREES), x + rand() * 2 - 1, z + rand() * 2 - 1, rand() * 6, 3.4 + rand(), { trunk: true });
 					continue;
 				}
+				// Face a street, set back from every kerb so there's room to run wide.
 				const yaw = pick(side)[2];
+				const bx = x - side.reduce((n, q) => n + q[0], 0) * 0.8, bz = z - side.reduce((n, q) => n + q[1], 0) * 0.8;
+				if (side.length > 1) {
+					// Street corners stay open: room to swing round, and you can see what's coming.
+					for (let k = 0; k < 3; k++) put(pick(BUSHES), x + rand() * 4 - 2, z + rand() * 4 - 2, rand() * 6, 2.6 + rand());
+					continue;
+				}
 				const downtown = Math.max(Math.abs(i), Math.abs(j)) < DOWNTOWN;
 				if (downtown) {
 					const tall = rand() < (Math.max(Math.abs(i), Math.abs(j)) < 4 ? 0.7 : 0.3);
-					if (tall) { const h = 5.5 + rand() * 4; put(pick(SKYSCRAPERS), x, z, yaw, [4.1, h, 4.1], { solid: true }); }
-					else put(pick(SHOPS), x, z, yaw, [4.6, 4.6 + rand(), 4.6], { solid: true });
+					if (tall) { const h = 5.5 + rand() * 4; put(pick(SKYSCRAPERS), bx, bz, yaw, [3.7, h, 3.7], { solid: true }); }
+					else put(pick(SHOPS), bx, bz, yaw, [4.1, 4.4 + rand(), 4.1], { solid: true });
 				} else if (rand() < 0.62) {
-					put(rand() < 0.8 ? pick(HOUSES) : pick(SHOPS), x, z, yaw, 3.9, { solid: true });
+					put(rand() < 0.8 ? pick(HOUSES) : pick(SHOPS), bx, bz, yaw, 3.5, { solid: true });
 				} else {
 					put(pick(TREES), x + rand() - 0.5, z + rand() - 0.5, rand() * 6, 3 + rand(), { trunk: true });
 					put(pick(BUSHES), x + 2, z - 1.6, rand() * 6, 3);
@@ -352,12 +359,11 @@ async function buildStation(scene, wreck, asphalt) {
 		],
 		// Cash: where it sits, how high, how many bundles, and where you stand to take it
 		cash: [
-			{ at: V(X + 2.4, Z + 0.75), y: 1.15, count: 4, stand: V(X + 2.6, Z + 1.75) },
+			{ at: V(X + 2.4, Z + 0.75), y: 1.15, count: 6, stand: V(X + 2.6, Z + 1.75) },
 			{ at: V(X + 1.1, Z - 2.35), y: 0.25, count: 4, stand: V(X + 1.1, Z - 1.6) },
 			{ at: V(X - 3, Z + 1.0), y: 1.2, count: 2, stand: V(X - 3, Z + 1.7) },
 			{ at: V(X - 1.2, Z + 1.0), y: 1.2, count: 2, stand: V(X - 1.2, Z + 1.7) },
 			{ at: V(X - 3, Z - 1.6), y: 1.1, count: 2, stand: V(X - 3, Z - 1) },
-			{ at: V(5.8, -7), y: 1.55, count: 2, stand: V(5.8, -6.2) },
 		],
 	};
 	return { onNight, layout };

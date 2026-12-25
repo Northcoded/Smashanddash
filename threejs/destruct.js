@@ -236,7 +236,7 @@ export class Destructible {
 
 // How props behave when hit. slow: share of speed lost. min: slowest speed that knocks it loose.
 const PROPS = {
-	tree: { slow: 0.2, min: 9, mass: 120, radius: 0.5 },
+	tree: { slow: 0.15, min: 7, mass: 120, radius: 0.5 },
 	lamp: { slow: 0.06, min: 5, mass: 60, radius: 0.3 },
 	fence: { slow: 0.015, min: 2, mass: 18, radius: 0.9 },
 	bush: { slow: 0.01, min: 3, mass: 6, radius: 0.7 },
@@ -300,6 +300,7 @@ export class Wreckage {
 	colorOf(tint) { return this.palette?.[Math.floor(tint * this.palette.length) % this.palette.length] ?? 0xd8c8b0; }
 
 	addLoose(group, box, pos, quat, velocity, spin, { mass, own = false }) {
+		if (![pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite)) return;
 		const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
 		const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z)
 			.setRotation(quat).setLinvel(velocity.x, velocity.y, velocity.z)
@@ -361,7 +362,7 @@ export class Wreckage {
 				if (o.up && speed > o.min && touching(o.pos.x, o.pos.z, o.radius)) { this.knock(o, vel); keep *= 1 - o.slow; }
 				continue;
 			}
-			const min = 8 + o.tough * 2;
+			const min = 7 + o.tough * 1.5;
 			if (speed < min) continue;
 			const b = o.bounds, cx = THREE.MathUtils.clamp(p.x + dir.x * lead, b.min.x, b.max.x), cz = THREE.MathUtils.clamp(p.z + dir.z * lead, b.min.z, b.max.z);
 			if (!touching(cx, cz, 0)) continue;
@@ -376,7 +377,7 @@ export class Wreckage {
 			if (!near) continue;
 			const n = o.hit(near.lerp(nose.clone().setY(1), 0.4), 1.25 + speed * 0.035, vel);
 			if (n) {
-				keep *= 1 - Math.min(0.4, 0.035 * n * o.tough);
+				keep *= 1 - Math.min(0.3, 0.02 * n * o.tough);
 				this.effects.dust(near, 9, 1.6);
 				this.shake(0.35, near);
 			}
