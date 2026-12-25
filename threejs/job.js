@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { STATE } from './crew.js';
 
-const RUN = { player: 6.2, crew: 4 };
+const RUN = { player: 6.2, crew: 3.3 };
 const CARRY = { player: 3, crew: 1 };     // bundles in hand
-const GRAB_TIME = { player: 0.22, crew: 1.3 };
+const GRAB_TIME = { player: 0.22, crew: 3 };
 const HOP_IN = { near: 5, slow: 11, hear: 28 };   // crew run to the car, and jump in if it's slow enough
 const NEAR_CAR = 3.6;
 const ALARM_AFTER = 7;                    // seconds the clerk needs alone
@@ -241,23 +241,30 @@ export class Job {
 
 	// Runs to a point on the ground, going round the car rather than into it.
 	_run(p, to, speed, dt) {
-		const a = this.car.group.worldToLocal(p.pos.clone()), b = this.car.group.worldToLocal(to.clone().setY(0));
+		const local = (v) => this.car.group.worldToLocal(v.clone().setY(0)).setY(0);
+		const a = local(p.pos), b = local(to);
+		// Does a straight line cut through the car?
+		const cuts = (s, e) => {
+			let t0 = 0, t1 = 1;
+			for (const [u, v, h] of [[s.x, e.x, 1.4], [s.z, e.z, 2.35]]) {
+				const d = v - u;
+				if (Math.abs(d) < 1e-4) { if (Math.abs(u) > h) return false; continue; }
+				t0 = Math.max(t0, Math.min((-h - u) / d, (h - u) / d));
+				t1 = Math.min(t1, Math.max((-h - u) / d, (h - u) / d));
+			}
+			return t0 < t1;
+		};
 		let aim = to;
-		// Does the straight line cross the car?
-		let t0 = 0, t1 = 1;
-		for (const [s, e, h] of [[a.x, b.x, 1.32], [a.z, b.z, 2.27]]) {
-			const d = e - s;
-			if (Math.abs(d) < 1e-4) { if (Math.abs(s) > h) t1 = -1; continue; }
-			const u = (-h - s) / d, v = (h - s) / d;
-			t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
-		}
-		if (t0 < t1 && Math.hypot(b.x, b.z) > 1.5) {
-			// Head for whichever corner makes the shorter way round, then along to the next.
-			const corners = [[-1.75, -2.7], [1.75, -2.7], [1.75, 2.7], [-1.75, 2.7]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-			const clear = corners.filter((c) => Math.abs(a.x) > 1.3 ? Math.sign(c.x) === Math.sign(a.x) : Math.sign(c.z) === Math.sign(a.z));
-			clear.sort((c, d) => c.distanceTo(a) + c.distanceTo(b) - d.distanceTo(a) - d.distanceTo(b));
-			const next = clear.find((c) => c.distanceTo(new THREE.Vector3(a.x, 0, a.z)) > 0.3) ?? clear[0];
-			aim = this.car.group.localToWorld(next.clone());
+		// b sits inside the car when they're running to the car itself: then just run to it.
+		if (Math.hypot(b.x, b.z) > 1.5 && cuts(a, b)) {
+			// Go by the corners: the shortest way round that doesn't cut through.
+			const corners = [[-1.8, -2.8], [1.8, -2.8], [1.8, 2.8], [-1.8, 2.8]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+			let best = Infinity;
+			for (const c of corners) {
+				if (c.distanceTo(a) < 0.35 || cuts(a, c)) continue;
+				const cost = c.distanceTo(a) + c.distanceTo(b) + (cuts(c, b) ? 4 : 0);
+				if (cost < best) { best = cost; aim = this.car.group.localToWorld(c.clone()); }
+			}
 		}
 		this._move(p, aim.x - p.pos.x, aim.z - p.pos.z, speed, dt);
 	}
