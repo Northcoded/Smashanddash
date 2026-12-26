@@ -33,4 +33,5 @@ Maybe later: awful disguises, hanging out of the window, slapstick shops, silly 
 Crew, robbing on foot, gadgets, garage, arrests and rescues, breakable buildings.
 
 ## Later
-Sound, couch co-op with gamepads, LAN play.
+Engine, tyre, siren and crash sounds (voices are in), couch co-op with gamepads, LAN play.
+Record your own screams, to go with the faces.

@@ -493,7 +493,7 @@ function throwCrew(force, v, quiet) {
 	for (const [n, p] of sat.entries()) {
 		const at = seatAt(car, p.seat); car.body80.userData.seat(p.seat, false);
 		people.throwOut(p, at, { x: v.x * (.62 + n * .12) + rnd() * 3, y: 5.2 + force * .16 + Math.random() * 1.5, z: v.z * (.62 + n * .12) + rnd() * 3 }, heading(car));
-		effects.bits(at, new V3(v.x * .4, 4, v.z * .4), 7, 0xa9c4cc); if (!quiet) voices.say(p, 'fly', 2.2);
+		effects.bits(at, new V3(v.x * .4, 4, v.z * .4), 7, 0xa9c4cc); if (!quiet) voices.say(p, 'fly');
 	}
 	if (sat.length && !quiet) say(sat.length > 1 ? 'TWO THROUGH THE WINDSCREEN!' : `${NAMES[people.crew.indexOf(sat[0])]} WENT THROUGH THE WINDSCREEN!`, true);
 	return sat;
@@ -585,7 +585,7 @@ function driveCop(u, dt) {
 		if (--u.hp <= 0) { u.dead = 1; state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
 			// And out they come
 			const f = c.forward(), i = cops.indexOf(u) * 2;
-			for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); voices.say(people.police[i + k], 'fly', 2.2); people.throwOut(people.police[i + k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
+			for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); voices.say(people.police[i + k], 'fly'); people.throwOut(people.police[i + k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
 		}
 	}
 	u.was += (now - u.was) * Math.min(1, dt * 12);
@@ -658,7 +658,7 @@ function step(dt) {
 		if (Math.random() < .4) leak(5, p.clone().setY(1.6), { x: before[0].x * .5, y: 3, z: before[0].z * .5 });
 	}
 	// Only a flat-out smash sends anyone through the windscreen
-	flung -= dt;
+	flung -= dt; if (lost > 5.5 && lost < 10.9) nag('nav-hit', .6); navigate(dt);
 	if (flung <= 0 && lost > 10.9 && !input.down && !fade && state.phase !== 'loading') { flung = 3; slow = .7; const big = huge(lost), sat = throwCrew(big ? Math.max(14, lost) : lost, before[0], big); if (big) megaCrash(sat[0]); if (sat.length) leak(14, p.clone().setY(1.6), { x: before[0].x * .5, y: 4, z: before[0].z * .5 }); }
 	tyres(dt);
 	smokeT += dt; if (smokeT > .09) { smokeT = 0; for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
@@ -735,12 +735,20 @@ function vehicles() {
 }
 const you = { get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
 // Once in a while a really big one stops the world: everything crawls, and so does the swearing
-const MEGA = 3.3; let mega = 0, megaWait = 6;
+const MEGA = 3.6; let mega = 0, megaWait = 6;
 const huge = (lost) => lost > 13.5 && megaWait <= 0 && Math.random() < .65;
 const driver = { out: true, get pos() { return car.group.position; }, get f() { const p = car.group.position, a = this.a ??= new Array(45).fill(0); a[0] = p.x; a[1] = p.y + 1.6; a[2] = p.z; return { p: a, look: {} }; } };
 function megaCrash(who = driver) {
-	mega = MEGA; megaWait = 45 + Math.random() * 45; flair = 0; voices.mega(who, MEGA); const at = new V3(), a = who.f.p; chase.shake(.6);
+	mega = MEGA; megaWait = 45 + Math.random() * 45; flair = 0; voices.say(who, 'mega'); const at = new V3(), a = who.f.p; chase.shake(.6);
 	chase.glance = { t: 0, time: .95, much: .62, at: () => { const q = who.f.p; return who === driver ? at.set(q[0], q[1], q[2]) : at.set(q[24], q[25], q[26]); } };
+}
+// Whoever's got the map does his best, every so often, when the crew's first seat is filled
+let nagIn = 20, astray = 0, nearest = 1e9;
+function nag(what, odds = 1) { if (nagIn > 0 || mega > 0 || people.crew[0].out || Math.random() > odds) return; nagIn = 45 + Math.random() * 35; voices.say(driver, what); }
+function navigate(dt) {
+	nagIn -= dt; if (!state.at || state.phase === 'loading') return; const p = car.group.position, d = Math.hypot(state.at.x - p.x, state.at.z - p.z), v = car.horizontalSpeed();
+	astray = d < nearest - .5 || v < 6 ? 0 : astray + dt; nearest = astray > 0 ? Math.min(nearest, d) : d;
+	if (astray > 4) { astray = 0; nearest = d; nag('nav-lost', .7); } else if (v > 18 && car.loose > .6) nag('nav-fast', dt * .8);
 }
 // How fast time is passing: seconds of game for so many real ones
 function tempo(real) {
@@ -762,8 +770,8 @@ const SORRY = ['WATCH IT!', 'EXCUSE ME!', 'HE WAS NEARLY HOME', 'THAT WILL SMART
 // What the street has to say about it
 function gossip(what, who, c, force) {
 	// What they have to say about it
-	if (['hit', 'off', 'bowled', 'trip'].includes(what)) voices.say(who, 'fly', what === 'trip' ? .5 : 2.2);
-	if (what === 'ride') voices.say(who, 'fly', 3.2); if (what === 'dive' || what === 'yelp') voices.say(who, 'dive', .5);
+	if (['hit', 'off', 'bowled', 'trip'].includes(what)) voices.say(who, 'fly');
+	if (what === 'ride') voices.say(who, 'fly'); if (what === 'dive' || what === 'yelp') voices.say(who, 'dive');
 	if (what === 'rant' && Math.random() < .8) voices.say(who, 'rant'); if (what === 'mumble' && Math.random() < .4) voices.say(who, 'dive');
 	if (['tada', 'cool', 'bow', 'jelly', 'faint'].includes(what)) voices.say(who, what);
 	if (what === 'thud' && !who.doll?.grip) voices.land(who, force); if (what === 'boing') voices.bounce(who);

@@ -134,6 +134,11 @@ Open `/threejs/block/`. Add `?q=low` for a lighter version, or `?look=0` to `?lo
 - Never share a material between plain and instanced meshes, or render inside a render: three re-picks every shader each time it switches.
 - `block/windows.js`: rooms behind the glass, found by following the line of sight in. Per-shop choices must be keyed to a rounded wall position, or they flicker.
 - Road wear follows the street (`rd` in `ground()`: x across, y along). Cracks are lines across and along it, never contour lines of noise.
-- People: `block/figure.js` is the shared body (fourteen points, bones worked out from them, skin stretched on the card), `block/doll.js` the ragdoll, `block/people.js` who they are and what they do, `block/loose.js` what they drop. Walking, flying and getting up all just move the points, so any one can follow any other.
+- People: `block/figure.js` is the shared body (fifteen points, a waist included, bones worked out from them, skin stretched on the card), `block/doll.js` the ragdoll, `block/people.js` who they are and what they do, `block/loose.js` what they drop. Walking, flying and getting up all just move the points, so any one can follow any other.
+- After a fall, most people perform (`ACTS` in `people.js`), then keel over. Some grab the roof and hang on (`grip` in `doll.js`). Anyone in flight knocks over whoever they hit.
+- Voices: `block/voices.js` plays recorded lines from `block/assets/voices/`. They're made by `tools/voices.py` (Kokoro speech, Apache 2.0, then stretched into screams). To change what people say, edit the lists there and run it again. M cycles voices on, polite, off.
+- The big slow-motion crash is `megaCrash()` in `block.js`: hits over 13.5 m/s, 65% of the time, then not again for 45 to 90 seconds. `tempo()` is the only place that slows time.
+- The navigator is `nag()` and `navigate()` in `block.js`: at most one line every 45 to 80 seconds.
+- Faces: `block/faces.js`. Photos are cropped in the browser and kept in its local storage, up to eight. They never go in this folder or over the network. The eyes and mouth are moved about in the shader, so they have to be lined up with the guide.
 - Being pushed out of something isn't speed: `_touch` in `doll.js` moves the old position too. Without that, a car bumper throws people sixteen metres up.
 - Crew only go through the windscreen when a crash takes off more than 10.9 m/s, which means nearly flat out into something solid. They run back by themselves and dive in once you slow down.
