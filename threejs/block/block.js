@@ -1,3 +1,4 @@
+import { Reflections, Resolution, frameTime, pixelRatio } from './pacing.js';
 import { material, surfaces } from './chaos.js';
 import { stalls, setDress, street } from './street.js';
 import { Guidance, freezeTime } from './feedback.js';
@@ -50,7 +51,10 @@ for (const [k, , t] of LOOKS) TIMES[k] = t;
 
 // ---- Setting up
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
-const SHARPEST = low ? 1 : Math.min(devicePixelRatio, 2);
+const quality = params.get('q') || 'normal';
+const resolution = new Resolution(), reflections = new Reflections();
+const ceiling = () => pixelRatio(innerWidth,innerHeight,devicePixelRatio,quality);
+let SHARPEST = ceiling();
 let sharp = SHARPEST;
 renderer.setPixelRatio(sharp);
 renderer.setSize(innerWidth, innerHeight);
@@ -60,6 +64,10 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 1, 900);
 camera.layers.enable(1);
 const look = new Look(renderer, scene, camera, { low });
+// EffectComposer was given an already scaled render target. Size passes
+// in physical pixels only, including on initial load and fractional DPRs.
+look.composer.setPixelRatio(1);
+if (quality !== 'high') look.sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
 look.sun.shadow.camera.layers.enable(1);
 scene.add(K.stage);
 const world = await createPhysics();
@@ -223,11 +231,13 @@ class Props {
 		const t = p.body.translation(), r = p.body.rotation();
 		this.q.set(r.x, r.y, r.z, r.w);
 		const at = new V3(0, -p.half[1], 0).applyQuaternion(this.q).add(t);
+		p.center = t;
 		p.mesh.setMatrixAt(p.i, this.m.compose(at, this.q, this.one));
 		p.mesh.instanceMatrix.needsUpdate = true;
 		p.up = 1 - 2*(r.x*r.x + r.z*r.z);
 	}
 	update(dt) {
+		let live;
 		for (const p of this.list) {
 			if (p.hidden || p.body.isSleeping()) continue;
 			this.show(p);
@@ -242,9 +252,9 @@ class Props {
 			}
 			if (!p.spent) chaos.impact(p);
 			if (!p.hidden && p.spent) {
-				const t = p.body.translation(), v = p.body.linvel();
+				const t = p.center, v = p.body.linvel();
 				if (t.y < 1.9 && v.x*v.x + v.z*v.z > 14) {
-					for (const q of people.everyone) if (q.mode === 'up' && !q.hop && !q.cuffed && distance(q.pos,t) < .45 + p.half[0]) {
+					for (const q of (live ??= people.everyone)) if (q.mode === 'up' && !q.hop && !q.cuffed && distance(q.pos,t) < .45 + p.half[0]) {
 						const toss = {x:v.x*.7,y:3.5,z:v.z*.7};
 						if (q.r) { q.stand(); q.spill(toss); }
 						q.flop(toss,3,'seat');
@@ -257,13 +267,16 @@ class Props {
 	reset() {
 		chaos.reset();
 		for (const p of this.list) {
+			// A moved collider must re-enter Rapier's broad phase before it
+			// sleeps again. Otherwise the next run can drive through the cart.
+			const moved = p.hidden || p.spent || !p.body.isSleeping() || distance(p,p.center) > .001;
 			if (p.hidden) p.body.setEnabled(true);
 			p.hidden = p.spent = false;
 			p.body.setTranslation({ x: p.x, y: p.y + p.half[1], z: p.z }, false);
 			p.body.setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }, false);
 			p.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
 			p.body.setAngvel({ x: 0, y: 0, z: 0 }, false);
-			p.body.sleep();
+			if (moved) p.body.wakeUp(); else p.body.sleep();
 			if (p.dark) { p.dark = false; look.lampOn(p.lamp, true); lampGlow[p.lamp].on = true; }
 			this.show(p);
 		}
@@ -392,8 +405,9 @@ const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
 
 // ---- People, signs, light
 const voices = new Voices();
+const lampPosts = props.list.filter(q=>q.lamp !== undefined);
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
-	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => props.list.filter((q) => q.lamp !== undefined && !(q.up < .85)), awnings: K.awnings });
+	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => lampPosts.filter(q=>q.up >= .85), awnings: K.awnings });
 // A bobbing pointer over any of the crew who aren't in the car
 const pointers = people.crew.map((p) => { const m = new THREE.Mesh(new THREE.ConeGeometry(.3, .55, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(p.seat ? p.f.look.inner : 0x63dcff).multiplyScalar(2.4), fog: false, depthTest: false, transparent: true })); m.visible = false; m.renderOrder = 5; m.layers.set(1); scene.add(m); return m; });
 // Cables slung across the streets, and everywhere a bird might sit
@@ -444,8 +458,15 @@ for (const [x0, x1] of spans(AX, H)) for (const [z0, z1] of spans(SZ, H)) {
 	for (const z of [z0, z1]) if (Math.abs(z) < 100) paths.push([(X0 + X1) / 2, z + (z === z0 ? 1 : -1) * SW / 2, X1 - X0, SW, .135]);
 	for (const x of [x0, x1]) if (Math.abs(x) < 100) paths.push([x + (x === x0 ? 1 : -1) * SW / 2, (Z0 + Z1) / 2, SW, Z1 - Z0 - 2 * SW, .135]);
 }
-look.addRoadReflections([...[-AX, AX].map((x) => [x, 0, 2 * H, 300]), ...[-SZ, SZ].flatMap((z) => [[0, z, 2 * (AX - H), 2 * H], [-AX - H - 40, z, 80, 2 * H], [AX + H + 40, z, 80, 2 * H]]), ...paths], { size: 720, long: 2.4, bright: 7 });
-if (look.mirror) wetRoad(look, rain, lotM.normalMap);
+look.addRoadReflections([...[-AX, AX].map((x) => [x, 0, 2 * H, 300]), ...[-SZ, SZ].flatMap((z) => [[0, z, 2 * (AX - H), 2 * H], [-AX - H - 40, z, 80, 2 * H], [AX + H + 40, z, 80, 2 * H]]), ...paths], { size: quality === 'high' ? 720 : 480, long: 2.4, bright: 7 });
+let capture;
+if (look.mirror) {
+	wetRoad(look, rain, lotM.normalMap);
+	const reflect = look.mirror.reflect;
+	look.mirror.reflect = (renderer, scene, camera) => {
+		if (capture === 'road') reflect(renderer, scene, camera);
+	};
+}
 
 const marks = new TyreMarks(scene);
 
@@ -464,7 +485,7 @@ scene.add(beam);
 
 // ---- Changing the look
 let lookAt = -1, high = false;
-const pmrem = new THREE.PMREMGenerator(renderer), SIZE = low ? 128 : 256;
+const pmrem = new THREE.PMREMGenerator(renderer), SIZE = quality === 'high' ? 256 : 128;
 // Two copies of the street in the round: one being photographed while the other is on show
 const views = [0, 1].map(() => { const rt = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(.5, 300, rt); scene.add(cam); for (const c of cam.children) { c.far = 130; c.updateProjectionMatrix(); } return { rt, cam, env: null }; });
 shared.uStreet.value = views[0].rt.texture;
@@ -510,9 +531,9 @@ function setHigh(on) {
 	for (const l of [copLight[0], ...lampSpots, car.headlight]) l.castShadow = high;
 	for (const l of lampSpots) l.visible = high;
 	$('detail').textContent = `${low ? '' : `H: high detail ${high ? 'on' : 'off'}   `}F: faces   M: voices   P: timings`;
-	look.setTime(LOOKS[Math.max(0, lookAt)][0]);
 }
 function setLook(i) {
+	reflections.reset();
 	lookAt = Number.isInteger(i) ? THREE.MathUtils.euclideanModulo(i, LOOKS.length) : 0;
 	const [name, , t] = LOOKS[lookAt], n = t.night;
 	look.setTime(name);
@@ -578,6 +599,7 @@ function throwCrew(force, v, quiet) {
 function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose.flutter(at, v, n, MONEY); } }
 function clearCops() { if (heist?.alert) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 }); voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
+	reflections.reset();
 	if (!keep) { state.cash = 0; state.drops = 0; }
 	clearCops(); state.bag = 0;
 	if (store) car.place(AX - 5.1, -24, Math.PI);
@@ -608,7 +630,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
 addEventListener('blur', () => { controls.clear(); });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); look.resize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); SHARPEST = ceiling(); resizeView(); resolution.reset(); });
 
 // Tidy up the last few degrees when the car is already nearly in line with its road. Kept gentle: it must never feel like the game is steering
 car.assist = (c, f) => {
@@ -696,7 +718,7 @@ function tyres(dt) {
 	}
 	for (const [n, u] of cops.entries()) for (const [i, x] of [-.77, .77].entries()) lay(u.car, `c${n}${i}`, x, 1.4, u.on ? THREE.MathUtils.clamp((u.car.lateralSpeed - 2) / 4, 0, 1) : 0);
 }
-function step(dt) {
+function step(dt, present = true) {
 	world.timestep = dt;
 	const v = car.body.linvel(), p = car.group.position;
 	recent.push(Math.hypot(v.x, v.z)); before.push({ x: v.x, z: v.z, dt });
@@ -747,7 +769,7 @@ function step(dt) {
 				if (k.deep > .29) effects.bits(c.body80.localToWorld(k.at.clone()), new V3(0,2,0), 12, 0xb0cfde);
 			}
 		}
-		c.body80.userData.ride(dt,c.body.linvel(),f);
+		c.body80.userData.ride(dt,c.body.linvel(),f,present);
 	}
 
 	// Crashes
@@ -768,7 +790,7 @@ function step(dt) {
 	tyres(dt);
 	smokeT += dt; if (smokeT > .09) { smokeT = 0; for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
 	if (!fade) {
-		people.update(dt, vehicles(), gossip, you);
+		people.update(dt, vehicles(), gossip, you, present || !!freeze);
 		heist?.update(dt, you, people.police);
 		if (heist) guidance.update(dt, state.phase, distance(p, state.at), heist.loot.filter(s => s.taken).length + state.bag);
 		job(dt, p);
@@ -940,7 +962,7 @@ function gossip(what, who, c, force) {
 		if (who.kind === 'cop') say('SORRY, OFFICER'); else if (who.kind !== 'crew') { state.cash = Math.max(0, state.cash - 25); if (felled < 3) say(`${who.mascot ? 'ONE HOT DOG, TO GO' : SORRY[Math.floor(Math.random() * SORRY.length)]}  -$25`, true); }
 	}
 }
-function draw(dt) {
+function draw(dt, elapsed = dt) {
 	shared.uTime.value += dt;
 	const n = look.t.night, p = car.group.position;
 	flair -= dt; camera.fov += (38 + 7 * Math.min(1, car.horizontalSpeed() / 23) ** 2 - (mega > .3 ? 23 : flair > 3.6 ? 10 : 0) - camera.fov) * (1 - Math.exp(-(mega > .3 ? 30 : flair > 3.6 ? 7 : 3) * dt)); camera.updateProjectionMatrix();
@@ -1004,16 +1026,21 @@ function draw(dt) {
 	car.headlight.shadow.autoUpdate = false; car.headlight.shadow.needsUpdate = high && n > .2;
 	tick++;
 	scene.updateMatrixWorld();
-	if (high && tick & 1) reflectLive(car.group.position);
-	if (stages) look.render(card); else card.run('card', () => look.render());
+	capture = reflections.next(elapsed,look.mirror?.visible,high);
+	if (capture === 'car') reflectLive(car.group.position);
+	if (stages) look.render(card); else look.render();
 	voices.update(dt, camera, chase.focus);
 	hud();
 }
+function labelText(id, value) {
+	const element = $(id);
+	if (element.textContent !== value) element.textContent = value;
+}
 function hud() {
 	const p = car.group.position, d = Math.hypot(p.x - state.at.x, p.z - state.at.z);
-	$('cash').textContent = `$${Math.round(state.cash).toLocaleString()}`;
-	$('bag').textContent = state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '';
-	$('goal').textContent = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : 'GET THE BAG TO THE GOLD LIGHT';
+	labelText('cash',`$${Math.round(state.cash).toLocaleString()}`);
+	labelText('bag',state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '');
+	let goal = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : 'GET THE BAG TO THE GOLD LIGHT';
 	$('goal').className = state.bust > .3 ? 'bad' : '';
 	if (heist) {
 		const onFoot = heist.humansOut;
@@ -1026,21 +1053,23 @@ function hud() {
 		if (people.crewOut.some(q => q.cuffed)) label = 'E / A  RESCUE NEAR CUFFS';
 		const help = guidance.stalled || document.body.classList.contains('controls');
 		const critical = state.bust > .3 || people.crewOut.some(q => q.cuffed);
-		if (label) $('goal').textContent = label;
+		if (label) goal = label;
 		$('goal').hidden = !help && !critical;
 		$('crew').hidden = !help && !critical && !controls.seats.some(i => i !== null);
 		$('bag').hidden = heist.robbing && !help;
 		$('way').hidden = state.phase !== 'run' && !help;
-		$('crew').textContent = (heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('   ');
+		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('   '));
 	}
+	labelText('goal',goal);
+	if ($('way').hidden) return;
 	const to = wayTo(p, state.at);
 	const a = Math.atan2(to.x - p.x, to.z - p.z) - Math.atan2(chase.dir.x, chase.dir.z);
-	$('arrow').style.transform = `rotate(${-a}rad)`; $('dist').textContent = `${Math.round(d)}m`;
+	$('arrow').style.transform = `rotate(${-a}rad)`; labelText('dist',`${Math.round(d)}m`);
 	$('way').style.opacity = d < 4.5 || heist?.robbing ? 0 : 1; $('way').style.color = state.phase === 'run' ? '#ffc93c' : '#6dff9d';
 }
 
 let frames = 0, since = 0;
-function frame(real) {
+function frame(real, elapsed = real) {
 	if (fade) {
 		fade.t += real;
 		if (fade.t > 1.5 && !fade.done) { fade.done = true; fade.fn(); }
@@ -1062,45 +1091,42 @@ function frame(real) {
 	}
 	const dt = tempo(real);
 	// The street moves exactly as far as each frame lasts, so nothing stutters when the screen and the game disagree
-	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n && !freeze; i++) step(dt / n);
-	draw(dt);
-	frames++; since += real; card.read();
+	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n && !freeze; i++) step(dt / n, i === n-1);
+	draw(dt, elapsed);
+	frames++; since += elapsed;
+	if (stages || card.open.length) card.read();
 	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + `, computer ${busy.toFixed(1)} ms` + (card.ext ? Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join('') : stages ? ', this browser hides card times' : '') + (stages ? ` | ${cardName}` : ''); frames = since = 0; }
 }
 steadyShadowMaterials(scene);
 // Work out where everything is once a frame, not once for every camera; and never again for what can't move
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
-setLook(0); restart(); setHigh(params.get('q') !== 'normal'); setLook(Number(params.get('look') ?? 0));
+restart(); setHigh(quality === 'high'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
 // P lists how long the graphics card spends on each part of the picture
 const card = new CardTimer(renderer);
 let stages = false;
 const cardName = (() => { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER); })();
-let slowness = 1 / 60, wait = 3, easy = 0, tried = null, hold = 0, patience = 12, busy = 0;
-const LEAST = SHARPEST * .65;
-function sharpen(to) { tried = { sharp, slowness }; sharp = to; easy = 0; renderer.setPixelRatio(sharp); look.resize(innerWidth, innerHeight); wait = 2; }
-function pace(real) {
-	if (real > .2 || document.hidden) return;
-	slowness += (real - slowness) * .04; hold -= real;
-	if ((wait -= real) > 0) return;
-	const late = slowness > 1 / 54, smooth = slowness < 1 / 58, ms = card.ms.card, was = tried;
-	tried = null; wait = 1;
-	if (was && was.sharp < sharp) {
-		// It was just sharpened. Keep it unless that's what slowed things down
-		if (slowness < was.slowness * 1.05 || !late) { patience = 12; if (late) hold = 60; } else { sharpen(was.sharp); tried = null; hold = patience; patience = Math.min(90, patience * 2); }
-		return;
-	}
-	// It was just softened. If that bought no speed, something else is slow, so give the sharpness straight back
-	if (was && late && slowness > was.slowness * .975) { sharpen(was.sharp); tried = null; hold = 60; return; }
-	if (hold > 0) return;
-	if (late && !(ms < 13)) return sharp > LEAST * 1.01 ? sharpen(Math.max(LEAST, sharp * .88)) : sharpen(SHARPEST);   // softest and still late: find out whether sharpness matters at all
-	if (smooth && sharp < SHARPEST && ++easy > 2) sharpen(Math.min(SHARPEST, sharp * 1.1));
+let busy = 0, previous;
+function pace(real) { if (resolution.sample(real)) resizeView(); }
+function resizeView() {
+	reflections.reset();
+	sharp = SHARPEST * resolution.scale;
+	renderer.setDrawingBufferSize(innerWidth,innerHeight,sharp);
+	renderer.domElement.style.width = innerWidth + 'px';
+	renderer.domElement.style.height = innerHeight + 'px';
+	look.composer.setSize(renderer.domElement.width,renderer.domElement.height);
 }
-const clock = new THREE.Clock();
-// Screens refresh evenly even when the browser's clock is coarse, so small wobbles in the timing are ironed out
-let even = 1 / 60;
-renderer.setAnimationLoop(() => { const real = clock.getDelta(); if (window.game?.paused) return; pace(real); const t = performance.now(); even += (Math.min(real, .1) - even) * .12; frame(Math.abs(real - even) < even * .4 ? even : Math.min(real, .1)); busy += (performance.now() - t - busy) * .05; });
+document.addEventListener('visibilitychange', () => { previous = undefined; resolution.reset(); });
+renderer.setAnimationLoop(now => {
+	const real = previous === undefined ? 1/60 : (now - previous)/1000;
+	previous = now;
+	if (window.game?.paused || document.hidden || real <= 0) return;
+	pace(real);
+	const start = performance.now();
+	frame(frameTime(real),real);
+	busy += (performance.now()-start-busy)*.05;
+});
 const faces = new Faces((...a) => people.photos(...a), (on) => { window.game.paused = on; if (on) controls.clear(); });
 window.game = { guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

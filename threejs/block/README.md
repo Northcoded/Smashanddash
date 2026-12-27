@@ -25,7 +25,9 @@ Follow the loading-bay paint to Quick Stop. The roof lifts when the crew goes in
 
 Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. The getaway and cruisers get repaired after a drop. In Quick Stop, broken shop glass, damaged shelves, toppled lamps and street wreckage carry into the next job. A bust or restart restores the block. Classic resets its street after each delivery.
 
-High detail (H) adds near-field parallax on brick using an estimate from the existing scans. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
+The default view targets 60 FPS with a 1080p pixel budget. Wet pavement keeps its reflections, refreshed up to 30 times per second. Resolution drops in steps when the browser repeatedly misses frames, then recovers slowly. Press P to see timing and resolution. The low preset caps the image at a 720p pixel budget.
+
+High detail (H) enables live car reflections, extra shadows, bounced light and near-field parallax on brick using an estimate from the existing scans. Open with `?q=high` for the larger shadow maps and 1440p pixel budget as well. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
 
 ## Crew motion
 
