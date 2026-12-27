@@ -1,5 +1,7 @@
+import { material, surfaces } from './chaos.js';
+import { stalls, setDress, street } from './street.js';
 import { Guidance, freezeTime } from './feedback.js';
-import { bumpers, contactShadows } from './damage.js';
+import { detachableParts, contactShadows } from './damage.js';
 // The city block: a playable slice of the new look. Grab a bag, lose the cops, make the drop.
 // Every drop moves on to a different time of day and weather.
 import { Controls } from './controls.js';
@@ -182,6 +184,7 @@ const barrier = (hex) => { const s = new THREE.Shape([[-.34, 0], [.34, 0], [.34,
 const sphere = (r, x, y, z, hex, sy = 1) => tint(new THREE.SphereGeometry(r, 12, 9).scale(1, sy, 1).translate(x, y, z).toNonIndexed(), hex);
 // name: [shape, [half width, half height, half depth], mass]
 const PROPS = {
+	...stalls(bx,sphere,cyl),
 	bin: [[cyl(.29, .24, .85, .43, 0x35433a), cyl(.31, .31, .06, .88, 0x232b26), cyl(.12, .2, .1, .94, 0x232b26)], [.27, .48, .27], 18],
 	hydrant: [[cyl(.13, .16, .55, .3, 0xa3261a), sphere(.13, 0, .6, 0, 0xa3261a), cyl(.05, .05, .1, .74, 0xc9b98a), tint(new THREE.CylinderGeometry(.06, .06, .42, 10).rotateZ(Math.PI / 2).translate(0, .42, 0).toNonIndexed(), 0xc9b98a), cyl(.2, .2, .05, .03, 0x5a1610)], [.18, .39, .18], 60],
 	meter: [[cyl(.035, .035, 1.15, .57, 0x55585c), bx(.17, .3, .13, 0, 1.27, 0, 0x74787d), sphere(.09, 0, 1.42, 0, 0x74787d), cyl(.12, .14, .06, .03, 0x33353a)], [.1, .76, .1], 14],
@@ -210,7 +213,8 @@ class Props {
 			l.forEach((p, i) => {
 				p.mesh = mesh; p.i = i; p.half = half;
 				p.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y + half[1], p.z).setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }).setLinearDamping(.3).setAngularDamping(.6).setSleeping(true));
-				world.createCollider(RAPIER.ColliderDesc.cuboid(...half).setMass(mass).setFriction(.7).setRestitution(.15).setCollisionGroups(interactionGroups(GROUP.DEBRIS, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS)), p.body);
+				const [friction,bounce] = surfaces[material(k)];
+				world.createCollider(RAPIER.ColliderDesc.cuboid(...half).setMass(mass).setFriction(k === 'cart' ? .08 : friction).setRestitution(bounce).setCollisionGroups(interactionGroups(GROUP.DEBRIS, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS)), p.body);
 				this.show(p);
 			});
 		}
@@ -221,12 +225,50 @@ class Props {
 		const at = new V3(0, -p.half[1], 0).applyQuaternion(this.q).add(t);
 		p.mesh.setMatrixAt(p.i, this.m.compose(at, this.q, this.one));
 		p.mesh.instanceMatrix.needsUpdate = true;
-		p.up = this.q.y * 0 + new V3(0, 1, 0).applyQuaternion(this.q).y;
+		p.up = 1 - 2*(r.x*r.x + r.z*r.z);
 	}
-	update() {
-		for (const p of this.list) if (!p.body.isSleeping()) { this.show(p); if (p.lamp !== undefined && !p.dark && p.up < .85) { p.dark = true; look.lampOn(p.lamp, false); lampGlow[p.lamp].on = false; repaint(); } }
+	update(dt) {
+		for (const p of this.list) {
+			if (p.hidden || p.body.isSleeping()) continue;
+			this.show(p);
+			if (p.lamp !== undefined && !p.dark && p.up < .85) {
+				p.dark = true;
+				look.lampOn(p.lamp, false);
+				lampGlow[p.lamp].on = false;
+				const at = new V3().copy(p.body.translation());
+				effects.crashSparks(at);
+				people.notice(at);
+				repaint();
+			}
+			if (!p.spent) chaos.impact(p);
+			if (!p.hidden && p.spent) {
+				const t = p.body.translation(), v = p.body.linvel();
+				if (t.y < 1.9 && v.x*v.x + v.z*v.z > 14) {
+					for (const q of people.everyone) if (q.mode === 'up' && !q.hop && !q.cuffed && distance(q.pos,t) < .45 + p.half[0]) {
+						const toss = {x:v.x*.7,y:3.5,z:v.z*.7};
+						if (q.r) { q.stand(); q.spill(toss); }
+						q.flop(toss,3,'seat');
+					}
+				}
+			}
+		}
+		chaos.update(dt);
 	}
-	reset() { for (const p of this.list) { p.body.setTranslation({ x: p.x, y: p.y + p.half[1], z: p.z }, false); p.body.setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }, false); p.body.setLinvel({ x: 0, y: 0, z: 0 }, false); p.body.setAngvel({ x: 0, y: 0, z: 0 }, false); p.body.sleep(); if (p.dark) { p.dark = false; look.lampOn(p.lamp, true); lampGlow[p.lamp].on = true; } this.show(p); } repaint(); }
+	reset() {
+		chaos.reset();
+		for (const p of this.list) {
+			if (p.hidden) p.body.setEnabled(true);
+			p.hidden = p.spent = false;
+			p.body.setTranslation({ x: p.x, y: p.y + p.half[1], z: p.z }, false);
+			p.body.setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }, false);
+			p.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+			p.body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+			p.body.sleep();
+			if (p.dark) { p.dark = false; look.lampOn(p.lamp, true); lampGlow[p.lamp].on = true; }
+			this.show(p);
+		}
+		repaint();
+	}
 }
 const props = new Props(), heads = [], lampGlow = [];
 // Every kerb round the loop, as [x, z, direction along it, direction to the road]
@@ -338,7 +380,7 @@ function makeCar(kind, color, opts) {
 }
 const car = makeCar('coupe', 0xb8240e, { tune: { slide: true } });
 const cops = [0, 1].map((i) => ({ car: makeCar('cruiser', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
-const wreckage = bumpers(scene, world), groundShadows = contactShadows(scene);
+const wreckage = detachableParts(scene, world), groundShadows = contactShadows(scene);
 const guidance = new Guidance();
 let freeze = 0;
 const copLight = [0xff2222, 0x2a55ff].map((c) => { const l = new THREE.PointLight(c, 0, 14, 1.6); scene.add(l); return l; });
@@ -381,7 +423,9 @@ const perches = [];
 }
 const birds = new Birds(scene, perches, [5, 3, 1, 4, 2]);
 K.flush(false);
+if (!classic) setDress(props);
 props.build();
+const chaos = street(scene,world,people,effects,props);
 buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
 for (const l of K.lights) {
@@ -501,7 +545,19 @@ function sendCops() {
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
 	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
-function mend() { wreckage.reset(); guidance.reset(); freeze = 0; store?.reset(near); car.body80.userData.repair(); for (const u of cops) u.car.body80.userData.repair(); fleet.repair(); lastV.clear(); }
+function mend(full = true) {
+	wreckage.reset();
+	guidance.reset();
+	freeze = 0;
+	if (full) {
+		store?.reset(near);
+		props.reset();
+	}
+	car.body80.userData.repair();
+	for (const u of cops) u.car.body80.userData.repair();
+	fleet.repair();
+	lastV.clear();
+}
 // ---- People coming out of cars the quick way
 const NAMES = names, MONEY = [0x9fc487, 0xb2d398, 0x86ab70];
 const fillSeats = () => [0, 1, 2, 3].forEach((i) => car.body80.userData.seat(i, true));
@@ -529,7 +585,7 @@ function restart(keep) {
 	controls.clear(); slow = mega = wedged = 0; chase.glance = null;
 	impactTime = recent.length = before.length = 0; marks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
-	props.reset(); startFleetAway(); people.reset(); heist?.reset(); fillSeats();
+	startFleetAway(); people.reset(); heist?.reset(); fillSeats();
 	state.at = null; goal('pickup');
 }
 // Fade out, change something, fade back in
@@ -593,7 +649,11 @@ function driveCop(u, dt) {
 	const c = u.car, p = c.group.position, you = car.group.position;
 	if ((u.wait -= dt) > 0) { c.update({ handbrake: true }, dt); return; }
 	if (u.dead) { c.update({ handbrake: true }, dt); return; }
-	const to = wayTo(p, you, 7).clone(); if (to.distanceToSquared(you) < .01) to.addScaledVector(new V3().copy(car.body.linvel()), .35);
+	// One tails the getaway, the other aims ahead through the next junction.
+	const cutoff = u === cops[1] && cops[0].on && !cops[0].dead && p.distanceTo(you) > 12;
+	const lead = you.clone().addScaledVector(car.body.linvel(), cutoff ? 1.45 : .35);
+	const target = blocked(you,lead,1,1,.5) ? you : lead;
+	const to = wayTo(p,target,7).clone();
 	const f = c.forward(), want = to.sub(p).setY(0), dist = want.length(); want.normalize();
 	const turn = f.x * want.z - f.z * want.x, face = f.dot(want), cmd = { up: true, left: turn < -.08, right: turn > .08, down: false, handbrake: false };
 	if (face < .75 && c.horizontalSpeed() > 11) { cmd.up = false; cmd.down = true; }
@@ -668,7 +728,7 @@ function step(dt) {
 	}
 	world.step();
 	car.sync(); for (const u of cops) if (u.on) u.car.sync();
-	props.update();
+	props.update(dt);
 	wreckage.update();
 	if (!fade) store?.smash(world, car, v, near, effects);
 	for (const c of fleetList) if (!c.body.isSleeping()) {
@@ -687,6 +747,7 @@ function step(dt) {
 				if (k.deep > .29) effects.bits(c.body80.localToWorld(k.at.clone()), new V3(0,2,0), 12, 0xb0cfde);
 			}
 		}
+		c.body80.userData.ride(dt,c.body.linvel(),f);
 	}
 
 	// Crashes
@@ -694,6 +755,7 @@ function step(dt) {
 	const lost = recent[0] - car.horizontalSpeed();
 	if (cool <= 0 && lost > 6.5 + 4 * (car.loose ?? 0) && !wheel.down) {
 		emit('vehicle.crash', { vehicleId: 'getaway', impactSpeed: lost, position: point(p) });
+		people.notice(p);
 		cool = .7; effects.crashSparks(p.clone().addScaledVector(car.forward(), 2.2)); chase.shake(Math.min(1, lost / 14));
 		effects.bits(p.clone().addScaledVector(car.forward(), 2.2).setY(.8), new V3(0, 4, 0), Math.round(lost), 0x8a8d90);
 		birds.startle(p.x, p.z, 26 + lost);
@@ -733,7 +795,7 @@ function job(dt, p) {
 			state.cash += Math.round(state.bag); state.drops++;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
-			cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); mend(); goal('pickup'); props.reset(); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); });
+			cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); mend(classic); goal('pickup'); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); });
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -748,6 +810,7 @@ function startFleetAway() { startFleet(); const p = car.group.position; for (con
 const frustum = new THREE.Frustum(), sight = new THREE.Matrix4(), orb = new THREE.Sphere();
 function seen(x, y, z, r, d = Math.hypot(x - chase.focus.x, z - chase.focus.z)) { if (d < 26) return true; if (d > 105) return false; orb.center.set(x, y, z); orb.radius = r; return frustum.intersectsSphere(orb); }
 people.seen = seen;
+people.canSee = (from,to) => !blocked(from,to,1.55,1,.05);
 // Shadows of buildings are kept, not redrawn. The siren's is drawn in six directions, so only cars and people go into it.
 const shadows = new KeptShadows(renderer, K.stage, [look.sun, ...lampSpots]);
 let still = null;
@@ -790,7 +853,15 @@ function vehicles() {
 	for (const c of fleetList) { const t = c.body.translation(); if (Math.abs(t.x - f.x) > 75 || Math.abs(t.z - f.z) > 75) continue; const q = c.body.rotation(), yaw = 2 * Math.atan2(q.y, q.w); add(c.body, t.x, t.z, Math.sin(yaw), Math.cos(yaw), kinds[c.kind].L / 2); }
 	return all;
 }
-const you = { get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
+const you = {
+	grip(i) {
+		const f = car.forward(), side = i%2 ? -1.08 : 1.08;
+		car.body80.userData.cabin.seats[i].open = .32;
+		const at = car.group.position.clone().addScaledVector(f, car.body80.userData.seats[i][2]);
+		at.x += f.z*side; at.z -= f.x*side;
+		return { at, spin:car.body.angvel().y, velocity:car.body.linvel() };
+	},
+	get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
 const route = (a, b) => shopWay(a, b) ?? wayTo(a, b);
 const heist = store && new Heist(people.crew, controls, state, {
 	say, route, clear: (a, b) => !blocked(a, b, 1, 1, .1),

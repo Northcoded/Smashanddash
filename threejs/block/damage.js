@@ -5,22 +5,28 @@ import { emit, point } from './events.js';
 
 // Only the three hero vehicles have detachable parts. Recycle the same meshes
 // and remove their dynamic bodies when the street gets repaired.
-export function bumpers(scene, world) {
+export function detachableParts(scene, world) {
 	const flying = [];
 	function hit(car, impact, velocity) {
-		if (impact.deep < .32 || Math.abs(impact.at.z) < 2) return;
-		const side = Math.sign(impact.at.z);
-		const mesh = car.body80.userData.bumpers.get(side);
+		const data = car.body80.userData;
+		const seat = data.cabin.hit(impact);
+		const door = seat !== undefined;
+		if (door ? impact.deep < .35 : impact.deep < .32 || Math.abs(impact.at.z) < 2) return;
+		const side = Math.sign(door ? impact.at.x : impact.at.z);
+		const mesh = door ? data.doors[seat] : data.bumpers.get(side);
 		if (mesh.parent !== car.body80) return;
 		scene.attach(mesh);
 		const { x, y, z } = mesh.position;
 		const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z)
 			.setRotation(mesh.quaternion).setLinvel(velocity.x * .6, 3, velocity.z * .6)
 			.setAngvel({ x: 3 * side, y: impact.at.x * 6, z: 2 }).setCcdEnabled(true));
-		world.createCollider(RAPIER.ColliderDesc.cuboid(.92, .075, .1).setMass(12).setRestitution(.35)
+		// Door origins sit on the hinge. Offset the collider to the panel centre.
+		const shape = door ? RAPIER.ColliderDesc.cuboid(.045,.245,.46).setTranslation(0,0,-.46)
+			: RAPIER.ColliderDesc.cuboid(.92,.075,.1);
+		world.createCollider(shape.setMass(door ? 22 : 12).setRestitution(.35)
 			.setCollisionGroups(interactionGroups(GROUP.DEBRIS, GROUP.WORLD | GROUP.DEBRIS)), body);
 		flying.push({ mesh, body, car });
-		emit('vehicle.partLost', { part: 'bumper', position: point(mesh.position) });
+		emit('vehicle.partLost', { part: door ? 'door' : 'bumper', position: point(mesh.position) });
 	}
 	function update() {
 		for (const { mesh, body } of flying) {
