@@ -186,7 +186,9 @@ export class Heist {
 			if (p.caught >= 1.6) {
 				p.cuffed = true;
 				p.target = null;
+				const badges=police.filter(c=>c.out && c.mode==='up' && distance(c.pos,p.pos)<2.95 && this.hooks.clear(p.pos,c.pos)).map(c=>c.badge);
 				note('arrested', p);
+				if(badges.length>=2) emit('police.incident',{kind:'claim',officerId:badges[0],partnerId:badges[1],crewId:p.seat});
 				this.hooks.say(names[p.seat] + ' CUFFED • GET CLOSE TO RESCUE', true);
 			}
 		}

@@ -215,5 +215,425 @@ export const lines = {
   "I know you can hear me, Dale.",
   80.685625,
   2.0415
+ ],
+ "ride0": [
+  0,
+  "I have the hood.",
+  82.827125,
+  0.968375
+ ],
+ "ride1": [
+  1,
+  "I can see their radio.",
+  83.8955,
+  1.6589375
+ ],
+ "ride2": [
+  2,
+  "How do I get off?",
+  85.6544375,
+  1.1988125
+ ],
+ "ride3": [
+  3,
+  "I will need a ride back.",
+  86.95325,
+  1.723375
+ ],
+ "ride4": [
+  4,
+  "That is not a departmental vehicle.",
+  88.776625,
+  2.189625
+ ],
+ "ride5": [
+  4,
+  "Get your feet on the ground.",
+  91.06625,
+  1.617125
+ ],
+ "wrecked0": [
+  0,
+  "Unit disabled. By circumstances.",
+  92.783375,
+  2.8978125
+ ],
+ "wrecked1": [
+  1,
+  "I found the deductible.",
+  95.7811875,
+  1.3654375
+ ],
+ "wrecked2": [
+  2,
+  "The wheels went different ways.",
+  97.246625,
+  1.8760625
+ ],
+ "wrecked3": [
+  3,
+  "I just filled that up.",
+  99.2226875,
+  1.648375
+ ],
+ "wrecked4": [
+  4,
+  "Take the mileage off the roof.",
+  100.9710625,
+  1.6254375
+ ],
+ "wrecked5": [
+  4,
+  "Leave a note for the motor pool.",
+  102.6965,
+  1.9679375
+ ],
+ "borrow0": [
+  0,
+  "Requisitioning a civilian vehicle.",
+  104.7644375,
+  2.5878125
+ ],
+ "borrow1": [
+  1,
+  "Found one with a tape deck.",
+  107.45225,
+  1.2935
+ ],
+ "borrow2": [
+  2,
+  "Do we pay the meter?",
+  108.84575,
+  1.1585625
+ ],
+ "borrow3": [
+  3,
+  "I know the owner. Probably.",
+  110.1043125,
+  2.023375
+ ],
+ "borrow4": [
+  4,
+  "Write down where you found it.",
+  112.2276875,
+  1.6933125
+ ],
+ "borrow5": [
+  4,
+  "Put the seat back when you finish.",
+  114.021,
+  1.7889375
+ ],
+ "friendly0": [
+  0,
+  "We have made contact with backup.",
+  115.9099375,
+  2.2388125
+ ],
+ "friendly1": [
+  1,
+  "I caught the other guys. Our guys.",
+  118.24875,
+  2.4615625
+ ],
+ "friendly2": [
+  2,
+  "Was that us?",
+  120.8103125,
+  0.843125
+ ],
+ "friendly3": [
+  3,
+  "Check the paint. Same blue.",
+  121.7534375,
+  1.9043125
+ ],
+ "friendly4": [
+  4,
+  "You are both on the same insurance.",
+  123.75775,
+  1.998
+ ],
+ "friendly5": [
+  4,
+  "Which one of you was the getaway car?",
+  125.85575,
+  2.3431875
+ ],
+ "claim0": [
+  0,
+  "My arrest. I called it.",
+  128.2989375,
+  1.9459375
+ ],
+ "claim1": [
+  1,
+  "Dale calls everything.",
+  130.344875,
+  1.361
+ ],
+ "claim2": [
+  2,
+  "I had the other sleeve.",
+  131.805875,
+  1.1883125
+ ],
+ "claim3": [
+  3,
+  "You can split the paperwork.",
+  133.0941875,
+  1.8328125
+ ],
+ "claim4": [
+  4,
+  "One arrest. One form. Pick a pen.",
+  135.027,
+  2.2681875
+ ],
+ "claim5": [
+  4,
+  "You can both come in Saturday.",
+  137.3951875,
+  1.98275
+ ],
+ "miss0": [
+  0,
+  "Tactical roll complete.",
+  139.4779375,
+  1.73475
+ ],
+ "miss1": [
+  1,
+  "Ten for distance.",
+  141.3126875,
+  0.993125
+ ],
+ "miss2": [
+  2,
+  "I need a minute.",
+  142.4058125,
+  0.983375
+ ],
+ "miss3": [
+  3,
+  "I saw that coming.",
+  143.4891875,
+  1.408375
+ ],
+ "miss4": [
+  4,
+  "The sidewalk is not a suspect.",
+  144.9975625,
+  2.1083125
+ ],
+ "miss5": [
+  4,
+  "Get up before somebody parks there.",
+  147.205875,
+  2.2971875
+ ],
+ "block0": [
+  0,
+  "Blocking the lane.",
+  149.6030625,
+  1.417
+ ],
+ "block1": [
+  1,
+  "Nobody is getting through here.",
+  151.1200625,
+  1.871625
+ ],
+ "block2": [
+  2,
+  "I am the barricade.",
+  153.0916875,
+  1.213375
+ ],
+ "block3": [
+  3,
+  "I will wait right here.",
+  154.4050625,
+  1.488375
+ ],
+ "block4": [
+  4,
+  "Leave room for an ambulance.",
+  155.9934375,
+  1.6379375
+ ],
+ "block5": [
+  4,
+  "Try to face the right direction.",
+  157.731375,
+  1.98525
+ ],
+ "leak0": [
+  0,
+  "They slipped past me.",
+  159.816625,
+  1.648875
+ ],
+ "leak1": [
+  1,
+  "Technically we stopped some traffic.",
+  161.5655,
+  1.9898125
+ ],
+ "leak2": [
+  2,
+  "They went around.",
+  163.6553125,
+  1.0726875
+ ],
+ "leak3": [
+  3,
+  "Well. That was the plan.",
+  164.828,
+  1.7495625
+ ],
+ "leak4": [
+  4,
+  "You blocked the wrong car.",
+  166.6775625,
+  1.57275
+ ],
+ "leak5": [
+  4,
+  "Open the road. They are gone.",
+  168.3503125,
+  1.9344375
+ ],
+ "medic0": [
+  0,
+  "I need a medic. For me.",
+  170.38475,
+  1.643375
+ ],
+ "medic1": [
+  1,
+  "I think I swallowed my whistle.",
+  172.128125,
+  1.937625
+ ],
+ "medic2": [
+  2,
+  "Is the nurse still there?",
+  174.16575,
+  1.3233125
+ ],
+ "medic3": [
+  3,
+  "I am taking my break on the ground.",
+  175.5890625,
+  2.403375
+ ],
+ "medic4": [
+  4,
+  "Medical to the officers location.",
+  178.0924375,
+  2.218125
+ ],
+ "medic5": [
+  4,
+  "Stay down. Help is on the way.",
+  180.4105625,
+  2.1913125
+ ],
+ "jam0": [
+  0,
+  "Move your cruiser.",
+  182.701875,
+  1.2659375
+ ],
+ "jam1": [
+  1,
+  "Is this the line for lunch?",
+  184.0678125,
+  1.249125
+ ],
+ "jam2": [
+  2,
+  "You said close the gap.",
+  185.4169375,
+  1.4429375
+ ],
+ "jam3": [
+  3,
+  "I have been behind you since Tuesday.",
+  186.959875,
+  2.603375
+ ],
+ "jam4": [
+  4,
+  "One of you back up.",
+  189.66325,
+  1.2381875
+ ],
+ "jam5": [
+  4,
+  "You have boxed in your own department.",
+  191.0014375,
+  2.067625
+ ],
+ "open0": [
+  0,
+  "Is the little red light supposed to stay on?",
+  193.1690625,
+  3.012625
+ ],
+ "open1": [
+  1,
+  "Five bucks says Dale hits it.",
+  196.2816875,
+  1.7233125
+ ],
+ "open2": [
+  2,
+  "I think I sat on something.",
+  198.105,
+  1.603375
+ ],
+ "open3": [
+  3,
+  "Who took the pickle out of my sandwich?",
+  199.808375,
+  2.5358125
+ ],
+ "open4": [
+  4,
+  "Your microphone is still live.",
+  202.4441875,
+  1.732625
+ ],
+ "open5": [
+  4,
+  "The whole county heard that.",
+  204.2768125,
+  1.61225
+ ],
+ "name0": [
+  4,
+  "Dale. We talked about this.",
+  205.9890625,
+  1.8996875
+ ],
+ "name1": [
+  4,
+  "Kit. This is going on the tape.",
+  207.98875,
+  1.8271875
+ ],
+ "name2": [
+  4,
+  "Len. Put down the microphone.",
+  209.9159375,
+  2.208125
+ ],
+ "name3": [
+  4,
+  "Walt. You trained these people.",
+  212.2240625,
+  2.0533125
  ]
 };

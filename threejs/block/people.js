@@ -1,3 +1,4 @@
+import { patrol, pursuitSpeed } from './patrol.js';
 import { crossing, witness } from './chaos.js';
 import { emit, point } from './events.js';
 import { Balance } from './personality.js';
@@ -84,6 +85,7 @@ class Person {
 
 	// Goes limp. v: thrown which way. tumble: how fast they turn end over end
 	flop(v, tumble = 4, style = pick(STYLE_NAMES)) {
+		this.lunge=null;
 		const l = Math.hypot(v.x, v.z) || 1, k = tumble * (style === 'dive' ? 1 : Math.random() < .7 ? 1 : -1);
 		this.stand();
 		this.doll = new Doll(this.f.p, this.size, v, { x: v.z / l * k + rnd() * tumble * .4, y: rnd() * tumble * .8, z: -v.x / l * k + rnd() * tumble * .4 }, style);
@@ -200,7 +202,7 @@ export class People {
 			const p = new Person(this, 'hotdog', { top: 0xc98a45, inner: 0x9c3a22, hair: 0xe3b11e, skin: 0xe0ac8a, legs: 0x222226, shoe: 0xd8d4ca, has: [], size: 1.04 });
 			const r = routes[0]; Object.assign(p, { r, loop: 2 * (r[2] - r[0] + r[3] - r[1]), u: (r[2] - r[0]) + 12, dir: 1, off: -.6, stroll: 1.2, idle: true, mascot: true }); this._home(p); this.list.push(p);
 		}
-		for (let i = 0; i < 4; i++) { const p = new Person(this, 'cop', { top: 0x2a3a66, legs: 0x182038, skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), shoe: 0x0d0d10, inner: 0x2a3a66, has: ['police', ...(i % 2 ? ['tash'] : [])], under: i % 2 ? 'bald' : 'short', girth: i % 2 ? 1.7 : .5, size: i % 2 ? .98 : 1.05 }); p.out = false; p.grit = 1.15; p.wind = i % 2 ? 4.3 : 5.4; this.police.push(p); }
+		for (let i = 0; i < 4; i++) { const p = new Person(this, 'cop', { top: 0x2a3a66, legs: 0x182038, skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), shoe: 0x0d0d10, inner: 0x2a3a66, has: ['police', ...(i % 2 ? ['tash'] : [])], under: i % 2 ? 'bald' : 'short', girth: i % 2 ? 1.7 : .5, size: i % 2 ? .98 : 1.05 }); p.out = false; p.grit = 1.15; p.badge=i; p.wind=patrol[i].pace; this.police.push(p); }
 		[[0x2a2a2e, 0x151517], [0x8a3026, 0x9c3328], [0x35604a, 0x2f6a4c], [0x3a3f58, 0xc9a03a]].forEach(([top, mask], i) => { const p = new Person(this, 'crew', { top, inner: mask, legs: 0x23242c, skin: PALETTE.skin[(i + 1) % 5], hair: 0x17120f, shoe: 0x15130f, has: ['mask'], size: [1, 1, 1.05, .95][i], girth: [.25, .2, 1.1, 0][i] }); p.out = false; p.grit = 1.9; p.seat = i; p.balance = new Balance(i); if (!i) p.voice = { name: 'adam', rate: 1 }; this.crew.push(p); });
 		this.tmp = { floor: this.floor, walls: [], poles: [], cars: [], awnings: [], slip: .6 };
 	}
@@ -322,7 +324,8 @@ export class People {
 				const up = (4.4 + speed * .23) * (Math.random() < .3 ? 1.5 : .85 + Math.random() * .3), v = { x: c.vx * .78 + c.fz * s * 2.5, y: up, z: c.vz * .78 - c.fx * s * 2.5 };
 				p.stay = .5 + Math.random() * .9; p.stand(); p.spill(v);
 				// Some would rather hang on
-				const ride = c.you && speed > 8 && a > 0 && !live.some((o) => o.mode === 'limp' && o.doll.grip) && Math.random() < .3; p.by = c;
+				const ride = c.you && speed > 6 && (a > 0 || p.kind==="cop") && !live.some((o) => o.mode === 'limp' && o.doll.grip) && Math.random() < (p.kind==='cop' ? .68 : .3); p.by = c;
+				if (p.kind==='cop') emit('police.incident',{kind:ride?'ride':'medic',officerId:p.badge,position:point(p.pos)});
 				if (ride) { p.flop({ x: c.vx * .9, y: 5.5, z: c.vz * .9 }, 1.5, 'starfish'); p.doll.grip = { id: c.id, t: 0, hold: 2.6 + Math.random() * 3 }; p.ham = false; tell('ride', p, c, speed); return; }
 				p.flop(v, 3.5 + speed * .34); tell('hit', p, c, speed); return;
 			}
@@ -408,11 +411,33 @@ export class People {
 		p.risen ??= () => { p.feel('cross', .9); p.rant = 1; };
 		if (p.rant) { p.rant = 0; tell('rant', p); }
 		if (p.mood === 'cross' || d > 46) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 6); p.pace(0, 0); return; }
-		if (d < 2.7) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 8); p.pace(0, 0); p.tripIn = 1.2; return; }
-		const to = you.way(p.pos); p.go(to.x, to.z, p.wind, dt, this.street.walls); p.pace(0, 1);
+		const profile=patrol[p.badge];
+		p.recover=Math.max(0,(p.recover||0)-dt);
+		if (!you.runner) p.lunge=null;
+		if (profile.lunge && you.runner && !p.lunge && !p.recover && d>3 && d<4.9 && this.canSee(p.pos,you.pos)) {
+			p.lunge={ x:(you.pos.x-p.pos.x)/d, z:(you.pos.z-p.pos.z)/d, time:p.badge===2 ? .62 : .48 };
+			p.recover=4;
+		}
+		if (p.lunge) {
+			const rush=p.lunge;
+			q.fist=1;
+			p.vel.set(rush.x*profile.lunge,0,rush.z*profile.lunge);
+			p.move(dt,this.street.walls); p.pace(0,1);
+			if (d<1.25) { p.lunge=null; p.vel.set(0,0,0); }
+			else if ((rush.time-=dt)<=0) {
+				p.lunge=null;
+				if(d>2.95) {
+					emit('police.incident',{kind:'miss',officerId:p.badge,position:point(p.pos)});
+					p.stay=.7; p.flop({x:p.vel.x,y:1.6,z:p.vel.z},3,'dive'); tell('trip',p);
+				}
+			}
+			return;
+		}
+		if (d < (you.loan?2.3:2.7)) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 8); p.pace(0, 0); p.tripIn = 1.2; return; }
+		const to = you.way(p.pos); p.go(to.x, to.z, pursuitSpeed(p.badge,d), dt, this.street.walls); p.pace(0, 1);
 		// Own feet, mostly
-		p.tripIn = (p.tripIn ?? 1.5 + Math.random() * 3) - dt;
-		if (p.tripIn < 0) { p.tripIn = 2.5 + Math.random() * 4; p.stay = .5; p.spill(p.vel); p.flop({ x: p.vel.x * 1.35, y: 2.1, z: p.vel.z * 1.35 }, 2.6, 'dive'); tell('trip', p); }
+		p.tripIn = (p.tripIn ?? profile.trip + Math.random() * 2) - dt;
+		if (p.tripIn < 0) { p.tripIn = profile.trip + Math.random()*3; p.stay = .5; p.spill(p.vel); p.flop({ x: p.vel.x * 1.35, y: 2.1, z: p.vel.z * 1.35 }, 2.6, 'dive'); tell('trip', p); }
 	}
 
 	// Your lot. All they want is to be back in the car
