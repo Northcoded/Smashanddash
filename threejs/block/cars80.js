@@ -1,3 +1,4 @@
+import { rig } from './cabin.js';
 // Boxy 80s cars, modelled in code. Our own designs: sedan, coupe, wagon, cruiser. Facing +Z, metres.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -140,9 +141,10 @@ export function car80(kind,color,{number='',crew=null}={}){
  g.userData.dent=(at,dir,deep)=>{for(const m of soft){const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,W=m.userData.was[0],moved=new Uint8Array(P.count);let any=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),d=Math.hypot(x-at.x,(y-at.y)*.8,z-at.z);if(d>1.15)continue;const h=Math.sin(Math.floor(x*7)*12.9+Math.floor(y*7)*78.2+Math.floor(z*7)*37.7)*43758.5,w=(1-d/1.15)**2*deep*(.55+.9*(h-Math.floor(h)));let nx=x+dir.x*w,nz=z+dir.z*w,ny=y+(y>.8?.35:-.1)*w;const o=i*3,lx=nx-W[o],lz=nz-W[o+2],q=Math.hypot(lx,lz);if(q>.42){nx=W[o]+lx/q*.42;nz=W[o+2]+lz/q*.42}P.setXYZ(i,nx,Math.min(ny,W[o+1]+.12),nz);moved[i]=1;any=1}
   if(!any)continue;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<P.count;i+=3){if(!moved[i]&&!moved[i+1]&&!moved[i+2])continue;a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c);if(b.lengthSq()<1e-12)continue;b.normalize();for(let j=i;j<i+3;j++){const o=j*3,n=m.userData.was[1];a.set(n[o],n[o+1],n[o+2]).multiplyScalar(.45).addScaledVector(b,.55).normalize();N.setXYZ(j,a.x,a.y,a.z)}}P.needsUpdate=N.needsUpdate=true}};
  g.userData.repair=()=>{for(const m of soft){m.geometry.attributes.position.array.set(m.userData.was[0]);m.geometry.attributes.normal.array.set(m.userData.was[1]);m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true}};
- g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM),P=m.geometry.attributes.position,was=P.array.slice(),{from,place}=m.geometry.userData;m.castShadow=true;m.receiveShadow=true;g.add(m);
-  // Empty or fill a seat
-  g.userData.seat=(i,taken)=>{for(let k=from[i]*3;k<from[i+1]*3;k+=3){P.array[k]=taken?was[k]:0;P.array[k+1]=taken?was[k+1]:.5;P.array[k+2]=taken?was[k+2]:0}P.needsUpdate=true};g.userData.seats=place}
+ g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM);
+  m.castShadow=m.receiveShadow=true;g.add(m);
+  rig(g,m,M.paint,M.chrome,g.userData.wheels);
+ }
  if(kind==='cruiser'){const K=KINDS.cruiser,a=decal(number||'84',.8,.52,'#15171d');a.rotation.set(-Math.PI/2,0,Math.PI);a.position.set(0,K.H+.056,-.72);const b=decal('POLICE',1.0,.24,'#f2f0ea');b.rotation.set(-Math.PI/2,0,Math.PI);b.position.set(0,K.deck+.032,-1.98);g.add(a,b);for(const s of[-1,1]){const d=decal('POLICE',1.25,.26,'#15171d');d.position.set(s*.914,.72,-.1);d.rotation.y=s*Math.PI/2;g.add(d)}}
  return g;
 }

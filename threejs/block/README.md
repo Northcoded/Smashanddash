@@ -23,7 +23,7 @@ Run `node --test threejs/block/heist.test.mjs` from the repository root. For a m
 
 Follow the loading-bay paint to Quick Stop. The roof lifts when the crew goes inside. The crew carry cases, the safe dial fills while someone stands by it and the alarm flashes faster as time runs out. A flashing red marker warns of an arrest. When progress stalls for 20 seconds the objective and controls return. Press C or select Controls for help at any time.
 
-Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. Storefront glass, the two central shelves and hero car bumpers can break. Repairs at restart or after a drop restore them.
+Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. The getaway and cruisers get repaired after a drop. In Quick Stop, broken shop glass, damaged shelves, toppled lamps and street wreckage carry into the next job. A bust or restart restores the block. Classic resets its street after each delivery.
 
 High detail (H) adds near-field parallax on brick using an estimate from the existing scans. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
 
@@ -32,3 +32,24 @@ High detail (H) adds near-field parallax on brick using an estimate from the exi
 The Driver banks into corners, Red leads with a shoulder, Green flinches near traffic and Goldie lists toward the loaded case. Wet stops add a brief scramble. Crew can flinch without an automatic dive taking control away. Actual collisions can still knock them down. Airborne characters try to land feet first or brace with their hands before the first bounce.
 
 Run `node --test threejs/block/*.test.mjs` from the root. On the block page, run `(await import('./landing-check.js')).checkLandings()` in the browser console to exercise 72 isolated falls. The slowest time measures simulated seconds until settling.
+
+## Street pileups
+
+From the starting position, drive along the shop sidewalk past the loading bay. Aim for the shopping cart in front of the striped fruit stand. Try hitting it off-centre, then come back on foot. Fruit can trip runners, bins spill rubbish, torn hydrants throw bodies and loose objects, and one scaffold can bring down the next. Up to four water jets and 48 rolling pieces can be active at once. Jets last six seconds and loose pieces expire after twelve.
+
+The driver braces harder than the passengers. A side hit can bend a wheel, loosen a door or tear its outer panel off. These movements leave the driving controls intact. Passengers boarding at a jog grab the side before climbing in. A sharp turn can shake them off with their cash still in hand.
+
+One cruiser follows while the other aims ahead when the route is clear. Officers sprinting into each other can both go down. Nearby witnesses scatter, look closer or raise their phones. The phone pose is an animation and never records video.
+
+To replay the test in the browser console, run `(await import('./chaos-check.js')).checkChaos()` on a fresh Quick Stop page. It resets the run, drives through the market, checks the impact events and verifies that restarting removes temporary physics bodies.
+
+### Gameplay events
+
+Subscribe through `events.js`. The following notifications include a world-space position.
+
+| Event | Other fields |
+| --- | --- |
+| `street.impact` | `kind`, `material`, `reaction`, `speed` in metres per second |
+| `vehicle.partLost` | `part` is either `door` or `bumper` |
+| `crew.slipped` | `crewId` identifying the passenger who lost their grip |
+| `police.collision` | No additional fields |
