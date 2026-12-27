@@ -26,6 +26,7 @@
 		#fade.on { opacity: 1; }
 		#cardA { font-size: 54px; } #cardB { font-size: 24px; color: #ffc93c; margin-top: 10px; }
 		#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #06080d; font-size: 24px; z-index: 9; }
+		#keys { display:none } body.controls #keys { display:block } body:not(.controls) #hud { background:none } #crew { background:#111923bd; padding:6px 10px; border-radius:4px } #cash { font-size:28px } #bag { top:52px; font-size:16px } #toast { font-size:clamp(19px,3vw,34px) }
 	</style>
 	<script type="importmap">
 {
@@ -40,6 +41,7 @@
 	</script>
 </head>
 <body>
+	<button style="position:fixed;bottom:10px;right:14px;background:#10141bb0;color:#ffebc6;border:0;padding:6px 10px;cursor:pointer;z-index:2" onclick="document.body.classList.toggle('controls')">Controls  [C]</button>
 	<div id="loading">Building the block...</div>
 	<div id="hud">
 		<div id="goal"></div>

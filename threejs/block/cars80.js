@@ -60,7 +60,7 @@ export function parts(kind,fine=false){
   P.head.push(bx(.36,.15,.06,sx*.57,.69,f+.03));P.amber.push(bx(.10,.15,.07,sx*.80,.69,f+.02));P.tail.push(bx(.46,.16,.05,sx*.56,.73,b-.03));P.amber.push(bx(.10,.16,.05,sx*.28,.73,b-.028));}
  P.black.push(bx(.72,.17,.05,0,.69,f+.025),bx(1.62,.12,.1,0,.36,f-.02),new THREE.BoxGeometry(1.3,.01,.07).translate(0,K.deck+.03,z0+.09));
  for(let i=-3;i<=3;i++)P.chrome.push(new THREE.BoxGeometry(.012,.15,.06).translate(i*.1,.69,f+.03));
- P.chrome.push(bx(1.86,.14,.2,0,.47,f+.09,.045),bx(1.86,.14,.2,0,.47,b-.09,.045));P.plate.push(new THREE.PlaneGeometry(.36,.17).rotateY(Math.PI).translate(0,.62,b-.062));
+ if(!fine) P.chrome.push(bx(1.86,.14,.2,0,.47,f+.09,.045),bx(1.86,.14,.2,0,.47,b-.09,.045));P.plate.push(new THREE.PlaneGeometry(.36,.17).rotateY(Math.PI).translate(0,.62,b-.062));
  P.black.push(new THREE.CylinderGeometry(.035,.035,.22,10).rotateX(Math.PI/2).translate(.5,.29,b-.02));
  for(const sx of[-1,1]){P.rubber.push(bx(.42,.21,.045,sx*.57,.69,f+.012),bx(.86,.225,.03,sx*.45,.73,b-.012));P.rubber.push(bar([sx*(w0+.012),y0+.012,z0-.02],[sx*(w0+.012),y0+.012,z3+.02],.022));P.black.push(bar([sx*.18,y0+.02,z0+.03],[sx*.18-.42,y0+.1,z0-.1],.014))}
  P.rubber.push(bar([-w0,y0+.01,z0+.012],[w0,y0+.01,z0+.012],.026),bar([-w0,y0+.01,z3-.012],[w0,y0+.01,z3-.012],.026));
@@ -91,7 +91,7 @@ export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind];m.on
  grime=clamp(smoothstep(.75,.28,vO.y)*(.45+n*.7)+wheel*side*.4+up*smoothstep(.45,.8,n)*.22,0.,.85)*(.55+vId*.7);
  if(vO.z<${(K.base[0]-.03).toFixed(2)}&&vO.z>${(K.base[1]+.03).toFixed(2)}&&abs(vO.x)<.775&&vO.y<${(K.deck-.004).toFixed(3)}){diffuseColor.rgb=vec3(.035,.027,.022);ln=0.;grime=1.;}
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.085,.065),clamp(grime,0.,.8));diffuseColor.rgb*=1.-mix(.6,.34,up)*ln;diffuseColor.rgb*=mix(1.,.86+.24*n,up);
- float rust=smoothstep(.72,.8,pn(u*6.+vId*90.))*smoothstep(.6,.3,vO.y)*step(.35,vId);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.055,.02),rust*.8);grime=max(grime,rust);grime=max(grime,ln);}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.85,grime);').replace('#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
+ float rust=smoothstep(.72,.8,pn(u*6.+vId*90.))*smoothstep(.6,.3,vO.y)*step(.35,vId);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.055,.02),rust*.8);grime=max(grime,rust);grime=max(grime,ln);}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor*(1.-.28*uWet),.85,grime);').replace('#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
  if(uWet>.3){float sd=step(.6,abs(vNO.x));vec2 u=(sd>.5?vO.zy:vO.xz)*34.;if(sd>.5)u.y+=floor(uTime*1.2+ph(vec2(floor(u.x),3.))*9.)*.0+uTime*mix(.2,2.4,ph(vec2(floor(u.x),7.)));vec2 c=floor(u),q=fract(u)-.5-(vec2(ph(c),ph(c+5.))-.5)*.5;float rr=.16+.22*ph(c+9.);if(sd>.5)q.y*=.45;float in1=step(length(q),rr)*step(.45,ph(c+2.))*(1.-smoothstep(.35,.9,fwidth(u.x)+fwidth(u.y)));
  vec3 bump=(sd>.5?vec3(0.,q.y,q.x):vec3(q.x,0.,q.y))/rr*in1;vec3 wn=normalize((viewMatrix*vec4(bump,0.)).xyz+1e-5);
  #ifdef USE_CLEARCOAT
@@ -128,6 +128,14 @@ export function car80(kind,color,{number='',crew=null}={}){
  const wheels=[];for(const[x,z]of[[-.79,1.52],[.79,1.52],[-.79,-1.42],[.79,-1.42]]){const w=new THREE.Group();w.name=z>0?'wheel-front':'wheel-back';w.position.set(x,.345,z);w.rotation.order='YXZ';g.add(w);wheels.push([w,x,z])}
  for(const[k,geo]of Object.entries(G)){if(['tyre','rim','bolt'].includes(k)){const P=geo.attributes.position;for(const[w,x,z]of wheels){const pos=[],nor=[],N=geo.attributes.normal;for(let i=0;i<P.count;i+=3){if(Math.sign(P.getX(i))!==Math.sign(x)||Math.sign(P.getZ(i))!==Math.sign(z))continue;for(let j=i;j<i+3;j++){pos.push(P.getX(j)-x,P.getY(j)-.345,P.getZ(j)-z);nor.push(N.getX(j),N.getY(j),N.getZ(j))}}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));const m=new THREE.Mesh(q,M[k]);m.castShadow=m.receiveShadow=true;w.add(m)}continue}
   const m=new THREE.Mesh(geo.clone(),M[k]);m.castShadow=k!=='glass';m.receiveShadow=true;m.userData.soft=k!=='seat';g.add(m)}
+ g.userData.bumpers=new Map();
+ for(const side of [-1,1]){
+  const bumper=new THREE.Mesh(bx(1.86,.14,.2,0,0,0,.045),M.chrome);
+  bumper.position.set(0,.47,side*(KINDS[kind].L/2+.09));
+  bumper.userData.home=bumper.position.clone();
+  bumper.castShadow=bumper.receiveShadow=true;
+  g.add(bumper);g.userData.bumpers.set(side,bumper);
+ }
  const soft=g.children.filter(m=>m.userData.soft);for(const m of soft)m.userData.was=[m.geometry.attributes.position.array.slice(),m.geometry.attributes.normal.array.slice()];
  g.userData.dent=(at,dir,deep)=>{for(const m of soft){const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,W=m.userData.was[0],moved=new Uint8Array(P.count);let any=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),d=Math.hypot(x-at.x,(y-at.y)*.8,z-at.z);if(d>1.15)continue;const h=Math.sin(Math.floor(x*7)*12.9+Math.floor(y*7)*78.2+Math.floor(z*7)*37.7)*43758.5,w=(1-d/1.15)**2*deep*(.55+.9*(h-Math.floor(h)));let nx=x+dir.x*w,nz=z+dir.z*w,ny=y+(y>.8?.35:-.1)*w;const o=i*3,lx=nx-W[o],lz=nz-W[o+2],q=Math.hypot(lx,lz);if(q>.42){nx=W[o]+lx/q*.42;nz=W[o+2]+lz/q*.42}P.setXYZ(i,nx,Math.min(ny,W[o+1]+.12),nz);moved[i]=1;any=1}
   if(!any)continue;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<P.count;i+=3){if(!moved[i]&&!moved[i+1]&&!moved[i+2])continue;a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c);if(b.lengthSq()<1e-12)continue;b.normalize();for(let j=i;j<i+3;j++){const o=j*3,n=m.userData.was[1];a.set(n[o],n[o+1],n[o+2]).multiplyScalar(.45).addScaledVector(b,.55).normalize();N.setXYZ(j,a.x,a.y,a.z)}}P.needsUpdate=N.needsUpdate=true}};
