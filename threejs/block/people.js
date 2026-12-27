@@ -92,6 +92,7 @@ class Person {
 			this.balance.reset();
 		}
 		this.incident = null;
+		this.cast.street.streaks?.wheels.delete(this);
 		this.mode = 'limp'; this.act = null; this.rest = 0; this.acted = 0; this.star = !!this.r && !((this.shows ?? 0) % 2) && Math.random() < .7; this.ham = this.r && !this.star && Math.random() < .4; this.falls = (this.falls ?? 0) + 1;
 	}
 	// Puts the points where the pose says
@@ -127,6 +128,7 @@ class Person {
 		if (d.still > .25) { this.rest += dt; if (!this.acted) { this.acted = 1; if (this.ham) { d.reach = 1.5; d.plea = Math.random() < .5; this.stay = 2.0; } }
 			if (this.rest > .5 && !this.ham && !this.twitched && Math.random() < dt * 1.5) { this.twitched = 1; const o = (Math.random() < .5 ? 12 : 13) * 3; d.v[o + 1] += 4; } }
 		const { at } = torso(this.f.p); this.pos.set(at[0], this.cast.floor(at[0], at[2]), at[2]);
+		this.cast.street.streaks?.slide(this);
 		if (!d.grip && (this.rest > (this.star ? .35 : this.stay ?? .9) / this.grit || d.age > 14)) this._start(env);
 	}
 

@@ -1,3 +1,4 @@
+import { Blood } from './blood.js';
 import { Reflections, Resolution, frameTime, pixelRatio } from './pacing.js';
 import { material, surfaces } from './chaos.js';
 import { stalls, setDress, street } from './street.js';
@@ -469,6 +470,8 @@ if (look.mirror) {
 }
 
 const marks = new TyreMarks(scene);
+const streaks = new Blood(scene);
+people.street.streaks = streaks;
 
 // Where to go: a ring of light turning on the road, with a slim shaft above it to spot from far off
 const beamU = { c: { value: new THREE.Color() }, t: shared.uTime, uNight: shared.uNight }, beam = new THREE.Group();
@@ -605,7 +608,7 @@ function restart(keep) {
 	if (store) car.place(AX - 5.1, -24, Math.PI);
 	else car.place(-AX - 5.1, -24, Math.PI);
 	controls.clear(); slow = mega = wedged = 0; chase.glance = null;
-	impactTime = recent.length = before.length = 0; marks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); mist.clear(); mend();
+	impactTime = recent.length = before.length = 0; marks.clear(); streaks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
 	startFleetAway(); people.reset(); heist?.reset(); fillSeats();
 	state.at = null; goal('pickup');
@@ -703,7 +706,12 @@ let impactTime = 0, cool = 0, flung = 0, wedged = 0, smokeT = 0;
 // What sliding tyres leave behind: rubber on the road and smoke in the air, or a sheet of water when it's wet
 const corner = new V3(), owed = [0, 0];
 function tyres(dt) {
-	const w = shared.uWet.value, lay = (c, id, x, z, k) => { c.group.localToWorld(corner.set(x, 0, z)); marks.wheel(id, corner.x, corner.z, k, onWalk(corner.x, corner.z) ? .185 : .032); };
+	const w = shared.uWet.value, lay = (c, id, x, z, k) => {
+		c.group.localToWorld(corner.set(x, 0, z));
+		const walk = onWalk(corner.x,corner.z);
+		marks.wheel(id,corner.x,corner.z,k,walk ? .185 : .032);
+		if (c === car) streaks.roll(id,corner.x,corner.z,walk);
+	};
 	for (const [i, x] of [-.77, .77].entries()) {
 		const [rear, front] = car.scrub ?? [0, 0];
 		lay(car, 'r' + i, x, 1.38, rear); lay(car, 'f' + i, x, -1.32, front);
