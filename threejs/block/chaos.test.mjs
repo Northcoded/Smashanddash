@@ -63,3 +63,12 @@ test('officers only collide when closing fast', () => {
 	b.pos.x = 0;
 	assert.equal(crossing(a,b),false);
 });
+
+test('a jogging officer can bowl over a shopper without tripping a partner',()=>{
+	const officer={pos:{x:0,z:0},vel:{x:4.3,z:0}};
+	const shopper={pos:{x:.7,z:0},vel:{x:0,z:0}};
+	assert.ok(crossing(officer,shopper,1.5));
+	assert.ok(!crossing(officer,shopper));
+	shopper.pos.x=-.7;
+	assert.ok(!crossing(officer,shopper,1.5));
+});

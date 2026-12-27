@@ -58,6 +58,24 @@ Subscribe through `events.js`. The following notifications include a world-space
 
 ## Cartoon blood
 
-Hard body landings on asphalt leave directional splats. Sliding paints a streak that breaks at each bounce. Drive through the puddle to pick it up on individual getaway tyres and carry it for about five metres. Rain and successful drops leave the marks in place. Restarting or getting busted clears them.
+Grounded knockdowns leave a directional splat immediately, including when an officer shoulders a shopper aside. Hard landings can add a second, larger splat on asphalt or pavement. Sliding paints a streak that breaks at each bounce. Drive through the puddle to pick it up on individual getaway tyres and carry it for about five metres. Rain and successful drops leave the marks in place. Restarting or getting busted clears them.
 
 The camera draws one batch of up to 256 splats and one strip mesh for up to 2,048 smear segments. Both recycle their oldest entries and stay out of the reflection passes. Tyre rubber has its own budget and fades as usual.
+
+## Instant replay
+
+Press V to replay the last five seconds of game time. This pauses the shared game for everyone. The director moves from overhead to street level, slows down the impact and follows the person who went flying. A reaction angle closes the shot. You can switch views or drag the timeline to pause and scrub.
+
+| Action | Keyboard | Joined gamepad |
+| --- | --- | --- |
+| Open or close replay | V | Right stick click |
+| Pause or play | Space | A |
+| Seek half a second and pause | Left or right arrow | D-pad left or right |
+| Change angle | X | X |
+| Cycle director speed, ½×, ¼× and 2× | Z | Y |
+| Skip | Esc | B |
+| Toggle automatic highlights during live play | B | |
+
+The highest-scoring incident plays once at delivery. Hits less than 700 ms apart build a combo. A lone minor collision won't trigger an automatic replay. Skipping continues the payout screen. Restarting clears the recording.
+
+The recorder samples at up to 24 Hz and keeps two banks of 120 visual snapshots plus one live restore slot. It interpolates the main cars and character poses. Scrubbing never steps Rapier, replays dialogue or awards money. Transient particles are hidden, and lighting, vehicle dents and recycled decal slots can reflect the end of the clip. Replays stay in memory only.

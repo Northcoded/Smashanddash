@@ -144,5 +144,5 @@ export function street(scene,world,people,effects,props) {
 		while (loose.length) drop(loose.length-1);
 		jets.length = pieces.count = spray.count = 0;
 	}
-	return {impact,update,reset};
+	return {impact,update,reset,replayMeshes:[pieces,spray]};
 }
