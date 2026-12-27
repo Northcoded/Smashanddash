@@ -268,7 +268,7 @@ export class People {
 				if (p.mode!=='up' || cop.pos.distanceToSquared(p.pos)>.7 || !crossing(cop,p,1.5) || !this.canSee?.(cop.pos,p.pos)) continue;
 				const v={x:cop.vel.x,y:3,z:cop.vel.z};
 				p.stand(); p.spill(v); p.flop(v,4,'seat');
-				emit('police.collision',{position:point(p.pos)});
+				emit('police.collision',{position:point(p.pos),target:'shopper',officerId:this.police.indexOf(cop)});
 				break;
 			}
 		}
@@ -279,7 +279,7 @@ export class People {
 				p.stay = .65;
 				p.flop({x:other.vel.x,y:2.6,z:other.vel.z},3,'dive');
 			}
-			emit('police.collision',{position:point(a.pos)});
+			emit('police.collision',{position:point(a.pos),target:'partner',officerId:i,partnerId:this.police.indexOf(b)});
 		}
 		// Nobody stands inside anybody else
 		const lot = live.filter((p) => !p.r && p.mode === 'up' && !p.hop);

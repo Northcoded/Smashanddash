@@ -79,3 +79,23 @@ Press V to replay the last five seconds of game time. This pauses the shared gam
 The highest-scoring incident plays once at delivery. Hits less than 700 ms apart build a combo. A lone minor collision won't trigger an automatic replay. Skipping continues the payout screen. Restarting clears the recording.
 
 The recorder samples at up to 24 Hz and keeps two banks of 120 visual snapshots plus one live restore slot. It interpolates the main cars and character poses. Scrubbing never steps Rapier, replays dialogue or awards money. Transient particles are hidden, and lighting, vehicle dents and recycled decal slots can reflect the end of the clip. Replays stay in memory only.
+
+## County Dispatch
+
+Open [Sound Studio](sound-studio.html) on the same HTTP server. Try **Run
+meltdown** for a scripted thirty-second pursuit or trigger incidents yourself.
+Use the take selector for individual lines. Sliders apply to the next take.
+Reset shift clears memory. Cut channel keeps the incident history.
+
+In Quick Stop, alarm dispatch starts when heat rises. Collision events now
+carry officerId, target (shopper or partner) and, for partner tackles, partnerId.
+These are on-foot incidents. Dispatch remembers the four badges and repeat
+store visits across drops. Restart clears memory. Replay, mute and hiding
+the tab cut transmissions. The bank is clean in both audible M modes.
+
+See [County lines](CAST.md) for cast direction. The 36 local temporary clips
+use Flite through FFmpeg (slt, rms, awb and kal16). Dale and Walt share rms
+at different rates. Captions remain available if decoding fails. Edit
+radio/lines.json and run python3 threejs/tools/radio.py from the repository
+root with FFmpeg built with libflite and libopus. Commit bank.js and scratch.ogg
+together. Run node --test threejs/block/radio/director.test.mjs.
