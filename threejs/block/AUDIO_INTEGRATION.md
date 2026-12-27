@@ -29,3 +29,47 @@ Additional events for impact and warning sounds
 - `vehicle.partLost` carries part and position.
 - `store.broken` carries kind (window or shelf) and position.
 - `crew.arrestWarning` carries crewId and position when a pursuit reaches the final half-second before cuffing. Breaking contact cancels the arrest.
+
+## Local ElevenLabs auditions
+
+Use Python 3.10+, FFmpeg with libvorbis, and ffprobe. From the repository root,
+preview the batch without an account or network access.
+
+```sh
+python3 threejs/tools/eleven.py driver red green goldie
+python3 threejs/tools/eleven.py window shelf crash bumper engine tyres
+python3 threejs/tools/test_eleven.py
+```
+
+For a paid take, export ELEVENLABS_API_KEY in the developer shell and set the
+voice IDs in ELEVENLABS_VOICE_DRIVER, ELEVENLABS_VOICE_RED,
+ELEVENLABS_VOICE_GREEN and ELEVENLABS_VOICE_GOLDIE. Only selected seats need IDs.
+Use voices you have permission to use. Keep the key out of the game and repository.
+The generator reads shell variables directly. Check current plan rates first.
+Start with one line and one effect.
+
+```bash
+read -rsp 'ElevenLabs key ' ELEVENLABS_API_KEY
+export ELEVENLABS_API_KEY
+read -rp 'Driver voice ID ' ELEVENLABS_VOICE_DRIVER
+export ELEVENLABS_VOICE_DRIVER
+python3 threejs/tools/eleven.py --generate driver window
+unset ELEVENLABS_API_KEY
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8000/threejs/block/?eleven and click to load the pack.
+After loading, Shift+1 through Shift+4 audition Driver, Red, Green and Goldie.
+Missing previews stay silent. Normal gameplay keeps the original Kokoro clips
+for missing takes, background actors, screams and landings. M cycles the original
+voice settings and also silences audition effects in off mode. The four new lines
+are clean. Try speeding, provoking Red, diving with Green and celebrating with
+Goldie. Check window vs shelf breaks, bumper loss, tyre slides and engine pitch.
+Restart during a crash to check cleanup. Remove the query flag for the original mix.
+
+Each cue has a separate OGG in the ignored assets/auditions directory.
+The manifest contains generation details, voice IDs, captions and review status.
+Keep that directory off public servers. The tool reuses identical takes and
+retains prior files when prompts or voices change. Reload after generating.
+Review timing, loop seams, volume, licence and attribution before shipping.
+No takes are approved or published by this tool.

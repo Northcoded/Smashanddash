@@ -5,3 +5,8 @@ export_presets.cfg
 
 # OS
 .DS_Store
+
+# Local ElevenLabs auditions
+.env
+.env.*
+threejs/block/assets/auditions/
