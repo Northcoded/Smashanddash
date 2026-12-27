@@ -25,7 +25,7 @@ const STYLES = {
 export const STYLE_NAMES = ['windmill', 'starfish', 'run', 'windmill', 'seat'];
 
 export class Doll {
-	// p: the fourteen points as they are now. v: which way they're thrown. spin: tumble, radians a second about each axis
+	// p: the fifteen points as they are now. v: which way they're thrown. spin: tumble, radians a second about each axis
 	constructor(p, size, v, spin = { x: 0, y: 0, z: 0 }, style = 'windmill') {
 		this.p = p; this.size = size; this.style = style; this.t = Math.random() * 6; this.v = new Float64Array(POINTS * 3); this.old = new Float64Array(POINTS * 3);
 		const c = torso(p).at; c[1] += .3 * size;
@@ -39,7 +39,7 @@ export class Doll {
 
 	// world: { floor(x, z), walls: [boxes near here], poles: [{x, z}], cars: [...], awnings: [...], slip }
 	update(dt, world) {
-		this.age += dt; this.t += dt; this.thud = 0;
+		this.bracing = false; this.age += dt; this.t += dt; this.thud = 0;
 		const n = Math.max(1, Math.ceil(dt / .0095));
 		for (let i = 0; i < n; i++) this._step(dt / n, world);
 		const touching = !this.grip && this.hit.some((h, i) => h && (i < 4 || i === HIL || i === HIR || i === WAIST));
@@ -51,6 +51,7 @@ export class Doll {
 	_step(h, world) {
 		const { p, v, old, size } = this;
 		if (this.fight > .02 && !this.grip) this._flail(h);
+		if (this.role && !this.grip) this._balance(h, world);
 		if (this.reach > 0) this._plead(h);
 		if (this.grip) this._wind(h);
 		const drag = Math.exp(-.12 * h);
@@ -125,6 +126,47 @@ export class Doll {
 			if (out > -.03) continue;
 			const k = (-.03 - out) * .13 * dir;
 			for (let i = 0; i < 3; i++) { p[M + i] += f[i] * k; p[C + i] -= f[i] * k * .6; }
+		}
+	}
+
+	// Internal impulses: every push on a limb has a reaction at its root.
+	// LIGHT is inverse mass, so reaching cannot propel the whole body.
+	_motor(tip, root, x, y, z, strength) {
+		const { p, v } = this, a = tip * 3, b = root * 3;
+		for (let i = 0; i < 3; i++) {
+			const goal = (i === 0 ? x : i === 1 ? y : z) * this.size;
+			const error = goal - (p[a+i] - p[b+i]);
+			const drive = error * 330 - (v[a+i] - v[b+i]) * 19;
+			const impulse = Math.max(-75, Math.min(75, drive)) * strength / (LIGHT[tip] + LIGHT[root]);
+			v[a+i] += impulse * LIGHT[tip];
+			v[b+i] -= impulse * LIGHT[root];
+		}
+	}
+
+	_balance(h, world) {
+		// Commit to the first landing only. Let subsequent bounces settle freely.
+		if (this.landed > .09 || this.age > 2.5) return;
+		const { p, v, size, role } = this, waist = WAIST * 3;
+		const gap = p[waist+1] - world.floor(p[waist], p[waist+2]);
+		const fall = -v[waist+1];
+		if (fall < 1 || gap > 1.05 * size + fall * .24) return;
+		const effort = h * Math.min(1, fall / 4) * Math.max(0, 1 - this.landed / .09);
+		const upright = p[NECK*3+1] > p[waist+1] + .12 * size;
+		const acrossX = (p[SHL*3] - p[SHR*3]) / (.37 * size);
+		const acrossZ = (p[SHL*3+2] - p[SHR*3+2]) / (.37 * size);
+		const leadX = Math.tanh(v[waist] / 8), leadZ = Math.tanh(v[waist+2] / 8);
+		this.bracing = true;
+		for (let side = 0; side < 2; side++) {
+			const s = side ? -1 : 1;
+			if (upright) {
+				// Reach ahead of the hips to catch a running landing.
+				this._motor(FOL+side, HIL+side, leadX*.23 + s*acrossX*.11, -.73, leadZ*.23 + s*acrossZ*.11, effort);
+				this._motor(HAL+side, SHL+side, s*acrossX*.46, role.guard*.26, s*acrossZ*.46, effort);
+			} else {
+				// Wrong way up. Get hands under the shoulders and tuck the knees.
+				this._motor(HAL+side, SHL+side, leadX*.17, -.5, leadZ*.17, effort * (.8 + role.guard*.55));
+				this._motor(KNL+side, HIL+side, -acrossZ*.26, .19, acrossX*.26, effort);
+			}
 		}
 	}
 
