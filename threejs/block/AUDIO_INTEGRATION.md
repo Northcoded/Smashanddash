@@ -65,7 +65,7 @@ for missing takes, background actors, screams and landings. M cycles the origina
 voice settings and also silences audition effects in off mode. The four new lines
 are clean. Try speeding, provoking Red, diving with Green and celebrating with
 Goldie. Check window vs shelf breaks, bumper loss, tyre slides and engine pitch.
-Restart during a crash to check cleanup. Remove the query flag for the original mix.
+Restart during a crash to check cleanup. Remove the query flag for the built-in mix.
 
 Each cue has a separate OGG in the ignored assets/auditions directory.
 The manifest contains generation details, voice IDs, captions and review status.
@@ -92,3 +92,18 @@ This repository is public. Anyone able to download artifacts can copy the
 audio and captions during the one-day retention period. Use only cleared
 material. For private auditions use the local CLI instead. Extract the
 auditions artifact into threejs/block/assets/auditions/ to play it locally.
+
+### Driving and street mix
+
+The standard game now synthesizes car and street effects locally after the first
+key press or pointer interaction. M cycles full, polite and muted audio.
+A four-speed model controls two exhaust layers. Lateral slip, handbrake and
+wheelspin control tyre squeal. Passes use relative velocity, police audio follows
+the nearest cruiser and heavy impacts briefly duck the continuous sounds.
+
+With ?eleven, individual decoded effects replace their synthesized counterparts.
+Additional cue names include load, road, city, siren, wood and metal. Without
+the flag the game uses the built-in mix and the original speech bank.
+Run node threejs/block/drive-sound.test.mjs to check slip, shifts, traffic,
+event limits and mute. Listen for the engine dropping in pitch on upshifts,
+a passing car moving across the speakers and silence on replay entry.

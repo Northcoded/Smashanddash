@@ -22,8 +22,14 @@ FX = {
     'shelf': (2, 'Metal shop shelf collapses, soup cans tumble then settle.'),
     'bumper': (1.5, 'Loose steel bumper drops on asphalt, double clank then scrape.'),
     'crash': (1, 'Heavy car body crunch, suspension thud, no glass.'),
-    'engine': (5, 'Close struggling 1980s getaway sedan engine at steady low RPM.'),
-    'tyres': (3, 'Sustained rubber tyre skid on wet asphalt, no engine.'),
+    'engine': (5, 'Close American V8 sedan tailpipe, uneven cross-plane exhaust pulses, throaty bass at constant 950 RPM, dry, no revs.'),
+    'load': (5, 'Same big naturally aspirated V8 under hard load, constant 2900 RPM, gritty intake roar, deep exhaust bark, no shifts.'),
+    'road': (4, 'Low close wheel well perspective, broad tyre roar on broken damp asphalt, fine spray and grit, steady speed.'),
+    'city': (7, 'Busy downtown street canyon from curb level, distant trucks rumbling, muffled horns, traffic wash, no clear foreground.'),
+    'siren': (4, 'Single urban police car siren sweeping low to high to low twice, steady distance, no engine.'),
+    'metal': (1.5, 'Heavy steel street bin punched sideways, sharp hollow clang, clattering lid and ragged scrape.'),
+    'wood': (1, 'Thick wooden market stall smashed apart, low thwack, cracking boards and scattered splinters.'),
+    'tyres': (3, 'Heavy rear tyres sliding on coarse asphalt, sustained fierce rubber squeal with gritty low scrub, no engine.'),
 }
 
 class NoRedirect(HTTPRedirectHandler):
@@ -39,7 +45,7 @@ def request_for(cue):
         return 'text-to-speech/' + voice, dict(text=CAST[cue], model_id='eleven_v4')
     seconds, prompt = FX[cue]
     return 'sound-generation', dict(text=prompt + ' Isolated, no voices or music.',
-        duration_seconds=seconds, loop=cue in ('engine', 'tyres'), model_id='eleven_text_to_sound_v2')
+        duration_seconds=seconds, loop=cue in ('engine', 'load', 'road', 'tyres', 'city', 'siren'), model_id='eleven_text_to_sound_v2')
 
 def render(route, body, key, dest):
     req = Request('https://api.elevenlabs.io/v1/' + route + '?output_format=mp3_44100_128',
