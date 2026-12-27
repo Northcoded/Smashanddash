@@ -87,7 +87,7 @@ class Person {
 		for (const [has, kind] of [['cap', 'cap'], ['brim', 'hat'], ['beanie', 'cap'], ['police', 'cap']]) if (f.has.has(has)) { L.drop(kind, at(HEAD), fly(.55), has === 'police' ? 0x16203a : f.look.inner, 16); f.has.delete(has); f.has.add(f.look.under ?? 'short'); }
 		if (f.has.has('brolly') && this.w.brolly > .4) { L.drop('brolly', at(HEAD).setY(f.p[1] + .5), fly(.35), pick([0x24262e, 0x8a2a20, 0x24477a, 0xc09a35]), 16); f.has.delete('brolly'); this.gone = 1; }
 		if (f.has.has('bag')) { L.drop('bag', at(HAL), fly(.5), 0x9a7c50, 18); for (let i = 0; i < 7; i++) L.drop('fruit', at(HAL), fly(.3 + Math.random() * .5), pick([0xd9771c, 0xd9771c, 0xa8281c, 0x6f9a2e]), 18, .9 + Math.random() * .5); f.has.delete('bag'); }
-		if (f.has.has('case')) { L.drop('bag', at(HAL), fly(.5), 0x3a2417, 18); L.flutter(at(HAL), v, 14, [0xe9e6db, 0xdedad0]); f.has.delete('case'); }
+		if (this.kind !== 'crew' && f.has.has('case')) { L.drop('bag', at(HAL), fly(.5), 0x3a2417, 18); L.flutter(at(HAL), v, 14, [0xe9e6db, 0xdedad0]); f.has.delete('case'); }
 		if (f.has.has('phone')) { L.drop('bag', at(HAR), fly(.9), 0x101216, 12, .35); f.has.delete('phone'); }
 		cast.figures.wear(f);
 	}
@@ -246,6 +246,14 @@ export class People {
 		for (const p of live) {
 			if (this.seen && p.r && !this.seen(p.pos.x, 1, p.pos.z, 1.6) && p.mode !== 'limp') continue;
 			if (!p.out) continue;
+			if (p.kind === 'crew') {
+				const loaded = p.cash > 0;
+				p.want.carry = loaded ? 1 : 0;
+				if (loaded !== p.f.has.has('case')) {
+					if (loaded) p.f.has.add('case'); else p.f.has.delete('case');
+					F.wear(p.f);
+				}
+			}
 			p.stand(); F.show(p.f, { size: p.size, headYaw: p.mode === 'limp' ? 0 : p.look, headNod: p.mode === 'limp' ? 0 : p.nod, toeL: p.mode === 'limp' ? .5 : p.toes[0], toeR: p.mode === 'limp' ? .5 : p.toes[1] });
 		}
 		F.end();
@@ -334,7 +342,7 @@ export class People {
 
 	// Your lot. All they want is to be back in the car
 	_mate(p, dt, you, tell) {
-		if (!you) return; const q = p.want, d = Math.hypot(you.pos.x - p.pos.x, you.pos.z - p.pos.z); q.panic = 1;
+		if (!you) return; const q = p.want, d = Math.hypot(you.pos.x - p.pos.x, you.pos.z - p.pos.z); q.panic = 1; q.fist = p.cuffed ? 1 : 0;
 		if (p.hop) {
 			// Head first through the window
 			p.hop += dt * 2.6; const k = Math.min(1, p.hop - 1), s = you.seat(p.seat); p.pos.lerpVectors(p.jump, s.setY(p.jump.y + .35), k); p.pos.y += Math.sin(k * Math.PI) * .7; q.panic = 0;

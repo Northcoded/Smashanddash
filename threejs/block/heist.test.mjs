@@ -9,7 +9,7 @@ const pad = (index, ...pressed) => ({
 });
 function fixture() {
 	const crew = [0, 1, 2, 3].map(seat => ({
-		seat, out: false, mode: 'up', pos: { ...CURB, y: 0 }, vel: { set() {} }, pace() {}
+		seat, want: {}, out: false, mode: 'up', pos: { ...CURB, y: 0 }, vel: { set() {} }, pace() {}
 	}));
 	const controls = new Controls();
 	const state = { phase: 'pickup', bag: 0 };
@@ -88,4 +88,59 @@ test('an officer can cuff someone, a crew member can free them and reset clears 
 	h.reset();
 	assert.equal(crew[0].hop, 0);
 	assert.equal(h.alert, false);
+});
+
+import { Guidance, freezeTime } from './feedback.js';
+
+test('a boarding edge is buffered for 120ms and only fires once', () => {
+	for (const [delay, boards] of [[.11,true],[.13,false]]) {
+		const { crew, controls, car, h } = fixture();
+		const p = crew[0];
+		p.out = true;
+		p.pos.clone = () => ({ ...p.pos });
+		p.pos.x += 3.6;
+		controls.keys.action = true;
+		h.actions(car);
+		assert.equal(p.hop, 0);
+		p.pos.x -= .6;
+		h.actions(car, delay);
+		assert.equal(!!p.hop, boards);
+		p.hop = 0;
+		h.actions(car);
+		assert.equal(p.hop, 0);
+	}
+});
+
+test('late boarding has 100ms grace with distance, wall and speed limits', () => {
+	for (const [delay, clear, speed, offset, boards] of [[.09,true,3,3.5,true],[.11,true,3,3.5,false],[.05,false,3,3.5,false],[.05,true,9,3.5,false],[.05,true,3,4,false]]) {
+		const { crew, controls, car, h } = fixture();
+		const p = crew[0];
+		p.out = true;
+		p.pos.clone = () => ({ ...p.pos });
+		h.actions(car);
+		h.hooks.clear = () => clear;
+		p.pos.x += offset;
+		car.speed = speed;
+		controls.keys.action = true;
+		h.actions(car, delay);
+		assert.equal(!!p.hop, boards);
+	}
+});
+
+test('hints wait for 20 seconds without progress, then clear on progress', () => {
+	const hint = new Guidance();
+	hint.update(.1,'pickup',30,0);
+	hint.update(19.99,'pickup',30,0);
+	assert.ok(!hint.stalled);
+	hint.update(.02,'pickup',30,0);
+	assert.ok(hint.stalled);
+	hint.update(.02,'pickup',25,0);
+	assert.ok(!hint.stalled);
+	hint.update(21,'pickup',25,0);
+	hint.update(.02,'rob',25,0);
+	assert.ok(!hint.stalled);
+});
+
+test('heavy hits freeze for 40 to 60ms, scrapes never freeze', () => {
+	assert.deepEqual([4,10,15,30].map(freezeTime), [0,.04,.05,.06]);
 });

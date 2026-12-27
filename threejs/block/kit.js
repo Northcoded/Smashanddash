@@ -1,3 +1,4 @@
+import { masonry } from './relief.js';
 // The city block's building kit: scanned materials, weathering, and a generator for old brick buildings.
 // Textures and building parts are from Poly Haven (CC0). See assets/CREDITS.md.
 import * as THREE from 'three';
@@ -120,7 +121,8 @@ const WM={};const wallMat=(k,tint,gain)=>WM[k+tint+gain]??=(()=>{const m=real(ne
  diffuseColor.rgb*=mix(.62,1.22,big)*mix(.8,1.12,mid);diffuseColor.rgb*=mix(1.,mix(.42,1.05,smoothstep(.3,.62,run)),.55);
  diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,2.2,vW.y+mid*1.1));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),mix(.42,.18,uNight));
- totalEmissiveRadiance+=(diffuseColor.rgb*.95+.008)*spill(vW)*2.3+diffuseColor.rgb*uNight*vec3(.062,.066,.098);`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor*=mix(1.,mix(.95,.5,smoothstep(.35,.6,n2(vec2(vW.x+vW.z,vW.y*.35)*.9))),uWet);').replace('#include <fog_fragment>',HAZE('vW'))};return m})();
+ totalEmissiveRadiance+=(diffuseColor.rgb*.95+.008)*spill(vW)*2.3+diffuseColor.rgb*uNight*vec3(.062,.066,.098);`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor*=mix(1.,mix(.95,.5,smoothstep(.35,.6,n2(vec2(vW.x+vW.z,vW.y*.35)*.9))),uWet);').replace('#include <fog_fragment>',HAZE('vW'));if(/^b[1-6]$/.test(k)) masonry(h);
+ };m.customProgramCacheKey=()=> 'facade-'+k;return m})();
 // a 3 x 3 m wall panel with a window hole
 const holes={small:[-1.98,-1.02],large:[-2.5,-.5],double:[-2.72,-.28]},panels={};
 const uvFix=g=>{const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/3,p.getY(i)/3);return g};
@@ -165,6 +167,13 @@ function oldBuilding(x0,x1,z0,z1,floors,name,o){
     inst('pan'+(wd?'blank':win)+W.uuid,panels[wd?'blank':win],W,...at(u,0,y),ry);
     if(!wd){const[a,b]=holes[win];kit3('window_centered_'+win+'_02',win==='small'?0xd8d0c0:0x9a938a,...at(u,0,y),ry);inst('og',pane,oldGlass,...at(u+(a+b)/2,-.17,y+1.3),ry,b-a,1.9);
      inst('t'+stone,unit,mat(stone),...at(u+(a+b)/2,.05,y+.28),ry,b-a+.34,.13,.24);inst('t'+stone,unit,mat(stone),...at(u+(a+b)/2,.02,y+2.38),ry,b-a+.3,.26,.12);
+     if(street){
+      // Side reveals and projecting sill with a dark underside.
+      for(const edge of [a,b])inst('jamb',unit,mat(stone),...at(u+edge,-.035,y+1.32),ry,.10,2.02,.31);
+      inst('sill',unit,mat(stone),...at(u+(a+b)/2,.13,y+.27),ry,b-a+.46,.115,.42);
+      inst('lip',unit,darkM,...at(u+(a+b)/2,.11,y+.19),ry,b-a+.29,.048,.25);
+      inst('cap',unit,mat(stone),...at(u+(a+b)/2,.085,y+2.54),ry,b-a+.5,.085,.28);
+     }
      inst('drip',pane,drip,...at(u+(a+b)/2,.015,y-.62),ry,b-a+.5,1.7);
      if(win==='small'&&R()<.2){inst('m',unit,metalM,...at(u-1.5,.22,y+.62),ry,.7,.42,.5)}}
     if(k===floors-1)inst('soot',pane,sootM,...at(u-1.5,.012,y+2.3),ry,3,1.4)}
@@ -175,6 +184,14 @@ function oldBuilding(x0,x1,z0,z1,floors,name,o){
   if(blank&&floors>1&&bays>2){const g=ghosts[gi++%3];inst('gh'+gi%3,pane,g,...at(0,.02,G+(floors-1)*F*.5),ry,Math.min(len*.72,9),Math.min((floors-1)*F*.8,4.6))}
   // down pipe
   inst('pipe',pipeG,darkM,...at(len/2-.25,.12,h/2),ry,1,h,1);
+  if(street){
+   for(let y=1.1;y<h;y+=2.7)inst('collar',unit,metalM,...at(len/2-.25,.12,y),ry,.23,.09,.22);
+   for(const end of [-1,1]){
+    const u=end*(len/2-.38);
+    for(let y=4.8;y<h-.35;y+=.56)inst('corner',unit,mat(stone),...at(u,.024,y),ry,.48,.49,.13);
+   }
+   inst('lintel',unit,darkM,...at(0,.075,G-.19),ry,len,.095,.23);
+  }
   // fire escape
   if(street&&floors>2&&bays>2&&!o.noEscape){const u=-len/2+m+Math.floor(bays/2)*3;for(let k=1;k<floors;k++){const y=.15+G+(k-1)*F+.72,e=k===1?'bottom':'middle';kit3('modular_fire_escape_platform_'+e,0xb8b4ac,...at(u,.55,y),ry+Math.PI);kit3('modular_fire_escape_railing_'+e,0xb8b4ac,...at(u,.55,y+.64),ry+Math.PI);if(k<floors-1)kit3('modular_fire_escape_stairs',0xb8b4ac,...at(u,.62,y+2.35),ry+Math.PI)}kit3('modular_fire_escape_ladder_bottom',0xb8b4ac,...at(u+1.6,.95,3.1+.9),ry)}
   // street level

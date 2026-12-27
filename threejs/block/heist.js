@@ -1,3 +1,4 @@
+import { UseWindow } from './feedback.js';
 import { CURB, spots, distance, shopWay } from './layout.js';
 import { emit, point } from './events.js';
 
@@ -22,7 +23,7 @@ export class Heist {
 		this.timer = 16;
 		this.alert = false;
 		this.trapped = 0;
-		for (const p of this.crew) Object.assign(p, { cash: 0, target: null, cuffed: false, caught: 0, grace: 0, hop: 0, jump: null });
+		for (const p of this.crew) Object.assign(p, { use: new UseWindow(), cash: 0, target: null, cuffed: false, caught: 0, grace: 0, hop: 0, jump: null });
 	}
 	get robbing() { return this.state.phase === 'rob'; }
 	get humansOut() { return this.crew.filter(p => p.out && this.controls.commands[p.seat]); }
@@ -71,10 +72,14 @@ export class Heist {
 		emit('crew.rescued', { crewId: mate.seat, helperId: helper.seat, position: point(mate.pos) });
 	}
 	// One action per button edge, even when physics takes multiple substeps.
-	actions(car) {
+	actions(car, dt = 1/60) {
 		for (const p of this.crew) {
 			const cmd = this.controls.commands[p.seat];
-			if (!cmd || !(cmd.action || cmd.send)) continue;
+			if (!cmd || p.hop || p.cuffed) { p.use.reset(); continue; }
+			const close = p.out && byCar(p, car);
+			p.use.tick(dt, cmd.action, close);
+			if (!p.use.pending && !cmd.send) continue;
+			if (!p.out && car.speed >= 2.5) continue;
 			if (!p.out) {
 				if (this.state.phase === 'pickup' && distance(car.pos, CURB) < 4.5 && car.speed < 2.5) {
 					if (cmd.send && !this.controls.commands.includes(null)) {
@@ -83,12 +88,13 @@ export class Heist {
 					}
 					this.start();
 				}
-				if (cmd.action && car.speed < 2.5) this.exit(p);
-				else if (cmd.action) this.hooks.say('SLOW DOWN FIRST');
-			} else if (cmd.action && free(p)) {
+				if (p.use.pending) this.exit(p);
+				p.use.reset();
+			} else if (p.use.pending && free(p)) {
 				const mate = this.crew.find(q => q.cuffed && distance(q.pos, p.pos) < 2.4 && this.hooks.clear(p.pos, q.pos));
-				if (mate) this.help(p, mate);
-				else if (byCar(p, car) && this.hooks.clear(p.pos, car.pos)) {
+				if (mate) { this.help(p, mate); p.use.reset(); }
+				else if (p.use.grace && car.speed < 7 && distance(p.pos, car.pos) < 3.95 && this.hooks.clear(p.pos, car.pos)) {
+					p.use.reset();
 					p.hop = 1;
 					p.jump = p.pos.clone();
 					p.want.panic = 0;
@@ -109,8 +115,11 @@ export class Heist {
 		if (cmd) {
 			p.target = null;
 			const f = +cmd.up - +cmd.down, r = +cmd.right - +cmd.left;
-			const speed = 7.2 / Math.max(1, Math.hypot(f, r));
-			p.vel.set((dir.x * f - dir.z * r) * speed, 0, (dir.z * f + dir.x * r) * speed);
+			const speed = (p.cash ? 6.9 : 7.2) / Math.max(1, Math.hypot(f, r));
+			const ease = 1 - Math.exp(-dt * (f || r ? 25 : 38));
+			p.vel.x += ((dir.x * f - dir.z * r) * speed - p.vel.x) * ease;
+			p.vel.z += ((dir.z * f + dir.x * r) * speed - p.vel.z) * ease;
+			if (Math.hypot(p.vel.x, p.vel.z) < .06) p.vel.set(0,0,0);
 			// Keep the shared screen readable, while always allowing a return.
 			if (distance(p.pos, car.pos) > 24 && (p.pos.x - car.pos.x) * p.vel.x + (p.pos.z - car.pos.z) * p.vel.z > 0) p.vel.set(0, 0, 0);
 			const running = !!(p.vel.x || p.vel.z);
@@ -172,6 +181,7 @@ export class Heist {
 		for (const p of this.crew) {
 			p.grace -= dt;
 			const caught = free(p) && p.grace <= 0 && police.some(c => c.out && c.mode === 'up' && distance(c.pos, p.pos) < 2.95 && this.hooks.clear(p.pos, c.pos));
+			if (caught && p.caught < 1.1 && p.caught + dt >= 1.1) note('arrestWarning', p);
 			p.caught = caught ? p.caught + dt : 0;
 			if (p.caught >= 1.6) {
 				p.cuffed = true;

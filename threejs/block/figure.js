@@ -128,7 +128,8 @@ function body(kind) {
 	if (!cop && !dog) {
 		add(block(.07, .14, .012, -.196, .79, .05, .25), DARK, B.FAR, { has: HAS.phone }); add(block(.058, .118, .004, -.196, .7885, .0435, .25), WHITE, B.FAR, { has: HAS.phone });
 		add(block(.17, .30, .30, .215, .60, .01), BROLLY, B.FAL, { has: HAS.bag }); for (const z of [-.05, .07]) add(new THREE.TorusGeometry(.055, .006, 4, 10, Math.PI).rotateY(Math.PI / 2).translate(.215, .75, z), BROLLY, B.FAL, { has: HAS.bag });
-		add(block(.10, .29, .42, .215, .63, .01), DARK, B.FAL, { has: HAS.case }); add(new THREE.TorusGeometry(.045, .010, 5, 10, Math.PI).rotateY(Math.PI / 2).translate(.215, .775, .01), DARK, B.FAL, { has: HAS.case });
+		if (kind === 'crew') add(block(.24, .1, .55, .255, .58, .01), WHITE, B.FAL, { has: HAS.case });
+		add(block(kind === 'crew' ? .22 : .10, .33, .50, .235, .60, .01), DARK, B.FAL, { has: HAS.case }); add(new THREE.TorusGeometry(.045, .010, 5, 10, Math.PI).rotateY(Math.PI / 2).translate(.215, .775, .01), DARK, B.FAL, { has: HAS.case });
 		const hx = REST[HAR][0], hy = REST[HAR][1];
 		add(brolly().translate(hx, hy, 0), BROLLY, B.HELD, { has: HAS.brolly }); add(new THREE.CylinderGeometry(.010, .010, 1.0, 6).translate(hx, hy + .42, 0), DARK, B.HELD, { has: HAS.brolly });
 	}

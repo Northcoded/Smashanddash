@@ -1,3 +1,4 @@
+import { emit } from './events.js';
 // Quick Stop. The canopy, glass and roof lift out together. Keep the removable
 // geometry separate from the city's static batches and shadow cache.
 import * as THREE from 'three';
@@ -85,16 +86,24 @@ export function makeStore(scene, fixed, lights) {
 	const outside = batch(shell), indoor = batch(room), boxes = [];
 	const trim = 0x183432, red = 0xc53925, cream = 0xf5ddac, steel = 0x626461;
 	const goods = [0x109c85, 0xffbb28, 0xc33928, 0x446891, 0xfa7630, cream];
+	const fragile = [];
 	const glass = new THREE.MeshStandardMaterial({ color: 0x39646a, metalness: .25, roughness: .12, transparent: true, opacity: .3, depthWrite: false });
 	for (const [x, z, w, d, h, kind] of fixtures) {
-		fixed(x, .15 + h / 2, z, w, h, d);
+		const collider = fixed(x, .15 + h / 2, z, w, h, d);
 		boxes.push(new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h + .15, z + d / 2)));
+		const part = new THREE.Group();
+		if (kind === 'window' || kind === 'shelf') {
+			fragile.push({ part, collider, kind, x, z, box: boxes.at(-1) });
+			(kind === 'window' ? shell : room).add(part);
+		}
 		if (kind === 'window') {
+			const outside = batch(part);
 			const pane = new THREE.Mesh(new THREE.BoxGeometry(.04, 2.6, d), glass);
-			pane.position.set(x, 2, z); shell.add(pane);
+			pane.position.set(x, 2, z); part.add(pane);
 			for (const y of [.46, 3.4]) outside.box(x, y, z, w, .7, d, trim);
 			for (const off of [-2.95, -1, 1, 2.95]) outside.box(x, 2, z + off, .23, 3.2, .11, trim);
 			for (const y of [.84, .98]) outside.box(x + .04, y, z, .03, .11, d, red);
+			outside.finish();
 			continue;
 		}
 		if (kind === 'safe') {
@@ -102,17 +111,19 @@ export function makeStore(scene, fixed, lights) {
 			indoor.box(x + .62, 1, z, .06, 1.42, 1.72, steel);
 			indoor.box(x + .7, 1, z, .14, .26, .6, trim);
 		} else if (kind === 'shelf' || kind === 'fridge') {
+			const stock = kind === 'shelf' ? batch(part) : indoor;
 			const rows = kind === 'shelf' ? 3 : 5, n = Math.floor(w / .32);
-			indoor.box(x, h / 2 + .15, z, w, h, .13, trim);
+			stock.box(x, h / 2 + .15, z, w, h, .13, trim);
 			for (let i = 0; i < rows; i++) {
 				const y = .33 + i * (h - .2) / rows;
-				indoor.box(x, y, z, w, .09, d, i ? cream : red);
+				stock.box(x, y, z, w, .09, d, i ? cream : red);
 				for (let j = 0; j < n; j++) {
 					const dx = x - w / 2 + (j + .5) * w / n;
-					indoor.box(dx, y + .18, z, .26, .25 + .04 * (j % 3), d * .78, goods[(2 * i + (j >> 2)) % goods.length]);
+					stock.box(dx, y + .18, z, .26, .25 + .04 * (j % 3), d * .78, goods[(2 * i + (j >> 2)) % goods.length]);
 				}
 			}
-			if (rows === 5) indoor.box(x, h + .12, z, w, .17, d, cream);
+			if (rows === 5) stock.box(x, h + .12, z, w, .17, d, cream);
+		if (stock !== indoor) stock.finish();
 		} else {
 			indoor.box(x, h / 2 + .15, z, w, h, d, kind === 'side' ? 0x8f6752 : 0x6a4b3f);
 		}
@@ -158,14 +169,51 @@ export function makeStore(scene, fixed, lights) {
 		room.add(group);
 		return group;
 	});
-	function update(open, items, night) {
+	const alarm = new THREE.Mesh(new THREE.SphereGeometry(.24, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff1808 }));
+	alarm.position.set(12.45, 3.05, MID);
+	room.add(alarm);
+	const dial = new THREE.Mesh(new THREE.RingGeometry(.78, .9, 48), new THREE.MeshBasicMaterial({ color: 0xffdf82 }));
+	dial.rotation.x = -Math.PI / 2;
+	dial.position.set(14.1, .21, MID);
+	room.add(dial);
+	function update(open, items, night, heist, time, hint) {
+		alarm.visible = heist.robbing;
+		alarm.material.color.setRGB(.4 + 5 * Math.pow(Math.sin(time*2 + Math.max(0, 16-heist.timer)**2*.22), 8), .018, .006);
+		dial.visible = open && heist.safeTime > 0 && !items[3].taken;
+		dial.geometry.setDrawRange(0, Math.floor(48 * heist.safeTime / 2) * 6);
 		shell.visible = !open;
 		floor.emissiveIntensity = .16 + night * .45;
 		back.emissiveIntensity = .18 + night * .64;
-		sign.emissiveIntensity = .25 + night * .82;
+		sign.emissiveIntensity = .25 + night * .82 + (hint ? .45 * (1 + Math.sin(time * 4)) : 0);
 		goodsM.emissive.setRGB(.037, .026, .019).multiplyScalar(night);
 		facadeM.emissive.setRGB(.018, .014, .014).multiplyScalar(night);
 		loot.forEach((m, i) => { m.visible = open && !items[i].taken; });
 	}
-	return { boxes, update };
+	function smash(world, car, velocity, walls, effects) {
+		if (Math.hypot(velocity.x,velocity.z) < 6) return;
+		for (const item of fragile) {
+			if (!item.part.visible || item.box.distanceToPoint(car.group.position) > 3.5) continue;
+			let contact = false;
+			world.contactPair(car.collider, item.collider, manifold => { if (manifold.numSolverContacts()) contact = true; });
+			if (!contact) continue;
+			item.part.visible = false;
+			item.collider.setEnabled(false);
+			const index = walls.indexOf(item.box);
+			if (index >= 0) walls.splice(index, 1);
+			const at = item.box.clampPoint(car.group.position, new THREE.Vector3()).setY(1.1);
+			const v = new THREE.Vector3(velocity.x * .32, 1, velocity.z * .32);
+			for (const color of item.kind === 'window' ? [0xbceaff, 0x72b0bc] : goods) effects.bits(at, v, 9, color);
+			emit('store.broken', { kind: item.kind, position: { x: at.x, y: at.y, z: at.z } });
+			car.body.setLinvel({ x: velocity.x * .67, y: 0, z: velocity.z * .67 }, true);
+			break;
+		}
+	}
+	function reset(walls) {
+		for (const item of fragile) if (!item.part.visible) {
+			item.part.visible = true;
+			item.collider.setEnabled(true);
+			walls.push(item.box);
+		}
+	}
+	return { boxes, update, smash, reset };
 }

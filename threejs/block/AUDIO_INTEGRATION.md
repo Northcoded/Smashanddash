@@ -23,3 +23,9 @@ Events are notifications, not commands. Use window.game.events in the browser co
 | vehicle.crash | vehicleId, position, impactSpeed (speed lost in metres per second) |
 
 Keep playback state in the sound module. Remove listeners when replacing a sound system during development. A restart reuses the same event target.
+
+Additional events for impact and warning sounds
+
+- `vehicle.partLost` carries part and position.
+- `store.broken` carries kind (window or shelf) and position.
+- `crew.arrestWarning` carries crewId and position when a pursuit reaches the final half-second before cuffing. Breaking contact cancels the arrest.
