@@ -26,3 +26,9 @@ Follow the loading-bay paint to Quick Stop. The roof lifts when the crew goes in
 Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. Storefront glass, the two central shelves and hero car bumpers can break. Repairs at restart or after a drop restore them.
 
 High detail (H) adds near-field parallax on brick using an estimate from the existing scans. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
+
+## Crew motion
+
+The Driver banks into corners, Red leads with a shoulder, Green flinches near traffic and Goldie lists toward the loaded case. Wet stops add a brief scramble. Crew can flinch without an automatic dive taking control away. Actual collisions can still knock them down. Airborne characters try to land feet first or brace with their hands before the first bounce.
+
+Run `node --test threejs/block/*.test.mjs` from the root. On the block page, run `(await import('./landing-check.js')).checkLandings()` in the browser console to exercise 72 isolated falls. The slowest time measures simulated seconds until settling.

@@ -35,3 +35,13 @@ Crew, robbing on foot, gadgets, garage, arrests and rescues, breakable buildings
 ## Later
 Engine, tyre, siren and crash sounds (voices are in), couch co-op with gamepads, LAN play.
 Record your own screams, to go with the faces.
+
+## Physical comedy sequence for the Three.js block
+
+Keep controls responsive while bodies overreact. Seats keep their personality when a controller joins or leaves. The next passes follow this order after crew movement and active landing reactions.
+
+3. Vehicle occupants and attachment physics. React to braking and turns, grab onto moving vehicles and release safely.
+4. Environmental comedy and chain reactions. Connect street props, hydrants and loose objects through impacts.
+5. Police incompetence and civilian reactions. Let officers and bystanders react to the same pile-up in different ways.
+6. Comedy camera and instant replays. Keep the driver in control and the shared screen readable.
+7. Ridiculous robbery mechanics. Start with the towable ATM, then oversized loot and awkward cooperative carries.
