@@ -60,9 +60,10 @@ export class Voices {
 			const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; this.ctx = new C(); const c = this.ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; this.out = this.ctx.createGain(); this.out.gain.value = .9; this.out.connect(c).connect(this.ctx.destination);
 			this.ready.then(async () => { for (const [n, f] of Object.entries(this.files ?? {})) try { this.sounds[n] = await this.ctx.decodeAudioData(await f); } catch (e) { console.warn('Voice', n, e.message); } });
 		}
+		this.auditions?.unlock();
 		if (this.ctx.state === 'suspended') this.ctx.resume();
 	}
-	next() { this.mode = { on: 'clean', clean: 'off', off: 'on' }[this.mode]; if (this.mode === 'off') this.clear(); return this.mode; }
+	next() { this.mode = { on: 'clean', clean: 'off', off: 'on' }[this.mode]; if (this.mode === 'off') { this.clear(); this.auditions?.clear(); } return this.mode; }
 	// Whose voice someone has. They keep it
 	voiceOf(p) {
 		if (p.voice) return p.voice; const l = p.f.look, high = l.has?.includes('long') || l.has?.includes('bun'), crowd = Object.keys(this.who).filter((n) => !!this.who[n].high === !!high);
@@ -81,12 +82,14 @@ export class Voices {
 	}
 	// what: 'fly', 'dive', 'rant', one of the performances, or 'mega' for the slow-motion one
 	say(p, what) {
-		if (this.mode === 'off' || !this.who) return; const mega = what === 'mega'; if (mega) this.clear();
+		if (this.mode === 'off' || !this.who) return; const take = this.auditions?.line(p, what);
+		if (what === 'audition') { if (!take) return; this.clear(); }
+		const mega = what === 'mega'; if (mega) this.clear();
 		this.live = this.live.filter((v) => { if (v.p !== p) return true; this._drop(v); return false; });
 		if (this.live.length >= 4) { const i = this.live.findIndex((v) => !v.p.doll?.grip && v.what !== 'mega'); if (what !== 'fly' && !p.doll?.grip || i < 0) return; this._drop(this.live.splice(i, 1)[0]); }
-		const c = this._line(p, what); if (!c) return; const { name, rate } = this.voiceOf(p), v = { p, c, what, mega, t: 0, rate: mega ? 1 : rate, el: document.createElement('div') }; v.left = c.d / v.rate + .25;
+		const c = take?.clip ?? this._line(p, what); if (!c) return; const { name, rate } = this.voiceOf(p), v = { p, c, what, mega, t: 0, rate: mega ? 1 : rate, el: document.createElement('div') }; v.left = c.d / v.rate + .25;
 		v.el.className = 'yell'; v.el.textContent = v.text = written(c, 0); this.box.append(v.el); this.log?.({ clip: c, name, rate: v.rate, mega, p, text: written(c, 0, true) });
-		const b = this.sounds[name]; if (b && this.ctx?.state === 'running') v.sound = mega ? epic(this.ctx, this.out, this.ctx.currentTime + .01, b, c) : speak(this.ctx, this._spot(p), this.ctx.currentTime + .01, b, c, rate);
+		const b = take?.buffer ?? this.sounds[name]; if (b && this.ctx?.state === 'running') v.sound = mega ? epic(this.ctx, this.out, this.ctx.currentTime + .01, b, c) : speak(this.ctx, this._spot(p), this.ctx.currentTime + .01, b, c, rate);
 		this.live.push(v); p.shout = c.d / v.rate;
 	}
 	// First bounce cuts the scream short

@@ -29,6 +29,8 @@ import { GROUP, interactionGroups } from '../groups.js';
 import * as K from './kit.js';
 import { car80, Fleet, materials, kinds } from './cars80.js';
 import { Faces } from './faces.js';
+import { DriveSound } from './drive-sound.js';
+import { Auditions } from './auditions.js';
 import { Voices } from './voices.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
@@ -407,6 +409,12 @@ const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
 
 // ---- People, signs, light
 const voices = new Voices();
+const auditions = params.has('eleven') ? new Auditions(voices) : null;
+voices.auditions = auditions;
+const driveSound = new DriveSound(voices, events, auditions);
+function stopAudio() { driveSound.clear(); auditions?.clear(); voices.clear(); }
+addEventListener('pointerdown', () => voices.unlock());
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
 const lampPosts = props.list.filter(q=>q.lamp !== undefined);
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
 	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => lampPosts.filter(q=>q.up >= .85), awnings: K.awnings });
@@ -534,7 +542,7 @@ function setHigh(on) {
 	shared.uLive.value = high ? 1 : 0;
 	for (const l of [copLight[0], ...lampSpots, car.headlight]) l.castShadow = high;
 	for (const l of lampSpots) l.visible = high;
-	$('detail').textContent = `${low ? '' : `H: high detail ${high ? 'on' : 'off'}   `}F: faces   M: voices   P: timings`;
+	$('detail').textContent = `${low ? '' : `H: high detail ${high ? 'on' : 'off'}   `}F: faces   M: audio   P: timings`;
 }
 function setLook(i) {
 	reflections.reset();
@@ -603,6 +611,7 @@ function throwCrew(force, v, quiet) {
 function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose.flutter(at, v, n, MONEY); } }
 function clearCops() { if (heist?.alert) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 }); voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
+	stopAudio();
 	replays.exit(); replays.reel.reset();
 	reflections.reset();
 	if (!keep) { state.cash = 0; state.drops = 0; }
@@ -624,11 +633,17 @@ addEventListener('keydown', (e) => {
 	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; e.preventDefault(); }
 	if (e.repeat || fade) return;
+	if (auditions && e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
+		const actor = people.crew[Number(e.code.at(-1)) - 1];
+		voices.say(actor.out ? actor : { ...driver, kind: 'crew', seat: actor.seat, voice: actor.voice }, 'audition');
+		return;
+	}
 	if (e.code === 'KeyC') document.body.classList.toggle('controls');
 	if (e.code === 'KeyE') input.action = true;
 	if (e.code === 'KeyG') input.send = true;
 	if (e.code === 'KeyR') restart();
-	if (e.code === 'KeyM') say({ on: 'VOICES ON', clean: 'VOICES ON, POLITE', off: 'VOICES OFF' }[voices.next()]);
+	if (e.code === 'KeyM') say({ on: 'AUDIO ON', clean: 'VOICES ON, POLITE', off: 'AUDIO OFF' }[voices.next()]);
+	if (e.code === 'KeyM' && voices.mode === 'off') driveSound.clear();
 	if (e.code === 'KeyF') faces.show(true);
 	if (e.code === 'KeyT') setLook(lookAt + 1);
 	if (e.code === 'KeyH') setHigh(!high);
@@ -1043,6 +1058,7 @@ function draw(dt, elapsed = dt) {
 	if (capture === 'car') reflectLive(car.group.position);
 	if (stages) look.render(card); else look.render();
 	voices.update(dt, camera, chase.focus);
+	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic);
 	hud();
 }
 function labelText(id, value) {
@@ -1089,6 +1105,7 @@ function frame(real, elapsed = real) {
 	const watching=replays.active;
 	replays.pads(pads,!fade);
 	if (watching || replays.active) {
+		stopAudio();
 		for (const pad of pads) if (pad) controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed));
 		if (replays.active) replays.draw(real);
 		return;
@@ -1156,7 +1173,7 @@ document.addEventListener('visibilitychange', () => { previous = undefined; reso
 renderer.setAnimationLoop(now => {
 	const real = previous === undefined ? 1/60 : (now - previous)/1000;
 	previous = now;
-	if (window.game?.paused || document.hidden || real <= 0) return;
+	if (window.game?.paused || document.hidden || real <= 0) { stopAudio(); return; }
 	pace(real);
 	const start = performance.now();
 	frame(frameTime(real),real);
