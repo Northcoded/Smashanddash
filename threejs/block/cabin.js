@@ -27,8 +27,7 @@ export function rig(g, mesh, paint, trim, wheels) {
 		}
 	}
 	const last = place.map(()=>new THREE.Vector3());
-	function pose(i) {
-		const s = cabin.seats[i];
+	function pose(i, s = cabin.seats[i]) {
 		last[i].copy(s);
 		for (let j=from[i]; j<from[i+1]; j++) {
 			const k = j*3, w = weight[j];
@@ -41,6 +40,7 @@ export function rig(g, mesh, paint, trim, wheels) {
 		}
 		P.needsUpdate = true;
 	}
+	data.poseSeat = pose;
 	data.seats = place;
 	data.seat = (i, taken) => {
 		const s = cabin.seats[i];

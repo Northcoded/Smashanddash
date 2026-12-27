@@ -64,18 +64,24 @@ export class Blood extends TyreMarks {
 	}
 	slide(person) {
 		const { doll:d, pos } = person;
-		if (d.grip || pos.y > .01 || !d.roadContact) {
+		if (d.grip || !d.roadContact) {
 			this.wheels.delete(person);
 			return;
 		}
 		const vx = (d.v[24]+d.v[27])*.5, vz = (d.v[26]+d.v[29])*.5;
 		const speed = Math.hypot(vx,vz);
-		this.wheel(person,pos.x,pos.z,Math.min(1,(speed-.45)/6),.037);
-		if (d.thud < 4 || d.age < (d.nextSplat ?? 0)) return;
+		if (d.lastFloor !== pos.y) this.wheels.delete(person);
+		d.lastFloor = pos.y;
+		this.wheel(person,pos.x,pos.z,Math.min(1,speed/4.5),pos.y+.037);
+		if (d.thud < 2.5 || d.age < (d.nextSplat ?? 0)) return;
 		d.nextSplat = d.age+.18;
-		const size = Math.min(1.3,.34+d.thud*.067);
+		this.splat(pos,vx,vz,d.thud);
+	}
+	splat(pos,vx,vz,force,floor=pos.y) {
+		const speed = Math.hypot(vx,vz);
+		const size = Math.min(1.7,.78+force*.075);
 		const o = this.stamp;
-		o.position.set(pos.x,.041,pos.z);
+		o.position.set(pos.x,floor+.041,pos.z);
 		o.rotation.set(-Math.PI/2,Math.atan2(-vx,-vz),0,'YXZ');
 		o.scale.set(size,size*(1+Math.min(.85,speed*.05)),1);
 		o.updateMatrix();
@@ -103,7 +109,7 @@ export class Blood extends TyreMarks {
 		const data = this.splats.instanceMatrix.array;
 		for (let i=0;i<this.splats.count*16;i+=16) {
 			const dx=x-data[i+12], dz=z-data[i+14];
-			if (dx*dx+dz*dz < .32*(data[i]**2+data[i+2]**2)) {
+			if (data[i+13]<.1 && dx*dx+dz*dz < .32*(data[i]**2+data[i+2]**2)) {
 				track.left=5;
 				break;
 			}

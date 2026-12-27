@@ -82,7 +82,7 @@ export function witness(distance, phone, nerve) {
 	return phone ? 'film' : 'inspect';
 }
 
-export function crossing(a, b) {
+export function crossing(a, b, threshold = 4) {
 	const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-	return dx*dx + dz*dz < 1.35 && (a.vel.x-b.vel.x)*dx + (a.vel.z-b.vel.z)*dz > 4;
+	return dx*dx + dz*dz < 1.35 && (a.vel.x-b.vel.x)*dx + (a.vel.z-b.vel.z)*dz > threshold;
 }
