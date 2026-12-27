@@ -215,5 +215,5 @@ export function makeStore(scene, fixed, lights) {
 			walls.push(item.box);
 		}
 	}
-	return { boxes, update, smash, reset };
+	return { boxes, update, smash, reset, replayParts: [shell, ...fragile.map(item=>item.part), ...loot] };
 }

@@ -32,6 +32,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test voice check without credentials
+        run: python3 threejs/tools/test_check_voices.py
       - name: Check voice access without generation
         if: github.event_name == 'push' || inputs.task == 'check'
         env:

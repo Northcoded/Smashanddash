@@ -92,7 +92,12 @@ class Person {
 			this.balance.reset();
 		}
 		this.incident = null;
-		this.cast.street.streaks?.wheels.delete(this);
+		const blood = this.cast.street.streaks;
+		blood?.wheels.delete(this);
+		if (blood && this.pos.y <= this.cast.floor(this.pos.x,this.pos.z)+.2 && (l>1 || v.y>2)) {
+			blood.splat(this.pos,v.x,v.z,Math.max(4,l),this.cast.floor(this.pos.x,this.pos.z));
+			this.doll.nextSplat = .18;
+		}
 		this.mode = 'limp'; this.act = null; this.rest = 0; this.acted = 0; this.star = !!this.r && !((this.shows ?? 0) % 2) && Math.random() < .7; this.ham = this.r && !this.star && Math.random() < .4; this.falls = (this.falls ?? 0) + 1;
 	}
 	// Puts the points where the pose says
@@ -255,6 +260,17 @@ export class People {
 			if (b.mode !== 'up' || b.hop || b.kind === 'crew') continue;
 			const x = b.pos.x - a.f.p[24], z = b.pos.z - a.f.p[26], y = a.f.p[25] - b.pos.y; if (x * x + z * z > .72 || y > 1.9) continue;
 			const v = a.doll.v, d = { x: v[24] * .62 + x * 2, y: 3.4 + a.doll.speed * .12, z: v[26] * .62 + z * 2 }; b.stay = .5 + Math.random(); b.stand(); b.spill(d); b.flop(d, 3 + Math.random() * 3); b.by = a.by; tell('bowled', b, a.by);
+		}
+		// A sprinting officer can shoulder a shopper out of the way.
+		for (const cop of this.police) {
+			if (!cop.out || cop.mode!=='up' || cop.vel.lengthSq()<16) continue;
+			for (const p of this.list) {
+				if (p.mode!=='up' || cop.pos.distanceToSquared(p.pos)>.7 || !crossing(cop,p,1.5) || !this.canSee?.(cop.pos,p.pos)) continue;
+				const v={x:cop.vel.x,y:3,z:cop.vel.z};
+				p.stand(); p.spill(v); p.flop(v,4,'seat');
+				emit('police.collision',{position:point(p.pos)});
+				break;
+			}
 		}
 		// Officers converging at speed can tackle their partner by mistake.
 		for (const [i,a] of this.police.entries()) for (const b of this.police.slice(i+1)) {
