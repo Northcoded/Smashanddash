@@ -26,12 +26,18 @@ export function rig(g, mesh, paint, trim, wheels) {
 			weight[j] = k * (i ? 1 : 1-THREE.MathUtils.smoothstep(P.getZ(j)-z,.2,.48));
 		}
 	}
+	const last = place.map(()=>new THREE.Vector3());
 	function pose(i) {
 		const s = cabin.seats[i];
+		last[i].copy(s);
 		for (let j=from[i]; j<from[i+1]; j++) {
 			const k = j*3, w = weight[j];
 			if (!s.occupied) P.setXYZ(j, 0,.5,0);
-			else P.setXYZ(j, rest[k]+s.x*w, rest[k+1]+s.y*w, rest[k+2]+s.z*w);
+			else {
+				P.array[k] = rest[k]+s.x*w;
+				P.array[k+1] = rest[k+1]+s.y*w;
+				P.array[k+2] = rest[k+2]+s.z*w;
+			}
 		}
 		P.needsUpdate = true;
 	}
@@ -42,11 +48,11 @@ export function rig(g, mesh, paint, trim, wheels) {
 		if (!taken) s.open = .48;
 		pose(i);
 	};
-	data.ride = (dt, v, f) => {
+	data.ride = (dt, v, f, present = true) => {
 		cabin.step(dt,v,f);
 		for (const [i,s] of cabin.seats.entries()) {
 			if (doors[i].parent === g) doors[i].rotation.y = (i%2 ? 1 : -1)*s.angle;
-			if (s.occupied) pose(i);
+			if (present && s.occupied && last[i].distanceToSquared(s) > 1e-6) pose(i);
 		}
 		for (const [i,w] of wheels.entries()) w.rotation.z = Math.sin(w.rotation.x)*cabin.bent[i^1];
 	};

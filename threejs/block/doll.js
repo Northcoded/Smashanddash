@@ -112,8 +112,9 @@ export class Doll {
 	}
 
 	_pull(a, b, l, least, give = 1) {
-		const p = this.p, i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], d = Math.hypot(x, y, z) || 1e-6;
-		if (least && d >= l) return;
+		const p = this.p, i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], squared = x*x + y*y + z*z;
+		if (least && squared >= l*l) return;
+		const d = Math.sqrt(squared) || 1e-6;
 		const wa = LIGHT[a], wb = LIGHT[b], k = (d - l) / d / (wa + wb) * (least ? .6 : give);
 		p[i] += x * k * wa; p[i + 1] += y * k * wa; p[i + 2] += z * k * wa; p[j] -= x * k * wb; p[j + 1] -= y * k * wb; p[j + 2] -= z * k * wb;
 	}

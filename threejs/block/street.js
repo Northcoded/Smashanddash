@@ -115,9 +115,11 @@ export function street(scene,world,people,effects,props) {
 			}
 			if (power < .5) continue;
 			for (const p of live) if (eligible(p) && close(jet,p.pos,1)) knockDown(p,3,10,-2);
-			for (const q of [...props.list,...loose]) {
+			// Props already synced their centres this step. Avoid a WASM
+			// translation call per object per active hydrant.
+			for (const group of [props.list,loose]) for (const q of group) {
 				if (q.hidden) continue;
-				const t = q.body.translation();
+				const t = q.center ?? q.body.translation();
 				if (t.y < 1.5 && close(t,jet,1.1)) q.body.setLinvel({x:3*(t.x-jet.x)+1,y:10,z:3*(t.z-jet.z)-1},true);
 			}
 		}

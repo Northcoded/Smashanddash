@@ -239,7 +239,7 @@ export class People {
 
 	// cars: [{ x, z, vx, vz, fx, fz, half, spin, you, cop }], every one that could be hit or landed on.
 	// tell(what, person, car, force): 'hit', 'dive', 'thud', 'trip', 'aboard'. you: { pos, speed, way(from) } your car
-	update(dt, cars, tell = () => {}, you = null) {
+	update(dt, cars, tell = () => {}, you = null, present = true) {
 		this.cars = cars;
 		const env = { around: (x, z) => this.around(x, z), thud: (p, k) => tell('thud', p, null, k), tell }, live = this.everyone, moving = cars.filter((c) => c.vx * c.vx + c.vz * c.vz > 6), wet = shared.uWet.value;
 		for (const p of live) {
@@ -267,8 +267,11 @@ export class People {
 		const lot = live.filter((p) => !p.r && p.mode === 'up' && !p.hop);
 		for (const a of lot) for (const b of lot) { if (a === b) continue; const x = a.pos.x - b.pos.x, z = a.pos.z - b.pos.z, d = Math.hypot(x, z) || .01; if (d < .8) { a.pos.x += x / d * (.8 - d) * .3; a.pos.z += z / d * (.8 - d) * .3; } }
 		this.loose.update(dt);
-		const F = this.figures; F.begin();
+		// Advance balance on each physics step but build poses only once per image.
+		const F = this.figures;
+		if (present) F.begin();
 		for (const p of live) {
+			if (p.r && !present) continue;
 			if (this.seen && p.r && !this.seen(p.pos.x, 1, p.pos.z, 1.6) && p.mode !== 'limp') continue;
 			if (!p.out) continue;
 			if (p.kind === 'crew') {
@@ -283,9 +286,10 @@ export class People {
 					F.wear(p.f);
 				}
 			}
+			if (!present) continue;
 			p.stand(); F.show(p.f, { size: p.size, headYaw: p.mode === 'limp' ? 0 : p.look, headNod: p.mode === 'limp' ? 0 : p.nod, toeL: p.mode === 'limp' ? .5 : p.toes[0], toeR: p.mode === 'limp' ? .5 : p.toes[1] });
 		}
-		F.end();
+		if (present) F.end();
 	}
 
 	// Cars: being hit by them, and doing something about it first
