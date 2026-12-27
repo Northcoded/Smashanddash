@@ -1,3 +1,5 @@
+import { Director } from './radio/director.js';
+import { Radio } from './radio/player.js';
 import { replay } from './replay.js';
 import { Blood } from './blood.js';
 import { Reflections, Resolution, frameTime, pixelRatio } from './pacing.js';
@@ -412,8 +414,21 @@ const voices = new Voices();
 const auditions = params.has('eleven') ? new Auditions(voices) : null;
 voices.auditions = auditions;
 const driveSound = new DriveSound(voices, events, auditions);
-function stopAudio() { driveSound.clear(); auditions?.clear(); voices.clear(); }
-addEventListener('pointerdown', () => voices.unlock());
+const caption = document.createElement('div');
+caption.style.cssText = 'position:fixed;bottom:15%;left:50%;transform:translateX(-50%);max-width:88vw;width:max-content;padding:9px 14px;background:#0b171fef;color:#fff;border-left:3px solid #ffb858;font:600 16px system-ui;z-index:4;pointer-events:none';
+document.body.append(caption);
+const radio = new Radio(line => {
+	caption.hidden = !line;
+	caption.textContent = line ? line.name + '   /   ' + line.text : '';
+});
+caption.hidden = true;
+const dispatch = new Director(events,radio);
+function unlockAudio() {
+	voices.unlock();
+	radio.unlock(voices.ctx,voices.out);
+}
+function stopAudio() { dispatch.clear(); driveSound.clear(); auditions?.clear(); voices.clear(); }
+addEventListener('pointerdown', unlockAudio);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
 const lampPosts = props.list.filter(q=>q.lamp !== undefined);
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
@@ -612,6 +627,7 @@ function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose
 function clearCops() { if (heist?.alert) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 }); voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
 	stopAudio();
+	dispatch.reset();
 	replays.exit(); replays.reel.reset();
 	reflections.reset();
 	if (!keep) { state.cash = 0; state.drops = 0; }
@@ -628,7 +644,7 @@ function restart(keep) {
 function cutTo(title, sub, fn) { if (fade) return; fade = { t: 0, fn, done: false }; $('cardA').textContent = title; $('cardB').textContent = sub; $('fade').className = 'on'; }
 
 addEventListener('keydown', (e) => {
-	voices.unlock();
+	unlockAudio();
 	if (faces.open) return;
 	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; e.preventDefault(); }
@@ -643,7 +659,7 @@ addEventListener('keydown', (e) => {
 	if (e.code === 'KeyG') input.send = true;
 	if (e.code === 'KeyR') restart();
 	if (e.code === 'KeyM') say({ on: 'AUDIO ON', clean: 'VOICES ON, POLITE', off: 'AUDIO OFF' }[voices.next()]);
-	if (e.code === 'KeyM' && voices.mode === 'off') driveSound.clear();
+	if (e.code === 'KeyM' && voices.mode === 'off') { dispatch.clear(); driveSound.clear(); }
 	if (e.code === 'KeyF') faces.show(true);
 	if (e.code === 'KeyT') setLook(lookAt + 1);
 	if (e.code === 'KeyH') setHigh(!high);
@@ -1058,6 +1074,8 @@ function draw(dt, elapsed = dt) {
 	if (capture === 'car') reflectLive(car.group.position);
 	if (stages) look.render(card); else look.render();
 	voices.update(dt, camera, chase.focus);
+	if (voices.mode === 'off' || !voices.ctx || replays.active || fade) dispatch.clear();
+	else dispatch.tick(elapsed, voices.live.length > 0);
 	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic);
 	hud();
 }
@@ -1180,5 +1198,5 @@ renderer.setAnimationLoop(now => {
 	busy += (performance.now()-start-busy)*.05;
 });
 const faces = new Faces((...a) => people.photos(...a), (on) => { window.game.paused = on; if (on) controls.clear(); });
-window.game = { replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();
