@@ -1,0 +1,20 @@
+# Quick Stop
+
+Serve the repository root over HTTP and open `/threejs/block/`. The game uses the existing CDN import map. Use `?mode=classic` for the previous curb pickup loop or `?q=low` for lighter rendering.
+
+## One car and four seats
+
+The keyboard drives P1. Press A on a free standard gamepad to pair it with P1 instead. Press Start on other pads to join the next free passenger seat. Back releases a pad. An empty passenger seat runs on AI. All four players share a camera, a bag and a drop. This is local play only.
+
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| Walk or steer | WASD or arrows | Left stick or D-pad |
+| Accelerate or reverse | W or S | RT or LT |
+| Handbrake | Space | X |
+| Exit, board, free a nearby teammate | E | A |
+| Send AI from the curb | G | Y |
+| Restart | R | |
+
+Stop in the green ring at Quick Stop. Send the crew in or get out yourself. Walk over green cash bundles and carry them back to the car. Stand in the gold circle for two uninterrupted seconds to claim the extra $600. The 16-second alarm brings the cops early if you linger. When the human players are back inside with money and the runners have delivered their haul, head for the gold drop. If a passenger goes through the windscreen, slow down so they can board.
+
+Run `node --test threejs/block/heist.test.mjs` from the repository root. For a manual check, try the two solo routes, let the alarm expire, test rescue near a cuffed player, reset mid-jump, then join and unplug pads during a job. Verify that the shop reopens on the next pickup and classic still pays a curb delivery.
