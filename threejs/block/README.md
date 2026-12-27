@@ -55,3 +55,9 @@ Subscribe through `events.js`. The following notifications include a world-space
 | `vehicle.partLost` | `part` is either `door` or `bumper` |
 | `crew.slipped` | `crewId` identifying the passenger who lost their grip |
 | `police.collision` | No additional fields |
+
+## Cartoon blood
+
+Hard body landings on asphalt leave directional splats. Sliding paints a streak that breaks at each bounce. Drive through the puddle to pick it up on individual getaway tyres and carry it for about five metres. Rain and successful drops leave the marks in place. Restarting or getting busted clears them.
+
+The camera draws one batch of up to 256 splats and one strip mesh for up to 2,048 smear segments. Both recycle their oldest entries and stay out of the reflection passes. Tyre rubber has its own budget and fades as usual.

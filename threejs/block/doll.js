@@ -39,7 +39,7 @@ export class Doll {
 
 	// world: { floor(x, z), walls: [boxes near here], poles: [{x, z}], cars: [...], awnings: [...], slip }
 	update(dt, world) {
-		this.bracing = false; this.age += dt; this.t += dt; this.thud = 0;
+		this.roadContact = false; this.bracing = false; this.age += dt; this.t += dt; this.thud = 0;
 		const n = Math.max(1, Math.ceil(dt / .0095));
 		for (let i = 0; i < n; i++) this._step(dt / n, world);
 		const touching = !this.grip && this.hit.some((h, i) => h && (i < 4 || i === HIL || i === HIR || i === WAIST));
@@ -187,6 +187,7 @@ export class Doll {
 	_collide(i, world, h) {
 		const p = this.p, o = i * 3, r = RADIUS[i] * this.size, big = i < 4 || i === HIL || i === HIR || i === WAIST;
 		const g = world.floor(p[o], p[o + 2]) + r;
+		if (big && p[o + 1] < g) this.roadContact = true;
 		if (p[o + 1] < g) this._touch(i, 0, 1, 0, g - p[o + 1], 0, 0, 0, big ? (this.landed < .12 ? .62 : .3) : .25, world.slip, big && this.landed < .05 ? 3.2 : 0);
 		for (const b of world.walls) {
 			const x0 = b.min.x - r, x1 = b.max.x + r, z0 = b.min.z - r, z1 = b.max.z + r, y1 = b.max.y + r, x = p[o], y = p[o + 1], z = p[o + 2];
