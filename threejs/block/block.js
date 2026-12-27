@@ -1,3 +1,4 @@
+import { replay } from './replay.js';
 import { Blood } from './blood.js';
 import { Reflections, Resolution, frameTime, pixelRatio } from './pacing.js';
 import { material, surfaces } from './chaos.js';
@@ -610,6 +611,7 @@ function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose
 function clearCops() { if (heist?.alert) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 }); voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
 	auditions?.clear();
+	replays.exit(); replays.reel.reset();
 	reflections.reset();
 	if (!keep) { state.cash = 0; state.drops = 0; }
 	clearCops(); state.bag = 0;
@@ -627,6 +629,7 @@ function cutTo(title, sub, fn) { if (fade) return; fade = { t: 0, fn, done: fals
 addEventListener('keydown', (e) => {
 	voices.unlock();
 	if (faces.open) return;
+	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; e.preventDefault(); }
 	if (e.repeat || fade) return;
 	if (auditions && e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
@@ -838,7 +841,7 @@ function job(dt, p) {
 			state.cash += Math.round(state.bag); state.drops++;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
-			cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); mend(classic); goal('pickup'); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); });
+			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); goal('pickup'); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); }));
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -964,6 +967,8 @@ const pickOne = (l) => l[Math.floor(Math.random() * l.length)];
 const SORRY = ['WATCH IT!', 'EXCUSE ME!', 'HE WAS NEARLY HOME', 'THAT WILL SMART', 'MIND YOUR BACK!', 'NOTHING BROKEN. PROBABLY'];
 // What the street has to say about it
 function gossip(what, who, c, force) {
+	if (what==='hit' || what==='ride' || what==='bowled' || what==='boing')
+		replays.event(what==='ride'?'Hood ornament':what==='boing'?'Trampoline':'Strike!',8,who.pos,who);
 	// What they have to say about it
 	if (['hit', 'off', 'bowled', 'trip'].includes(what)) voices.say(who, 'fly');
 	if (what === 'ride') voices.say(who, 'fly'); if (what === 'dive' || what === 'yelp') voices.say(who, 'dive');
@@ -1092,14 +1097,22 @@ function hud() {
 
 let frames = 0, since = 0;
 function frame(real, elapsed = real) {
+	let pads = [];
+	try { pads = Array.from(navigator.getGamepads?.() ?? []); }
+	catch (error) { if (error.name !== 'SecurityError') throw error; }
+	const watching=replays.active;
+	replays.pads(pads,!fade);
+	if (watching || replays.active) {
+		auditions?.clear();
+		for (const pad of pads) if (pad) controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed));
+		if (replays.active) replays.draw(real);
+		return;
+	}
 	if (fade) {
 		fade.t += real;
 		if (fade.t > 1.5 && !fade.done) { fade.done = true; fade.fn(); }
 		if (fade.t > 2.1) { fade = null; $('fade').className = ''; }
 	}
-	let pads = [];
-	try { pads = Array.from(navigator.getGamepads?.() ?? []); }
-	catch (error) { if (error.name !== 'SecurityError') throw error; }
 	controls.poll(pads, (i, on) => say(names[i] + (on ? ' JOINED' : ' DISCONNECTED')));
 	if (fade) controls.consume();
 	if (freeze > 0 && !fade) {
@@ -1113,8 +1126,10 @@ function frame(real, elapsed = real) {
 	}
 	const dt = tempo(real);
 	// The street moves exactly as far as each frame lasts, so nothing stutters when the screen and the game disagree
-	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n && !freeze; i++) step(dt / n, i === n-1);
+	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n && !replays.active && !freeze; i++) step(dt / n, i === n-1);
+	if (replays.active) return;
 	draw(dt, elapsed);
+	if (!fade) replays.record(dt);
 	frames++; since += elapsed;
 	if (stages || card.open.length) card.read();
 	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + `, computer ${busy.toFixed(1)} ms` + (card.ext ? Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join('') : stages ? ', this browser hides card times' : '') + (stages ? ` | ${cardName}` : ''); frames = since = 0; }
@@ -1123,6 +1138,19 @@ steadyShadowMaterials(scene);
 // Work out where everything is once a frame, not once for every camera; and never again for what can't move
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
+const replays = replay({
+	dynamic:chaos.replayMeshes,people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	camera,controls,events,blocked,say,
+	hidden:[beam,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
+	render(target,dt) {
+		K.cull(target);
+		fleet.sync((x,y,z,r,d)=>d<90,target.x,target.z);
+		look.sky.position.copy(camera.position);
+		scene.updateMatrixWorld();
+		capture=reflections.next(dt,look.mirror?.visible,false);
+		look.render();
+	}
+});
 restart(); setHigh(quality === 'high'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
 // P lists how long the graphics card spends on each part of the picture
@@ -1150,5 +1178,5 @@ renderer.setAnimationLoop(now => {
 	busy += (performance.now()-start-busy)*.05;
 });
 const faces = new Faces((...a) => people.photos(...a), (on) => { window.game.paused = on; if (on) controls.clear(); });
-window.game = { guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

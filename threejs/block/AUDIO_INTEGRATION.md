@@ -73,3 +73,22 @@ Keep that directory off public servers. The tool reuses identical takes and
 retains prior files when prompts or voices change. Reload after generating.
 Review timing, loop seams, volume, licence and attribution before shipping.
 No takes are approved or published by this tool.
+
+### GitHub Actions
+
+The ElevenLabs auditions workflow maps the repository secret SMASH to the API
+key only for the steps that need it. The initial feature branch push checks
+Voices read access. It never records the catalogue. After merge, use Actions
+→ ElevenLabs auditions → Run workflow on main. Check is a read-only request.
+Estimate takes space-separated cue names and works without a key.
+
+For speech, copy the desired IDs from My Voices to the repository Actions
+variables listed above. Effects alone need no voice IDs. For example, estimate
+window first, then choose generate and explicitly confirm if ready to publish.
+Each fresh run starts without a cache and can charge again. A failed batch
+can still have paid takes. Check the artifact before starting another run.
+
+This repository is public. Anyone able to download artifacts can copy the
+audio and captions during the one-day retention period. Use only cleared
+material. For private auditions use the local CLI instead. Extract the
+auditions artifact into threejs/block/assets/auditions/ to play it locally.

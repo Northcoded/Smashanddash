@@ -1,0 +1,84 @@
+name: ElevenLabs auditions
+
+on:
+  push:
+    branches: [codex/elevenlabs-auditions]
+    paths: ['.github/workflows/elevenlabs.yml', 'threejs/tools/check_voices.py']
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        description: Choose an operation
+        options: [check, estimate, generate]
+        default: check
+        required: true
+      cues:
+        description: Space-separated cues (driver red green goldie window shelf crash bumper engine tyres)
+        type: string
+        default: driver window
+      confirm:
+        description: Spend credits and upload audio publicly for one day
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check voice access without generation
+        if: github.event_name == 'push' || inputs.task == 'check'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+        run: python3 threejs/tools/check_voices.py
+      - name: Estimate selected takes
+        if: inputs.task == 'estimate' || inputs.task == 'generate'
+        env:
+          CUES: ${{ inputs.cues }}
+        run: |
+          read -ra selected <<< "$CUES"
+          python3 threejs/tools/eleven.py -- "${selected[@]}"
+      - name: Require confirmation and a fresh main run
+        if: inputs.task == 'generate'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [[ "$CONFIRM" == true && "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]] || {
+            echo 'Use a new confirmed generation run on main.'
+            exit 1
+          }
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python3 threejs/tools/test_eleven.py
+      - name: Generate selected takes
+        id: render
+        if: inputs.task == 'generate' && inputs.confirm && github.ref == 'refs/heads/main'
+        env:
+          CUES: ${{ inputs.cues }}
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+          ELEVENLABS_VOICE_DRIVER: ${{ vars.ELEVENLABS_VOICE_DRIVER }}
+          ELEVENLABS_VOICE_RED: ${{ vars.ELEVENLABS_VOICE_RED }}
+          ELEVENLABS_VOICE_GREEN: ${{ vars.ELEVENLABS_VOICE_GREEN }}
+          ELEVENLABS_VOICE_GOLDIE: ${{ vars.ELEVENLABS_VOICE_GOLDIE }}
+        run: |
+          read -ra selected <<< "$CUES"
+          python3 threejs/tools/eleven.py --generate -- "${selected[@]}"
+      - name: Prepare public playback files without provider metadata
+        if: always() && steps.render.outcome != 'skipped' && hashFiles('threejs/block/assets/auditions/index.json') != ''
+        run: |
+          mkdir pack
+          cd threejs/block/assets/auditions
+          jq 'map_values({file, a, d, t})' index.json > ../../../../pack/index.json
+          cp *.ogg ../../../../pack/
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('pack/index.json') != ''
+        with:
+          name: auditions
+          path: pack/
+          retention-days: 1
