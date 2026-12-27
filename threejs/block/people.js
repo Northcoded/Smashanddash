@@ -155,7 +155,7 @@ export class People {
 	constructor(scene, routes, count, street) {
 		const n = Math.ceil(count / 3);
 		this.floor = street.floor; this.street = street;
-		this.figures = new Figures(scene, { jacket: n, coat: n, hoodie: n, hotdog: 1, cop: 4, crew: 3 }, { cop: 0x3f7bff, crew: 0xffb03c });
+		this.figures = new Figures(scene, { jacket: n, coat: n, hoodie: n, hotdog: 1, cop: 4, crew: 4 }, { cop: 0x3f7bff, crew: 0xffb03c });
 		this.groups = this.figures.groups; this.loose = new Loose(scene, street.floor);
 		this.list = []; this.police = []; this.crew = [];
 		for (const kind of ['jacket', 'coat', 'hoodie']) for (let i = 0; i < n; i++) {
@@ -178,7 +178,7 @@ export class People {
 			const r = routes[0]; Object.assign(p, { r, loop: 2 * (r[2] - r[0] + r[3] - r[1]), u: (r[2] - r[0]) + 12, dir: 1, off: -.6, stroll: 1.2, idle: true, mascot: true }); this._home(p); this.list.push(p);
 		}
 		for (let i = 0; i < 4; i++) { const p = new Person(this, 'cop', { top: 0x2a3a66, legs: 0x182038, skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), shoe: 0x0d0d10, inner: 0x2a3a66, has: ['police', ...(i % 2 ? ['tash'] : [])], under: i % 2 ? 'bald' : 'short', girth: i % 2 ? 1.7 : .5, size: i % 2 ? .98 : 1.05 }); p.out = false; p.grit = 1.15; p.wind = i % 2 ? 4.3 : 5.4; this.police.push(p); }
-		[[0x8a3026, 0x9c3328], [0x35604a, 0x2f6a4c], [0x3a3f58, 0xc9a03a]].forEach(([top, mask], i) => { const p = new Person(this, 'crew', { top, inner: mask, legs: 0x23242c, skin: PALETTE.skin[(i + 1) % 5], hair: 0x17120f, shoe: 0x15130f, has: ['mask'], size: [1, 1.05, .95][i], girth: [.2, 1.1, 0][i] }); p.out = false; p.grit = 1.9; p.seat = i + 1; this.crew.push(p); });
+		[[0x2a2a2e, 0x151517], [0x8a3026, 0x9c3328], [0x35604a, 0x2f6a4c], [0x3a3f58, 0xc9a03a]].forEach(([top, mask], i) => { const p = new Person(this, 'crew', { top, inner: mask, legs: 0x23242c, skin: PALETTE.skin[(i + 1) % 5], hair: 0x17120f, shoe: 0x15130f, has: ['mask'], size: [1, 1, 1.05, .95][i], girth: [.25, .2, 1.1, 0][i] }); p.out = false; p.grit = 1.9; p.seat = i; if (!i) p.voice = { name: 'adam', rate: 1 }; this.crew.push(p); });
 		this.tmp = { floor: this.floor, walls: [], poles: [], cars: [], awnings: [], slip: .6 };
 	}
 	// Whose photo goes on whom. The crew first, then the rest of town if they're wanted
@@ -201,7 +201,7 @@ export class People {
 
 	// Everyone back on their feet and about their business, with their hats on
 	reset() {
-		this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; }
+		this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.vel.set(0, 0, 0); p.want.panic = 0; }
 		for (const p of [...this.list, ...this.police, ...this.crew]) { p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
 	}
 	// Someone leaves a car the quick way. at: their seat. v: how the car was moving
@@ -228,7 +228,7 @@ export class People {
 		const env = { around: (x, z) => this.around(x, z), thud: (p, k) => tell('thud', p, null, k), tell }, live = this.everyone, moving = cars.filter((c) => c.vx * c.vx + c.vz * c.vz > 6), wet = shared.uWet.value;
 		for (const p of live) {
 			p.update(dt, env);
-			if (p.mode === 'up') { this._watch(p, moving, dt, tell, live); }
+			if (p.mode === 'up' && !p.hop && !p.cuffed) { this._watch(p, moving, dt, tell, live); }
 			if (p.mode !== 'up') continue;
 			if (p.kind === 'cop') this._copper(p, dt, you, tell); else if (p.kind === 'crew') this._mate(p, dt, you, tell); else this._stroller(p, dt, wet, you, tell);
 		}
@@ -321,7 +321,7 @@ export class People {
 
 	// Police without a car. Keen, but not built for it
 	_copper(p, dt, you, tell) {
-		if (!you) return; const q = p.want, d = Math.hypot(you.pos.x - p.pos.x, you.pos.z - p.pos.z); q.fist = q.panic = q.dizzy = 0;
+		if (!you) return; you = you.pursuit?.(p) ?? you; const q = p.want, d = Math.hypot(you.pos.x - p.pos.x, you.pos.z - p.pos.z); q.fist = q.panic = q.dizzy = 0;
 		p.risen ??= () => { p.feel('cross', .9); p.rant = 1; };
 		if (p.rant) { p.rant = 0; tell('rant', p); }
 		if (p.mood === 'cross' || d > 46) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 6); p.pace(0, 0); return; }
@@ -341,6 +341,7 @@ export class People {
 			if (k >= 1) { p.hop = 0; p.out = false; tell('aboard', p); }
 			return;
 		}
+		if (you.steer?.(p, dt, this.street.walls)) return;
 		if (d < 2.6 && you.speed < 9) { p.hop = 1; p.jump = p.pos.clone(); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), 1, 1); return; }
 		const to = you.way(p.pos); p.go(to.x, to.z, 7.6, dt, this.street.walls); p.pace(0, 1.05);
 	}

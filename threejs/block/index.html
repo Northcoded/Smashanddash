@@ -10,7 +10,7 @@
 		#hud > * { position: fixed; pointer-events: none; text-shadow: 0 2px 6px #000b; }
 		#cash { top: 18px; right: 26px; font-size: 40px; color: #8fe39a; }
 		#bag { top: 64px; right: 28px; font-size: 20px; color: #ffc93c; }
-		#goal { top: 20px; left: 0; right: 0; text-align: center; font-size: 24px; }
+		#goal { top: 20px; left: 0; right: 0; text-align: center; font-size: clamp(14px, 2vw, 24px); }
 		#goal.bad { color: #ff5a48; }
 		#way { top: 54px; left: 50%; width: 80px; margin-left: -40px; text-align: center; transition: opacity .2s; }
 		#arrow { display: block; margin: 0 auto; width: 34px; height: 34px; }
@@ -18,8 +18,10 @@
 		#toast.bad { color: #ff5a48; }
 		#toast.show { animation: toast 1.9s forwards; }
 		@keyframes toast { 0% { opacity: 0; transform: translateY(12px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-		#keys { left: 24px; bottom: 18px; font-size: 14px; opacity: .75; }
-		#fps { right: 26px; bottom: 18px; font-size: 14px; opacity: .75; }
+		#keys { left: 24px; bottom: 16px; font-size: clamp(10px, 1.23vw, 14px); opacity: .85; }
+		#hud { background: linear-gradient(transparent, #080e15dc); position: fixed; inset: auto 0 0; height: 86px; pointer-events: none; }
+		@media(max-width: 1050px) { #detail { display: none; } }
+		#crew { bottom: 38px; left: 24px; font-size: 15px; white-space: pre; color: #ffda88; } #fps { right: 26px; bottom: 70px; display:none; font-size: 14px; opacity: .75; }
 		#fade { position: fixed; inset: 0; background: #06080d; opacity: 0; pointer-events: none; transition: opacity .55s; display: grid; place-content: center; text-align: center; }
 		#fade.on { opacity: 1; }
 		#cardA { font-size: 54px; } #cardB { font-size: 24px; color: #ffc93c; margin-top: 10px; }
@@ -43,7 +45,7 @@
 		<div id="goal"></div>
 		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span></div>
 		<div id="cash"></div><div id="bag"></div><div id="toast"></div>
-		<div id="keys">WASD or arrows: drive &nbsp; Space: handbrake &nbsp; Up + turn + Space: doughnut &nbsp; T: change the light &nbsp; R: restart &nbsp; <span id="detail"></span></div>
+		<div id="crew"></div><div id="keys">WASD  Drive / walk • E  Use • G  Send crew • Space  Brake • Start  Join • T  Light • R  Reset   <span id="detail"></span></div>
 		<div id="fps"></div>
 	</div>
 	<div id="fade"><div id="cardA"></div><div id="cardB"></div></div>
