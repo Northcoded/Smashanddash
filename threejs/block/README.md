@@ -93,9 +93,29 @@ These are on-foot incidents. Dispatch remembers the four badges and repeat
 store visits across drops. Restart clears memory. Replay, mute and hiding
 the tab cut transmissions. The bank is clean in both audible M modes.
 
-See [County lines](CAST.md) for cast direction. The 36 local temporary clips
+See [County lines](CAST.md) for cast direction. The 106 local temporary clips
 use Flite through FFmpeg (slt, rms, awb and kal16). Dale and Walt share rms
 at different rates. Captions remain available if decoding fails. Edit
 radio/lines.json and run python3 threejs/tools/radio.py from the repository
 root with FFmpeg built with libflite and libopus. Commit bank.js and scratch.ogg
 together. Run node --test threejs/block/radio/director.test.mjs.
+
+## Patrol shifts
+
+Car 84 starts with Dale driving and Kit riding along. Car 17 starts with Walt
+driving and Len riding along. After a drop the partners swap. Watch the radio
+caption for the driver's car number. Dale closes on the rear quarter, Kit
+cuts across the route, Len brakes late and Walt tries to block from ahead.
+On foot Dale and Len commit to a straight rush. Sidestep them to force a miss.
+
+In Quick Stop, after losing a cruiser, its driver can run to a visible sleeping
+car within 17 metres while all suspects are in the getaway car. The loan uses
+the actual parked rigid body. The driver leaves the foot chase until reset.
+A drop or restart restores the fleet. This first version has no interior
+occupant rendering for borrowed cars.
+
+**Run pursuit** in Sound Studio stages a roadblock, an escape, contact between
+cruisers, a wreck and a borrowed car. The other buttons inject individual events.
+Gameplay uses police.incident with kind and officerId, plus partnerId for
+joint incidents. Mistakes and wreck count persist through drops. Inspect
+window.game.dispatch and window.game.cops for current totals and tactics.

@@ -1,3 +1,4 @@
+import { patrol, plan, driverFor, steerLoan, findLoan, releaseLoan } from './patrol.js';
 import { Director } from './radio/director.js';
 import { Radio } from './radio/player.js';
 import { replay } from './replay.js';
@@ -419,7 +420,7 @@ caption.style.cssText = 'position:fixed;bottom:15%;left:50%;transform:translateX
 document.body.append(caption);
 const radio = new Radio(line => {
 	caption.hidden = !line;
-	caption.textContent = line ? line.name + '   /   ' + line.text : '';
+	caption.textContent = line ? line.name + (line.actor<4 && cops[line.actor>>1]?.driver===line.actor && !cops[line.actor>>1].dead ? ' · Car '+(line.actor<2?'84':'17') : '') + '   /   ' + line.text : '';
 });
 caption.hidden = true;
 const dispatch = new Director(events,radio);
@@ -591,7 +592,7 @@ function goal(phase) {
 const crossings = [[AX, SZ], [-AX, SZ], [-AX, -SZ], [AX, -SZ]].map(([x, z]) => new V3(x, 0, z));
 function sendCops() {
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
-	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
+	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
 function mend(full = true) {
 	wreckage.reset();
@@ -624,7 +625,15 @@ function throwCrew(force, v, quiet) {
 }
 // A few notes always get away
 function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose.flutter(at, v, n, MONEY); } }
-function clearCops() { if (heist?.alert) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 }); voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
+function clearCops() {
+	for(const u of cops) releaseLoan(u);
+	for(const officer of people.police) {
+		officer.lunge=null;
+		officer.recover=0;
+		officer.tripIn=undefined;
+	}
+	if (cops.some(u=>u.on)) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 });
+	voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
 	stopAudio();
 	dispatch.reset();
@@ -704,32 +713,87 @@ function wayTo(p, you, near = 4) {
 	}
 	return to;
 }
+function report(u,kind) {
+	emit('police.incident',{kind,officerId:u.driver,position:point(u.car.group.position)});
+}
+function salvage(u,dt) {
+	const officer=people.police[u.driver];
+	if (u.loan) {
+		const body=u.loan.body;
+		const pos=new V3().copy(body.translation());
+		steerLoan(body,wayTo(pos,car.group.position,6),dt);
+		return;
+	}
+	if (!officer.out || officer.mode!=='up' || officer.pos.distanceTo(car.group.position)<14 || people.crewOut.length) return;
+	u.cooldown-=dt;
+	if (u.cooldown>0) return;
+	u.cooldown=.4;
+	const loan=u.search=findLoan(officer,parked,people.canSee);
+	if (!loan || officer.pos.distanceTo(loan.body.translation())>2.65) return;
+	loan.borrower=u.driver;
+	u.loan=loan;
+	officer.out=false;
+	officer.lunge=null;
+	emit('police.incident',{kind:'borrow',officerId:u.driver,position:point(officer.pos)});
+}
+function patrolContact(dt) {
+	const [a,b]=cops;
+	if (!a.on || !b.on || a.dead || b.dead) return;
+	a.pairDelay=Math.max(0,(a.pairDelay ?? 0)-dt);
+	const close=a.car.group.position.distanceTo(b.car.group.position)<5.6;
+	a.jam=close && a.car.horizontalSpeed()<1 && b.car.horizontalSpeed()<1 &&
+		car.horizontalSpeed()>5 ? (a.jam ?? 0)+dt : 0;
+	if(!close || a.pairDelay) return;
+	let contact=false;
+	world.contactPair(a.car.collider,b.car.collider, m=>{ if(m.numSolverContacts()>0) contact=true; });
+	if (!contact) return;
+	const loss=Math.max(a.was-a.car.horizontalSpeed(),b.was-b.car.horizontalSpeed());
+	if(loss>3 || a.jam>1.2) {
+		emit('police.incident',{kind:loss>3?'friendly':'jam',officerId:a.driver,partnerId:b.driver});
+		a.pairDelay=5;
+	}
+}
 function driveCop(u, dt) {
 	const c = u.car, p = c.group.position, you = car.group.position;
 	if ((u.wait -= dt) > 0) { c.update({ handbrake: true }, dt); return; }
-	if (u.dead) { c.update({ handbrake: true }, dt); return; }
-	// One tails the getaway, the other aims ahead through the next junction.
-	const cutoff = u === cops[1] && cops[0].on && !cops[0].dead && p.distanceTo(you) > 12;
-	const lead = you.clone().addScaledVector(car.body.linvel(), cutoff ? 1.45 : .35);
-	const target = blocked(you,lead,1,1,.5) ? you : lead;
+	if (u.dead) { salvage(u,dt); c.update({ handbrake: true }, dt); return; }
+	const headingCar=car.forward(), dx=p.x-you.x, dz=p.z-you.z;
+	const ahead=dx*headingCar.x+dz*headingCar.z, side=dx*headingCar.z-dz*headingCar.x;
+	const move=plan(u.driver,p.distanceTo(you),car.horizontalSpeed(),side,ahead);
+	const lead=you.clone().addScaledVector(headingCar, move.forward);
+	lead.x+=headingCar.z*move.lateral;
+	lead.z-=headingCar.x*move.lateral;
+	const target=blocked(you,lead,1,1,.5) ? you : lead;
+	u.tactic=move.tactic;
+	if (!u.blockedOnce && move.tactic==='block' && target===lead && ahead<22 && Math.abs(side)<2.7) {
+		u.blockedOnce=true;
+		u.blockTime=2.3;
+		report(u,'block');
+	}
+	if (u.blockTime>0) {
+		u.blockTime-=dt;
+		if (ahead < -3) { report(u,'leak'); u.blockTime=0; }
+	}
 	const to = wayTo(p,target,7).clone();
 	const f = c.forward(), want = to.sub(p).setY(0), dist = want.length(); want.normalize();
 	const turn = f.x * want.z - f.z * want.x, face = f.dot(want), cmd = { up: true, left: turn < -.08, right: turn > .08, down: false, handbrake: false };
-	if (face < .75 && c.horizontalSpeed() > 11) { cmd.up = false; cmd.down = true; }
+	if (face < .75 && c.horizontalSpeed() > patrol[u.driver].brake) { cmd.up = false; cmd.down = true; }
 	if (dist < 7 && car.horizontalSpeed() < 2) { cmd.up = false; cmd.down = c.forwardSpeed > 1; }
 	u.stuck = c.horizontalSpeed() < 1.2 && cmd.up ? u.stuck + dt : 0;
 	if (u.stuck > .8) { u.back = .9; u.stuck = 0; }
 	if (u.back > 0) { u.back -= dt; Object.assign(cmd, { up: false, down: true, left: cmd.right, right: cmd.left }); }
+	if (u.blockTime>0) Object.assign(cmd,{up:false,down:false,handbrake:true});
 	c.update(cmd, dt);
 	// A hard enough smash puts it out of the chase
 	const now = c.horizontalSpeed();
 	u.cool = (u.cool ?? 0) - dt;
 	if (u.was - now > 6.5 && u.cool <= 0 && !cmd.down) {
 		u.cool = .8; effects.crashSparks(p);
-		if (--u.hp <= 0) { u.dead = 1; state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
+		if (--u.hp <= 0) { u.dead = 1;
+			report(u,'wrecked'); state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
 			// And out they come
-			const f = c.forward(), i = cops.indexOf(u) * 2;
-			for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); if (people.police[i + k].out) continue; voices.say(people.police[i + k], 'fly'); people.throwOut(people.police[i + k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
+			const f = c.forward();
+			for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); if (people.police[u.driver ^ k].out) continue; voices.say(people.police[u.driver ^ k], 'fly'); people.throwOut(people.police[u.driver ^ k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
 		}
 	}
 	u.was += (now - u.was) * Math.min(1, dt * 12);
@@ -792,6 +856,7 @@ function step(dt, present = true) {
 	}
 	world.step();
 	car.sync(); for (const u of cops) if (u.on) u.car.sync();
+	patrolContact(dt);
 	props.update(dt);
 	wreckage.update();
 	if (!fade) store?.smash(world, car, v, near, effects);
@@ -844,7 +909,7 @@ function job(dt, p) {
 	if (heist?.robbing && heist.alert && !people.police.some(q => q.out)) {
 		const u = cops.find(c => c.on && !c.dead && c.car.group.position.distanceTo(p) < 11);
 		if (u) {
-			const officer = people.police[cops.indexOf(u) * 2 + 1];
+			const officer = people.police[u.driver ^ 1];
 			u.car.body80.userData.seat(1, false);
 			officer.out = true;
 			officer.pos.copy(u.car.group.position).addScaledVector(u.car.forward(), 3);
@@ -853,7 +918,7 @@ function job(dt, p) {
 	if (!store && state.phase === 'pickup' && there && speed < 3) { state.phase = 'loading'; state.hold = 0; say('GRAB IT ALL!'); }
 	if (state.phase === 'loading') {
 		state.hold += dt; state.bag = Math.min(1, state.hold / 2.6) * (900 + state.drops * 250);
-		if (state.hold > 2.6) { state.bag = Math.round(state.bag); say('COPS! MAKE THE DROP', true); sendCops(); goal('run'); }
+		if (state.hold > 2.6) { state.bag = Math.round(state.bag); say('COPS! MAKE THE DROP', true); sendCops(); emit('police.heatChanged',{currentLevel:1,previousLevel:0}); goal('run'); }
 	} else if (state.phase === 'run') {
 		if (there && speed < 9 && !heist?.humansOut.length) {
 			state.cash += Math.round(state.bag); state.drops++;
@@ -946,8 +1011,28 @@ if (heist) {
 	you.steer = (q, dt, walls) => heist.steer(q, you, chase.dir, dt, walls);
 	you.way = p => route(p, you.pos);
 	you.pursuit = cop => {
+		const unit=cops[Math.floor(cop.badge/2)];
+		if(unit.dead && unit.driver===cop.badge && !unit.loan && !people.crewOut.length && cop.pos.distanceTo(you.pos)>=14) {
+			if(unit.search && (!unit.search.body.isSleeping() || unit.search.borrower!=null)) unit.search=null;
+			if(unit.search) {
+				const pos=new V3().copy(unit.search.body.translation());
+				return {pos,loan:true,way:()=>pos};
+			}
+		}
 		const target = people.crewOut.filter(q => !q.cuffed && !q.hop).sort((a,b) => distance(a.pos, cop.pos) - distance(b.pos, cop.pos))[0];
-		if (target) return { pos: target.pos, way: p => route(p, target.pos) };
+		if (target) {
+			const aim=target.pos.clone();
+			if(cop.badge===3) aim.addScaledVector(target.vel,.65);
+			if(cop.badge===1 && cop.pos.distanceTo(aim)>5) {
+				// Kit steals the inside line from a partner already closing on the same runner.
+				const dale=people.police[0];
+				if(dale.out && dale.mode==='up' && dale.pos.distanceTo(aim)<8 && dale.pos.distanceTo(cop.pos)<5)
+					aim.lerp(dale.pos,.45);
+				const dx=aim.x-cop.pos.x,dz=aim.z-cop.pos.z,n=Math.hypot(dx,dz)||1;
+				aim.x+=dz*2/n; aim.z-=dx*2/n;
+			}
+			return {pos:target.pos, runner:true, way:p=>route(p,people.canSee(target.pos,aim)?aim:target.pos)};
+		}
 	};
 }
 // Once in a while a really big one stops the world: everything crawls, and so does the swearing

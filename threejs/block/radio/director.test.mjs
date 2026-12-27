@@ -55,3 +55,26 @@ test('bank matches the written cast and ordered non-overlapping takes',()=>{
 		assert.ok(start>=end && length>0);end=start+length;
 	}
 });
+test('start and finish a blockade, skip stale reports, distinguish actual wrecks',()=>{
+	const {desk,heat,send,played}=fixture();heat(1);
+	const report=kind=>send('police.incident',{kind,officerId:3});
+	report('block'); report('leak'); desk.tick(.3);
+	assert.deepEqual(played,['leak3']);
+	assert.ok(!desk.queue.some(q=>q.id.startsWith('block')));
+	report('wrecked');report('borrow');assert.equal(desk.wrecks,1);
+	assert.equal(desk.mistakes[3],2);
+	heat(0);assert.equal(desk.queue.length,0);desk.reset();assert.equal(desk.wrecks,0);
+});
+test('radio dispute ends on rescue, then patrol gets an open microphone',()=>{
+	const {desk,heat,send,played}=fixture();heat(1);
+	send('police.incident',{kind:'claim',officerId:0,partnerId:1});
+	send('crew.rescued');desk.tick(.2);
+	assert.deepEqual(played,['rescue']);assert.equal(desk.queue.length,0);
+	desk.tick(33);desk.tick(.2);
+	assert.equal(played[1],'open0');
+});
+test('each patrol event has four actor-specific reports and two replies',()=>{
+	for(const kind of ['ride','wrecked','borrow','friendly','claim','miss','block','leak','medic','jam','open']){
+		for(let n=0;n<6;n++)assert.equal(lines[kind+n][0],Math.min(n,4));
+	}
+});

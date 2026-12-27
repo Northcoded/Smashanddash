@@ -1,38 +1,426 @@
 {
- "call":[4,"Quick Stop alarm. Somebody bring the key this time."],
- "return":[4,"Same store. The tape is still up."],
- "again":[3,"I left my coffee there. This works out."],
- "air":[0,"One suspect has separated from the vehicle."],
- "air2":[3,"That one is going to beat the car there."],
- "belt":[4,"Put him down as a pedestrian. In pencil."],
- "hatch":[1,"They are unloading at speed."],
- "wreck":[2,"They stopped. Some of the car kept going."],
- "wreck2":[3,"I got the plate. It came right to me."],
- "shopper":[4,"That was a shopper. Apologize."],
- "civil":[4,"The public is on our side. Give them room."],
- "pair":[4,"Both of you get up. You work together."],
- "pair2":[4,"You just tackled the entire search party."],
- "rook":[0,"I made contact."],
- "joker":[1,"Do we get half a point for that?"],
- "big":[2,"I can help them up."],
- "old":[3,"Put that one on my tab."],
- "repeat":[4,"Same badge number. Imagine my surprise."],
- "repeat2":[4,"I still have your last form open."],
- "hot":[4,"Get off the air. I have witnesses on hold."],
- "silent":[4,"I just called your mother. She asked which one."],
- "cold":[4,"Leave the keys in the car. Walk back."],
- "cuffs":[0,"One in cuffs."],
- "rescue":[1,"Correction. We have the cuffs."],
- "rescue2":[4,"Count them again. Slowly."],
- "lost":[2,"Do I still get credit for the arrest?"],
- "glass":[3,"Front window is open now."],
- "shelf":[1,"Clean up in every aisle."],
- "bumper":[2,"Should I collect the bumper?"],
- "door":[1,"They have upgraded to open seating."],
- "feet":[0,"Passenger on foot."],
- "feet2":[3,"Let me know if they start walking."],
- "mic":[4,"Somebody is sitting on the transmit button."],
- "pro":[4,"All units. Keep this channel clear."],
- "itch":[4,"One at a time. We practiced this."],
- "mad":[4,"I know you can hear me, Dale."]
+ "call": [
+  4,
+  "Quick Stop alarm. Somebody bring the key this time."
+ ],
+ "return": [
+  4,
+  "Same store. The tape is still up."
+ ],
+ "again": [
+  3,
+  "I left my coffee there. This works out."
+ ],
+ "air": [
+  0,
+  "One suspect has separated from the vehicle."
+ ],
+ "air2": [
+  3,
+  "That one is going to beat the car there."
+ ],
+ "belt": [
+  4,
+  "Put him down as a pedestrian. In pencil."
+ ],
+ "hatch": [
+  1,
+  "They are unloading at speed."
+ ],
+ "wreck": [
+  2,
+  "They stopped. Some of the car kept going."
+ ],
+ "wreck2": [
+  3,
+  "I got the plate. It came right to me."
+ ],
+ "shopper": [
+  4,
+  "That was a shopper. Apologize."
+ ],
+ "civil": [
+  4,
+  "The public is on our side. Give them room."
+ ],
+ "pair": [
+  4,
+  "Both of you get up. You work together."
+ ],
+ "pair2": [
+  4,
+  "You just tackled the entire search party."
+ ],
+ "rook": [
+  0,
+  "I made contact."
+ ],
+ "joker": [
+  1,
+  "Do we get half a point for that?"
+ ],
+ "big": [
+  2,
+  "I can help them up."
+ ],
+ "old": [
+  3,
+  "Put that one on my tab."
+ ],
+ "repeat": [
+  4,
+  "Same badge number. Imagine my surprise."
+ ],
+ "repeat2": [
+  4,
+  "I still have your last form open."
+ ],
+ "hot": [
+  4,
+  "Get off the air. I have witnesses on hold."
+ ],
+ "silent": [
+  4,
+  "I just called your mother. She asked which one."
+ ],
+ "cold": [
+  4,
+  "Leave the keys in the car. Walk back."
+ ],
+ "cuffs": [
+  0,
+  "One in cuffs."
+ ],
+ "rescue": [
+  1,
+  "Correction. We have the cuffs."
+ ],
+ "rescue2": [
+  4,
+  "Count them again. Slowly."
+ ],
+ "lost": [
+  2,
+  "Do I still get credit for the arrest?"
+ ],
+ "glass": [
+  3,
+  "Front window is open now."
+ ],
+ "shelf": [
+  1,
+  "Clean up in every aisle."
+ ],
+ "bumper": [
+  2,
+  "Should I collect the bumper?"
+ ],
+ "door": [
+  1,
+  "They have upgraded to open seating."
+ ],
+ "feet": [
+  0,
+  "Passenger on foot."
+ ],
+ "feet2": [
+  3,
+  "Let me know if they start walking."
+ ],
+ "mic": [
+  4,
+  "Somebody is sitting on the transmit button."
+ ],
+ "pro": [
+  4,
+  "All units. Keep this channel clear."
+ ],
+ "itch": [
+  4,
+  "One at a time. We practiced this."
+ ],
+ "mad": [
+  4,
+  "I know you can hear me, Dale."
+ ],
+ "ride0": [
+  0,
+  "I have the hood."
+ ],
+ "ride1": [
+  1,
+  "I can see their radio."
+ ],
+ "ride2": [
+  2,
+  "How do I get off?"
+ ],
+ "ride3": [
+  3,
+  "I will need a ride back."
+ ],
+ "ride4": [
+  4,
+  "That is not a departmental vehicle."
+ ],
+ "ride5": [
+  4,
+  "Get your feet on the ground."
+ ],
+ "wrecked0": [
+  0,
+  "Unit disabled. By circumstances."
+ ],
+ "wrecked1": [
+  1,
+  "I found the deductible."
+ ],
+ "wrecked2": [
+  2,
+  "The wheels went different ways."
+ ],
+ "wrecked3": [
+  3,
+  "I just filled that up."
+ ],
+ "wrecked4": [
+  4,
+  "Take the mileage off the roof."
+ ],
+ "wrecked5": [
+  4,
+  "Leave a note for the motor pool."
+ ],
+ "borrow0": [
+  0,
+  "Requisitioning a civilian vehicle."
+ ],
+ "borrow1": [
+  1,
+  "Found one with a tape deck."
+ ],
+ "borrow2": [
+  2,
+  "Do we pay the meter?"
+ ],
+ "borrow3": [
+  3,
+  "I know the owner. Probably."
+ ],
+ "borrow4": [
+  4,
+  "Write down where you found it."
+ ],
+ "borrow5": [
+  4,
+  "Put the seat back when you finish."
+ ],
+ "friendly0": [
+  0,
+  "We have made contact with backup."
+ ],
+ "friendly1": [
+  1,
+  "I caught the other guys. Our guys."
+ ],
+ "friendly2": [
+  2,
+  "Was that us?"
+ ],
+ "friendly3": [
+  3,
+  "Check the paint. Same blue."
+ ],
+ "friendly4": [
+  4,
+  "You are both on the same insurance."
+ ],
+ "friendly5": [
+  4,
+  "Which one of you was the getaway car?"
+ ],
+ "claim0": [
+  0,
+  "My arrest. I called it."
+ ],
+ "claim1": [
+  1,
+  "Dale calls everything."
+ ],
+ "claim2": [
+  2,
+  "I had the other sleeve."
+ ],
+ "claim3": [
+  3,
+  "You can split the paperwork."
+ ],
+ "claim4": [
+  4,
+  "One arrest. One form. Pick a pen."
+ ],
+ "claim5": [
+  4,
+  "You can both come in Saturday."
+ ],
+ "miss0": [
+  0,
+  "Tactical roll complete."
+ ],
+ "miss1": [
+  1,
+  "Ten for distance."
+ ],
+ "miss2": [
+  2,
+  "I need a minute."
+ ],
+ "miss3": [
+  3,
+  "I saw that coming."
+ ],
+ "miss4": [
+  4,
+  "The sidewalk is not a suspect."
+ ],
+ "miss5": [
+  4,
+  "Get up before somebody parks there."
+ ],
+ "block0": [
+  0,
+  "Blocking the lane."
+ ],
+ "block1": [
+  1,
+  "Nobody is getting through here."
+ ],
+ "block2": [
+  2,
+  "I am the barricade."
+ ],
+ "block3": [
+  3,
+  "I will wait right here."
+ ],
+ "block4": [
+  4,
+  "Leave room for an ambulance."
+ ],
+ "block5": [
+  4,
+  "Try to face the right direction."
+ ],
+ "leak0": [
+  0,
+  "They slipped past me."
+ ],
+ "leak1": [
+  1,
+  "Technically we stopped some traffic."
+ ],
+ "leak2": [
+  2,
+  "They went around."
+ ],
+ "leak3": [
+  3,
+  "Well. That was the plan."
+ ],
+ "leak4": [
+  4,
+  "You blocked the wrong car."
+ ],
+ "leak5": [
+  4,
+  "Open the road. They are gone."
+ ],
+ "medic0": [
+  0,
+  "I need a medic. For me."
+ ],
+ "medic1": [
+  1,
+  "I think I swallowed my whistle."
+ ],
+ "medic2": [
+  2,
+  "Is the nurse still there?"
+ ],
+ "medic3": [
+  3,
+  "I am taking my break on the ground."
+ ],
+ "medic4": [
+  4,
+  "Medical to the officers location."
+ ],
+ "medic5": [
+  4,
+  "Stay down. Help is on the way."
+ ],
+ "jam0": [
+  0,
+  "Move your cruiser."
+ ],
+ "jam1": [
+  1,
+  "Is this the line for lunch?"
+ ],
+ "jam2": [
+  2,
+  "You said close the gap."
+ ],
+ "jam3": [
+  3,
+  "I have been behind you since Tuesday."
+ ],
+ "jam4": [
+  4,
+  "One of you back up."
+ ],
+ "jam5": [
+  4,
+  "You have boxed in your own department."
+ ],
+ "open0": [
+  0,
+  "Is the little red light supposed to stay on?"
+ ],
+ "open1": [
+  1,
+  "Five bucks says Dale hits it."
+ ],
+ "open2": [
+  2,
+  "I think I sat on something."
+ ],
+ "open3": [
+  3,
+  "Who took the pickle out of my sandwich?"
+ ],
+ "open4": [
+  4,
+  "Your microphone is still live."
+ ],
+ "open5": [
+  4,
+  "The whole county heard that."
+ ],
+ "name0": [
+  4,
+  "Dale. We talked about this."
+ ],
+ "name1": [
+  4,
+  "Kit. This is going on the tape."
+ ],
+ "name2": [
+  4,
+  "Len. Put down the microphone."
+ ],
+ "name3": [
+  4,
+  "Walt. You trained these people."
+ ]
 }

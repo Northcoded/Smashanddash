@@ -144,3 +144,17 @@ test('hints wait for 20 seconds without progress, then clear on progress', () =>
 test('heavy hits freeze for 40 to 60ms, scrapes never freeze', () => {
 	assert.deepEqual([4,10,15,30].map(freezeTime), [0,.04,.05,.06]);
 });
+
+import { events } from './events.js';
+test('only officers inside the actual cuff radius get to argue about credit',()=>{
+	const {crew,controls,car,h}=fixture();
+	controls.keys.action=true;h.actions(car);h.alarm();
+	for(const p of crew.slice(1))p.pos.x+=10;
+	const claims=[];
+	const onClaim=e=>claims.push(e.detail);
+	events.addEventListener('police.incident',onClaim);
+	try {
+		h.update(1.7,car,[0,1,2].map(badge=>({badge,out:true,mode:'up',pos:{...CURB,x:CURB.x+(badge===1?8:0)}})));
+		assert.deepEqual(claims,[{kind:'claim',officerId:0,partnerId:2,crewId:0}]);
+	} finally { events.removeEventListener('police.incident',onClaim); }
+});
