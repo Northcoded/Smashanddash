@@ -1,5 +1,7 @@
 # Quick Stop
 
+See [Destruction on the block](DESTRUCTION.md) for the new drive-through route, damage thresholds and reset tests.
+
 Serve the repository root over HTTP and open `/threejs/block/`. The game uses the existing CDN import map. Use `?mode=classic` for the previous curb pickup loop or `?q=low` for lighter rendering.
 
 ## One car and four seats
@@ -23,12 +25,99 @@ Run `node --test threejs/block/heist.test.mjs` from the repository root. For a m
 
 Follow the loading-bay paint to Quick Stop. The roof lifts when the crew goes inside. The crew carry cases, the safe dial fills while someone stands by it and the alarm flashes faster as time runs out. A flashing red marker warns of an arrest. When progress stalls for 20 seconds the objective and controls return. Press C or select Controls for help at any time.
 
-Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. Storefront glass, the two central shelves and hero car bumpers can break. Repairs at restart or after a drop restore them.
+Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. The getaway and cruisers get repaired after a drop. In Quick Stop, broken shop glass, damaged shelves, toppled lamps and street wreckage carry into the next job. A bust or restart restores the block. Classic resets its street after each delivery.
 
-High detail (H) adds near-field parallax on brick using an estimate from the existing scans. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
+The default view targets 60 FPS with a 1080p pixel budget. Wet pavement keeps its reflections, refreshed up to 30 times per second. Resolution drops in steps when the browser repeatedly misses frames, then recovers slowly. Press P to see timing and resolution. The low preset caps the image at a 720p pixel budget.
+
+High detail (H) enables live car reflections, extra shadows, bounced light and near-field parallax on brick using an estimate from the existing scans. Open with `?q=high` for the larger shadow maps and 1440p pixel budget as well. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
 
 ## Crew motion
 
 The Driver banks into corners, Red leads with a shoulder, Green flinches near traffic and Goldie lists toward the loaded case. Wet stops add a brief scramble. Crew can flinch without an automatic dive taking control away. Actual collisions can still knock them down. Airborne characters try to land feet first or brace with their hands before the first bounce.
 
 Run `node --test threejs/block/*.test.mjs` from the root. On the block page, run `(await import('./landing-check.js')).checkLandings()` in the browser console to exercise 72 isolated falls. The slowest time measures simulated seconds until settling.
+
+## Street pileups
+
+From the starting position, drive along the shop sidewalk past the loading bay. Aim for the shopping cart in front of the striped fruit stand. Try hitting it off-centre, then come back on foot. Fruit can trip runners, bins spill rubbish, torn hydrants throw bodies and loose objects, and one scaffold can bring down the next. Up to four water jets and 48 rolling pieces can be active at once. Jets last six seconds and loose pieces expire after twelve.
+
+The driver braces harder than the passengers. A side hit can bend a wheel, loosen a door or tear its outer panel off. These movements leave the driving controls intact. Passengers boarding at a jog grab the side before climbing in. A sharp turn can shake them off with their cash still in hand.
+
+One cruiser follows while the other aims ahead when the route is clear. Officers sprinting into each other can both go down. Nearby witnesses scatter, look closer or raise their phones. The phone pose is an animation and never records video.
+
+To replay the test in the browser console, run `(await import('./chaos-check.js')).checkChaos()` on a fresh Quick Stop page. It resets the run, drives through the market, checks the impact events and verifies that restarting removes temporary physics bodies.
+
+### Gameplay events
+
+Subscribe through `events.js`. The following notifications include a world-space position.
+
+| Event | Other fields |
+| --- | --- |
+| `street.impact` | `kind`, `material`, `reaction`, `speed` in metres per second |
+| `vehicle.partLost` | `part` is either `door` or `bumper` |
+| `crew.slipped` | `crewId` identifying the passenger who lost their grip |
+| `police.collision` | No additional fields |
+
+## Cartoon blood
+
+Grounded knockdowns leave a directional splat immediately, including when an officer shoulders a shopper aside. Hard landings can add a second, larger splat on asphalt or pavement. Sliding paints a streak that breaks at each bounce. Drive through the puddle to pick it up on individual getaway tyres and carry it for about five metres. Rain and successful drops leave the marks in place. Restarting or getting busted clears them.
+
+The camera draws one batch of up to 256 splats and one strip mesh for up to 2,048 smear segments. Both recycle their oldest entries and stay out of the reflection passes. Tyre rubber has its own budget and fades as usual.
+
+## Instant replay
+
+Press V to replay the last five seconds of game time. This pauses the shared game for everyone. The director moves from overhead to street level, slows down the impact and follows the person who went flying. A reaction angle closes the shot. You can switch views or drag the timeline to pause and scrub.
+
+| Action | Keyboard | Joined gamepad |
+| --- | --- | --- |
+| Open or close replay | V | Right stick click |
+| Pause or play | Space | A |
+| Seek half a second and pause | Left or right arrow | D-pad left or right |
+| Change angle | X | X |
+| Cycle director speed, ½×, ¼× and 2× | Z | Y |
+| Skip | Esc | B |
+| Toggle automatic highlights during live play | B | |
+
+The highest-scoring incident plays once at delivery. Hits less than 700 ms apart build a combo. A lone minor collision won't trigger an automatic replay. Skipping continues the payout screen. Restarting clears the recording.
+
+The recorder samples at up to 24 Hz and keeps two banks of 120 visual snapshots plus one live restore slot. It interpolates the main cars and character poses. Scrubbing never steps Rapier, replays dialogue or awards money. Transient particles are hidden, and lighting, vehicle dents and recycled decal slots can reflect the end of the clip. Replays stay in memory only.
+
+## County Dispatch
+
+Open [Sound Studio](sound-studio.html) on the same HTTP server. Try **Run
+meltdown** for a scripted thirty-second pursuit or trigger incidents yourself.
+Use the take selector for individual lines. Sliders apply to the next take.
+Reset shift clears memory. Cut channel keeps the incident history.
+
+In Quick Stop, alarm dispatch starts when heat rises. Collision events now
+carry officerId, target (shopper or partner) and, for partner tackles, partnerId.
+These are on-foot incidents. Dispatch remembers the four badges and repeat
+store visits across drops. Restart clears memory. Replay, mute and hiding
+the tab cut transmissions. The bank is clean in both audible M modes.
+
+See [County lines](CAST.md) for cast direction. The 106 local temporary clips
+use Flite through FFmpeg (slt, rms, awb and kal16). Dale and Walt share rms
+at different rates. Captions remain available if decoding fails. Edit
+radio/lines.json and run python3 threejs/tools/radio.py from the repository
+root with FFmpeg built with libflite and libopus. Commit bank.js and scratch.ogg
+together. Run node --test threejs/block/radio/director.test.mjs.
+
+## Patrol shifts
+
+Car 84 starts with Dale driving and Kit riding along. Car 17 starts with Walt
+driving and Len riding along. After a drop the partners swap. Watch the radio
+caption for the driver's car number. Dale closes on the rear quarter, Kit
+cuts across the route, Len brakes late and Walt tries to block from ahead.
+On foot Dale and Len commit to a straight rush. Sidestep them to force a miss.
+
+In Quick Stop, after losing a cruiser, its driver can run to a visible sleeping
+car within 17 metres while all suspects are in the getaway car. The loan uses
+the actual parked rigid body. The driver leaves the foot chase until reset.
+A drop or restart restores the fleet. This first version has no interior
+occupant rendering for borrowed cars.
+
+**Run pursuit** in Sound Studio stages a roadblock, an escape, contact between
+cruisers, a wreck and a borrowed car. The other buttons inject individual events.
+Gameplay uses police.incident with kind and officerId, plus partnerId for
+joint incidents. Mistakes and wreck count persist through drops. Inspect
+window.game.dispatch and window.game.cops for current totals and tactics.

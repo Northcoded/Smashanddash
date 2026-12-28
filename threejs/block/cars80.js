@@ -1,3 +1,4 @@
+import { rig } from './cabin.js';
 // Boxy 80s cars, modelled in code. Our own designs: sedan, coupe, wagon, cruiser. Facing +Z, metres.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -65,6 +66,11 @@ export function parts(kind,fine=false){
  for(const sx of[-1,1]){P.rubber.push(bx(.42,.21,.045,sx*.57,.69,f+.012),bx(.86,.225,.03,sx*.45,.73,b-.012));P.rubber.push(bar([sx*(w0+.012),y0+.012,z0-.02],[sx*(w0+.012),y0+.012,z3+.02],.022));P.black.push(bar([sx*.18,y0+.02,z0+.03],[sx*.18-.42,y0+.1,z0-.1],.014))}
  P.rubber.push(bar([-w0,y0+.01,z0+.012],[w0,y0+.01,z0+.012],.026),bar([-w0,y0+.01,z3-.012],[w0,y0+.01,z3-.012],.026));
  for(let i=0;i<5;i++)P.black.push(new THREE.BoxGeometry(.4,.008,.012).translate(-.57,.64+i*.024,f+.062),new THREE.BoxGeometry(.4,.008,.012).translate(.57,.64+i*.024,f+.062));
+ // Keep the four hero panes independent. Traffic retains its single instanced glass batch.
+ if(fine) {
+  ['front','rear','left','right'].forEach((key,i)=>{ P[key+'Pane']=[P.glass[i]]; });
+  P.glass=[];
+ }
  // seats, dashboard, wheel, parcel shelf
  const sf=K.base[0]-1.02,sb=Math.max(sf-.92,K.base[1]+.32);
  for(const sx of[-.38,.38])P.seat.push(bx(.5,.16,.5,sx,.62,sf+.16,.05),bx(.5,.62,.15,sx,.90,sf-.13,.06),bx(.26,.15,.1,sx,1.24-(1.46-K.H)*.7,sf-.16,.04));
@@ -127,7 +133,10 @@ export function car80(kind,color,{number='',crew=null}={}){
  g.userData.tail=M.tail=M.tail.clone();g.userData.head=M.head=M.head.clone();
  const wheels=[];for(const[x,z]of[[-.79,1.52],[.79,1.52],[-.79,-1.42],[.79,-1.42]]){const w=new THREE.Group();w.name=z>0?'wheel-front':'wheel-back';w.position.set(x,.345,z);w.rotation.order='YXZ';g.add(w);wheels.push([w,x,z])}
  for(const[k,geo]of Object.entries(G)){if(['tyre','rim','bolt'].includes(k)){const P=geo.attributes.position;for(const[w,x,z]of wheels){const pos=[],nor=[],N=geo.attributes.normal;for(let i=0;i<P.count;i+=3){if(Math.sign(P.getX(i))!==Math.sign(x)||Math.sign(P.getZ(i))!==Math.sign(z))continue;for(let j=i;j<i+3;j++){pos.push(P.getX(j)-x,P.getY(j)-.345,P.getZ(j)-z);nor.push(N.getX(j),N.getY(j),N.getZ(j))}}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));const m=new THREE.Mesh(q,M[k]);m.castShadow=m.receiveShadow=true;w.add(m)}continue}
-  const m=new THREE.Mesh(geo.clone(),M[k]);m.castShadow=k!=='glass';m.receiveShadow=true;m.userData.soft=k!=='seat';g.add(m)}
+  const pane=k.endsWith('Pane');
+  const m=new THREE.Mesh(geo.clone(),pane?M.glass:M[k]);
+  if(pane) (g.userData.panes??={})[k.slice(0,-4)]=m;
+  m.castShadow=!pane && k!=='glass';m.receiveShadow=true;m.userData.soft=k!=='seat';g.add(m)}
  g.userData.bumpers=new Map();
  for(const side of [-1,1]){
   const bumper=new THREE.Mesh(bx(1.86,.14,.2,0,0,0,.045),M.chrome);
@@ -139,10 +148,11 @@ export function car80(kind,color,{number='',crew=null}={}){
  const soft=g.children.filter(m=>m.userData.soft);for(const m of soft)m.userData.was=[m.geometry.attributes.position.array.slice(),m.geometry.attributes.normal.array.slice()];
  g.userData.dent=(at,dir,deep)=>{for(const m of soft){const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,W=m.userData.was[0],moved=new Uint8Array(P.count);let any=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),d=Math.hypot(x-at.x,(y-at.y)*.8,z-at.z);if(d>1.15)continue;const h=Math.sin(Math.floor(x*7)*12.9+Math.floor(y*7)*78.2+Math.floor(z*7)*37.7)*43758.5,w=(1-d/1.15)**2*deep*(.55+.9*(h-Math.floor(h)));let nx=x+dir.x*w,nz=z+dir.z*w,ny=y+(y>.8?.35:-.1)*w;const o=i*3,lx=nx-W[o],lz=nz-W[o+2],q=Math.hypot(lx,lz);if(q>.42){nx=W[o]+lx/q*.42;nz=W[o+2]+lz/q*.42}P.setXYZ(i,nx,Math.min(ny,W[o+1]+.12),nz);moved[i]=1;any=1}
   if(!any)continue;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<P.count;i+=3){if(!moved[i]&&!moved[i+1]&&!moved[i+2])continue;a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c);if(b.lengthSq()<1e-12)continue;b.normalize();for(let j=i;j<i+3;j++){const o=j*3,n=m.userData.was[1];a.set(n[o],n[o+1],n[o+2]).multiplyScalar(.45).addScaledVector(b,.55).normalize();N.setXYZ(j,a.x,a.y,a.z)}}P.needsUpdate=N.needsUpdate=true}};
- g.userData.repair=()=>{for(const m of soft){m.geometry.attributes.position.array.set(m.userData.was[0]);m.geometry.attributes.normal.array.set(m.userData.was[1]);m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true}};
- g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM),P=m.geometry.attributes.position,was=P.array.slice(),{from,place}=m.geometry.userData;m.castShadow=true;m.receiveShadow=true;g.add(m);
-  // Empty or fill a seat
-  g.userData.seat=(i,taken)=>{for(let k=from[i]*3;k<from[i+1]*3;k+=3){P.array[k]=taken?was[k]:0;P.array[k+1]=taken?was[k+1]:.5;P.array[k+2]=taken?was[k+2]:0}P.needsUpdate=true};g.userData.seats=place}
+ g.userData.repair=()=>{for(const pane of Object.values(g.userData.panes))pane.visible=true;for(const m of soft){m.geometry.attributes.position.array.set(m.userData.was[0]);m.geometry.attributes.normal.array.set(m.userData.was[1]);m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true}};
+ g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM);
+  m.castShadow=m.receiveShadow=true;g.add(m);
+  rig(g,m,M.paint,M.chrome,g.userData.wheels);
+ }
  if(kind==='cruiser'){const K=KINDS.cruiser,a=decal(number||'84',.8,.52,'#15171d');a.rotation.set(-Math.PI/2,0,Math.PI);a.position.set(0,K.H+.056,-.72);const b=decal('POLICE',1.0,.24,'#f2f0ea');b.rotation.set(-Math.PI/2,0,Math.PI);b.position.set(0,K.deck+.032,-1.98);g.add(a,b);for(const s of[-1,1]){const d=decal('POLICE',1.25,.26,'#15171d');d.position.set(s*.914,.72,-.1);d.rotation.y=s*Math.PI/2;g.add(d)}}
  return g;
 }

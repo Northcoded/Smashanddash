@@ -1,4 +1,5 @@
-import { emit } from './events.js';
+import { strike, cracks } from './breach.js';
+import { restore } from './destruction.js';
 // Quick Stop. The canopy, glass and roof lift out together. Keep the removable
 // geometry separate from the city's static batches and shadow cache.
 import * as THREE from 'three';
@@ -59,7 +60,7 @@ function plane(parent, w, h, texture, x, y, z, vertical) {
 }
 
 // Bake the many small pieces of shelf stock into a single vertex-coloured mesh.
-function batch(parent) {
+export function batch(parent) {
 	const parts = [];
 	function box(x, y, z, w, h, d, color) {
 		const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -92,9 +93,23 @@ export function makeStore(scene, fixed, lights) {
 		const collider = fixed(x, .15 + h / 2, z, w, h, d);
 		boxes.push(new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h + .15, z + d / 2)));
 		const part = new THREE.Group();
-		if (kind === 'window' || kind === 'shelf') {
-			fragile.push({ part, collider, kind, x, z, box: boxes.at(-1) });
-			(kind === 'window' ? shell : room).add(part);
+		if (['window','shelf','brick','shutter'].includes(kind)) {
+			fragile.push({ part, collider, kind, x, z, axis:w<d?'x':'z', cracks:cracks(part,x,z,w,h,d), box: boxes.at(-1) });
+			room.add(part);
+		}
+		if (kind==='brick' || kind==='shutter') {
+			const panel=batch(part);
+			panel.box(x,.15+h/2,z,w,h,d,kind==='brick'?0x89614d:steel);
+			for(let i=0;i<12;i++) {
+				const y=.31+i*.31;
+				if(kind==='brick') {
+					const n=i%2?6:7;
+					for(let j=0;j<n;j++) panel.box(x,y,z-d/2+(j+.5)*d/n,w+.04,.28,d/n-.03,
+						[0xb7593a,0x994737,0xbd6945][(j+2*i)%3]);
+				} else panel.box(x,y,z,w+.04,.065,d,i<2?0xffbc33:trim);
+			}
+			panel.finish();
+			continue;
 		}
 		if (kind === 'window') {
 			const outside = batch(part);
@@ -149,13 +164,13 @@ export function makeStore(scene, fixed, lights) {
 	outside.box(24.88, 4.39, MID, .55, 2.04, 15.35, trim);
 	outside.box(25.1, 3.4, MID, 1.72, .14, 15.32, red);
 	outside.box(25.25, 3.31, MID, 1.22, .055, 15.32, cream);
-	const back = plane(room, 15, 4.85, cv(1024, 512, stock), 12.02, 2.59, MID, true);
+	const back = plane(room, 4.18, 4.85, cv(1024, 512, stock), 12.02, 2.59, MID, true);
 	for (const s of [-1, 1]) {
 		indoor.box(14, 4.55, MID + s * 5, 4, .16, .12, trim);
 		indoor.box(15.9, 4.57, MID + s * 5, .75, .16, .65, steel);
 	}
 	const sign = plane(shell, 15, 1.77, cv(2048, 256, fascia), 25.17, 4.43, MID, true);
-	const floor = plane(room, 12.6, 15.3, cv(800, 960, floorTiles), 18.3, .164, MID, false);
+	const floor = plane(room, 21.6, 15.3, cv(800, 960, floorTiles), 13.8, .164, MID, false);
 	const goodsM = indoor.finish(), facadeM = outside.finish();
 	const loot = spots.map(s => {
 		const group = new THREE.Group(), b = batch(group);
@@ -189,31 +204,9 @@ export function makeStore(scene, fixed, lights) {
 		facadeM.emissive.setRGB(.018, .014, .014).multiplyScalar(night);
 		loot.forEach((m, i) => { m.visible = open && !items[i].taken; });
 	}
-	function smash(world, car, velocity, walls, effects) {
-		if (Math.hypot(velocity.x,velocity.z) < 6) return;
-		for (const item of fragile) {
-			if (!item.part.visible || item.box.distanceToPoint(car.group.position) > 3.5) continue;
-			let contact = false;
-			world.contactPair(car.collider, item.collider, manifold => { if (manifold.numSolverContacts()) contact = true; });
-			if (!contact) continue;
-			item.part.visible = false;
-			item.collider.setEnabled(false);
-			const index = walls.indexOf(item.box);
-			if (index >= 0) walls.splice(index, 1);
-			const at = item.box.clampPoint(car.group.position, new THREE.Vector3()).setY(1.1);
-			const v = new THREE.Vector3(velocity.x * .32, 1, velocity.z * .32);
-			for (const color of item.kind === 'window' ? [0xbceaff, 0x72b0bc] : goods) effects.bits(at, v, 9, color);
-			emit('store.broken', { kind: item.kind, position: { x: at.x, y: at.y, z: at.z } });
-			car.body.setLinvel({ x: velocity.x * .67, y: 0, z: velocity.z * .67 }, true);
-			break;
-		}
+	function smash(world,car,v,walls,effects,chaos,actor) {
+		return strike(fragile,world,car,v,walls,effects,chaos,'Quick Stop',actor);
 	}
-	function reset(walls) {
-		for (const item of fragile) if (!item.part.visible) {
-			item.part.visible = true;
-			item.collider.setEnabled(true);
-			walls.push(item.box);
-		}
-	}
-	return { boxes, update, smash, reset };
+	return { boxes, update, smash, fragile, reset:walls=>restore(fragile,walls),
+		replayParts:[shell,...fragile.flatMap(item=>[item.part,item.cracks]),...loot] };
 }

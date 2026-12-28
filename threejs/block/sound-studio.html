@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Studio · County Dispatch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111619;color:#ece8d9;font:16px system-ui;--amber:#ffb75d;--mint:#8ad8bd}
+main{width:min(1040px,94%);margin:4vh auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(29px,5vw,54px);letter-spacing:-.055em;margin:6px 0 18px}small,h2,label,output{font: bold 12px monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--amber)}
+h2{margin:0 0 16px;color:var(--mint)}button,select{font:600 15px system-ui;background:#303b40;color:inherit;border:1px solid #485358;padding:12px;border-radius:5px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--amber);color:var(--amber)}button:active{transform:translateY(2px)}
+.primary,.primary:hover{background:var(--amber);color:#171a1d}section{background:#1e272c;padding:22px;border-radius:9px;border:1px solid #354147}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-top:16px}.keys{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#screen{background:repeating-linear-gradient(#0b1818 0 3px,#0d1b1b 3px 5px);border-color:#3c6057;color:var(--mint)}
+#speech{font-size:clamp(20px,3vw,32px);font-weight:600;margin:16px 0;min-height:2.6em}
+#lights{display:flex;gap:6px}i{height:9px;background:#324845;flex:1}i.on{background:var(--amber)}i.on:last-child{background:#ff674b}
+p,li{color:#bcc7c9;font-size:14px;line-height:1.55}ol{padding:0;list-style:none;margin:0;max-height:210px;overflow:auto}li{border-bottom:1px solid #394247;padding:8px 0}
+select{width:100%;margin:8px 0 14px}input{width:100%;margin:12px 0 20px;accent-color:var(--amber)}
+@media(max-width:690px){.grid{grid-template-columns:1fr}section{padding:16px}}
+</style>
+<main>
+<header><div><small>Smash &amp; Dash / Sound Studio</small><h1>County Dispatch</h1></div><button id="reset">Reset shift</button></header>
+<section id="screen">
+<div class="row"><strong id="who">CH 03 · STANDBY</strong><output id="mood">Professional</output></div>
+<div id="speech" aria-live="polite">Start a pursuit or audition a voice.</div>
+<div id="lights"><i></i><i></i><i></i><i></i><i></i></div>
+</section>
+<div class="grid">
+<section><h2>01 / Incident desk</h2>
+<div class="row"><button class="primary" id="start">Quick Stop alarm</button><button id="chase">Run pursuit</button><button id="meltdown">Run meltdown</button></div>
+<p>Choose the officer responsible. Repeated mistakes follow them across pursuits until you reset the shift.</p>
+<label for="unit">Patrol unit</label><select id="unit"></select>
+<div class="keys" id="keys"></div>
+<p id="counts"></p>
+</section>
+<section><h2>02 / Monitor</h2>
+<label for="grit">Radio distortion</label><input id="grit" type="range" min="0" max="100" value="56">
+<label for="bleed">Patrol mic siren bleed</label><input id="bleed" type="range" min="0" max="100" value="12">
+<label for="volume">Radio volume</label><input id="volume" type="range" min="0" max="100" value="76">
+<label for="take">Temporary voice bank</label><select id="take"></select>
+<div class="row"><button id="play">Audition line</button><button id="stop">Cut channel</button></div>
+<p id="status">Offline voices · No credits used</p>
+<h2>03 / Transmission log</h2><ol id="log"></ol>
+</section></div>
+</main>
+<script type="module" src="./radio/studio.js"></script></html>
