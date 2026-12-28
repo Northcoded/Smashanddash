@@ -65,6 +65,7 @@ export function material(kind) {
 }
 
 export function reaction(p, speed) {
+	if(p.kind==='pump') return !p.spent && (speed>=4 || p.up<.6) ? 'ignite' : undefined;
 	if (p.spent || (speed < surfaces[material(p.kind)][2] && p.up > .72)) return;
 	switch (p.kind) {
 	case 'hydrant': return 'jet';
@@ -85,4 +86,35 @@ export function witness(distance, phone, nerve) {
 export function crossing(a, b, threshold = 4) {
 	const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
 	return dx*dx + dz*dz < 1.35 && (a.vel.x-b.vel.x)*dx + (a.vel.z-b.vel.z)*dz > threshold;
+}
+
+// A single delayed ignition per pump, even when two blasts overlap.
+export class Ignitions {
+	pending=new Map();
+	arm(pump,delay) {
+		if(pump.spent || this.pending.has(pump)) return false;
+		this.pending.set(pump,delay);
+		return true;
+	}
+	step(dt,ignite) {
+		if(!this.pending.size) return;
+		const ready=[];
+		for(const [pump,time] of this.pending) {
+			if(time<=dt+1e-8) ready.push(pump);
+			else this.pending.set(pump,time-dt);
+		}
+		for(const pump of ready) {
+			this.pending.delete(pump);
+			pump.spent=true;
+			ignite(pump);
+		}
+	}
+	reset() { this.pending.clear(); }
+}
+
+export function shove(origin,target,radius,power) {
+	const dx=target.x-origin.x, dz=target.z-origin.z, d=Math.hypot(dx,dz);
+	if(d>=radius) return;
+	const speed=power*(1-d/radius);
+	return {x:d?speed*dx/d:0,y:speed*.55,z:d?speed*dz/d:0};
 }

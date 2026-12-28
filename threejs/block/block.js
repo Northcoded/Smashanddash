@@ -1,7 +1,7 @@
 import { obstructed, queued } from './paths.js';
 import { mechanicalDamage, paneFor } from './destruction.js';
 import { makeGarage } from './garage.js';
-import { patrol, plan, driverFor, steerLoan, findLoan, releaseLoan } from './patrol.js';
+import { rushEntrance, splitPatrol, regroupCommand, patrol, plan, driverFor, steerLoan, findLoan, releaseLoan } from './patrol.js';
 import { Director } from './radio/director.js';
 import { Radio } from './radio/player.js';
 import { replay } from './replay.js';
@@ -468,7 +468,7 @@ const birds = new Birds(scene, perches, [5, 3, 1, 4, 2]);
 K.flush(false);
 if (!classic) setDress(props);
 props.build();
-const chaos = street(scene,world,people,effects,props);
+const chaos = street(scene,world,people,effects,props,car,cops);
 events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
 const garage = classic ? null : makeGarage(scene,fixed,near);
 if (garage) store.replayParts.push(...garage.parts);
@@ -598,7 +598,7 @@ function goal(phase) {
 const crossings = [[AX, SZ], [-AX, SZ], [-AX, -SZ], [AX, -SZ]].map(([x, z]) => new V3(x, 0, z));
 function sendCops() {
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
-	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
+	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
 function mend(full = true) {
 	wreckage.reset();
@@ -747,6 +747,9 @@ function patrolContact(dt) {
 	if (!contact) return;
 	const loss=Math.max(a.was-a.car.horizontalSpeed(),b.was-b.car.horizontalSpeed());
 	if(loss>3 || a.jam>1.2) {
+		const blocker=splitPatrol(a,b);
+		if(blocker) report(blocker,'leak');
+		emit('police.collision',{position:point(a.car.group.position)});
 		emit('police.incident',{kind:loss>3?'friendly':'jam',officerId:a.driver,partnerId:b.driver});
 		a.pairDelay=5;
 	}
@@ -757,30 +760,39 @@ function driveCop(u, dt) {
 	if (u.dead) { salvage(u,dt); c.update({ handbrake: true }, dt); return; }
 	const headingCar=car.forward(), dx=p.x-you.x, dz=p.z-you.z;
 	const ahead=dx*headingCar.x+dz*headingCar.z, side=dx*headingCar.z-dz*headingCar.x;
+	const recovery=regroupCommand(u,dt);
 	const move=plan(u.driver,p.distanceTo(you),car.horizontalSpeed(),side,ahead);
 	const lead=you.clone().addScaledVector(headingCar, move.forward);
 	lead.x+=headingCar.z*move.lateral;
 	lead.z-=headingCar.x*move.lateral;
 	const target=blocked(you,lead,1,1,.5) ? you : lead;
 	u.tactic=move.tactic;
-	if (!u.blockedOnce && move.tactic==='block' && target===lead && ahead<22 && Math.abs(side)<2.7) {
+	if (!recovery && !u.blockedOnce && move.tactic==='block' && target===lead && ahead<22 && Math.abs(side)<2.7) {
 		u.blockedOnce=true;
 		u.blockTime=2.3;
 		report(u,'block');
 	}
 	if (u.blockTime>0) {
 		u.blockTime-=dt;
-		if (ahead < -3) { report(u,'leak'); u.blockTime=0; }
+		if (ahead < -3) { report(u,'leak'); u.blockTime=0;
+			u.regroup={age:0,hold:.28,left:side>0,reverse:true}; }
 	}
-	const to = wayTo(p,target,7).clone();
-	const f = c.forward(), want = to.sub(p).setY(0), dist = want.length(); want.normalize();
+	const f=c.forward();
+	const rush=garage && !recovery && move.tactic==='ram' &&
+		rushEntrance(p,you,f,c.horizontalSpeed(),p.x>0?store.fragile:garage.items);
+	const to = (rush ? you : wayTo(p,target,7)).clone();
+	const want = to.sub(p).setY(0), dist = want.length(); want.normalize();
 	const turn = f.x * want.z - f.z * want.x, face = f.dot(want), cmd = { up: true, left: turn < -.08, right: turn > .08, down: false, handbrake: false };
 	if (face < .75 && c.horizontalSpeed() > patrol[u.driver].brake) { cmd.up = false; cmd.down = true; }
-	if (dist < 7 && car.horizontalSpeed() < 2) { cmd.up = false; cmd.down = c.forwardSpeed > 1; }
+	if (!rush && dist < 7 && car.horizontalSpeed() < 2) { cmd.up = false; cmd.down = c.forwardSpeed > 1; }
 	u.stuck = c.horizontalSpeed() < 1.2 && cmd.up ? u.stuck + dt : 0;
 	if (u.stuck > .8) { u.back = .9; u.stuck = 0; }
 	if (u.back > 0) { u.back -= dt; Object.assign(cmd, { up: false, down: true, left: cmd.right, right: cmd.left }); }
 	if (u.blockTime>0) Object.assign(cmd,{up:false,down:false,handbrake:true});
+	if(recovery) {
+		u.stuck=u.back=0;
+		Object.assign(cmd,{up:false,down:false,left:false,right:false},recovery);
+	}
 	c.update(cmd, dt);
 	// A hard enough smash puts it out of the chase
 	const now = c.horizontalSpeed();
@@ -869,7 +881,7 @@ function step(dt, present = true) {
 	car.sync(); for (const u of cops) if (u.on) u.car.sync();
 	patrolContact(dt);
 	props.update(dt);
-	wreckage.update();
+	wreckage.update(dt);
 	if (garage && !fade) {
 		store.spans.step(dt,near,chaos);
 		garage.spans.step(dt,near,chaos);
@@ -1128,9 +1140,10 @@ function draw(dt, elapsed = dt) {
 	const n = look.t.night, p = car.group.position;
 	flair -= dt; camera.fov += (38 + 7 * Math.min(1, car.horizontalSpeed() / 23) ** 2 - (mega > .3 ? 23 : flair > 3.6 ? 10 : 0) - camera.fov) * (1 - Math.exp(-(mega > .3 ? 30 : flair > 3.6 ? 7 : 3) * dt)); camera.updateProjectionMatrix();
 	car.animate(dt, wheel, n > .2 ? n : 0);
-	for (const w of car.wheels) {
+	for (const [i,w] of car.wheels.entries()) {
 		const bent = Math.sign(w.position.x) === car.damage.side && (w.position.z>0) === car.damage.front;
-		w.rotation.z = bent ? car.damage.wheel * (.13+.085*Math.sin(w.rotation.x)) * car.damage.side : 0;
+		w.rotation.z = bent ? car.damage.wheel * (.13+.085*Math.sin(w.rotation.x)) * car.damage.side :
+			Math.sin(w.rotation.x)*car.body80.userData.cabin.bent[i^1];
 	}
 	const braking = (wheel.down && car.forwardSpeed > .5) || wheel.handbrake;
 	car.body80.userData.tail.emissiveIntensity = braking ? 4 : n > .2 ? 1.2 : 0; car.body80.userData.head.emissiveIntensity = n > .2 ? 3 : 0;

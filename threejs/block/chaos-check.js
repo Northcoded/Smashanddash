@@ -77,3 +77,34 @@ export function checkCollapse(game=window.game) {
 		throw Error('Restart left a damaged span or loose bodies');
 	return hits;
 }
+
+// Give one pump a transverse knock. Its neighbour should go up later,
+// and neither its fuse nor its loose fragments should survive a restart.
+export function checkPumps(game=window.game) {
+	const {props,events,world}=game;
+	const pair=props.list.filter(p=>p.kind==='pump' && p.x>0);
+	if(pair.length!==2 || game.fading) throw Error('Wait for Quick Stop to load.');
+	game.restart();
+	const count=world.bodies.len(), hits=[];
+	let frame=0;
+	const record=e=>{if(e.detail.position.x>0) hits.push(frame);};
+	events.addEventListener('street.blast',record);
+	try {
+		pair[0].body.setLinvel({x:5,y:0,z:0},true);
+		for(;frame<90;frame++) game.step(1/60);
+		if(hits.length!==2 || hits[1]<=hits[0]) throw Error('Unexpected pump timings '+hits);
+		if(pair.some(p=>!p.hidden || p.body.isEnabled())) throw Error('Live wrecked pump');
+		if(world.bodies.len()-count>48) throw Error('Debris cap exceeded');
+		game.restart();
+		pair[0].body.setLinvel({x:5,y:0,z:0},true);
+		game.step(1/60);
+		game.restart();
+		for(let i=0;i<45;i++) game.step(1/60);
+		if(hits.length!==2 || pair.some(p=>p.hidden || !p.body.isEnabled())) throw Error('Stale ignition');
+	} finally {
+		events.removeEventListener('street.blast',record);
+		game.restart();
+	}
+	if(world.bodies.len()!==count) throw Error('Loose parts remained after restart');
+	return hits;
+}

@@ -48,3 +48,41 @@ export function releaseLoan(unit) {
 	unit.loan=null;
 	unit.search=null;
 }
+
+// Split up after a real collision. If one cruiser was blocking, leave it
+// broadside for a beat while its partner backs out of the lane.
+export function splitPatrol(a,b) {
+	const blocker=a.blockTime>0?a:b.blockTime>0?b:null;
+	for(const unit of [a,b]) {
+		unit.blockTime=unit.back=unit.stuck=unit.jam=0;
+		unit.regroup={age:0,hold:unit===blocker ? .78 : unit===b && !blocker ? .38 : 0,
+			left:unit===a,reverse:unit!==blocker};
+	}
+	return blocker;
+}
+
+export function regroupCommand(unit,dt) {
+	const r=unit.regroup;
+	if(!r) return;
+	r.age+=dt;
+	if(r.age<r.hold) return {handbrake:true};
+	const elapsed=r.age-r.hold;
+	if(elapsed>=1.08) {unit.regroup=null; return;}
+	const down=r.reverse && elapsed<.64;
+	const left=down?r.left:!r.left;
+	return {up:!down,down,left,right:!left,handbrake:false};
+}
+
+// Len commits to a straight shot through a fragile entrance when the target
+// is directly behind it. Only the normal solver contact can break the panel.
+export function rushEntrance(p,you,f,speed,panels) {
+	if(speed<7 || Math.abs(f.x)<.87 || (you.x-p.x)*f.x<=0) return false;
+	for(const panel of panels) {
+		if(panel.damage===1 || !['window','shutter'].includes(panel.kind)) continue;
+		const dx=panel.x-p.x;
+		if(dx*f.x<=0 || Math.abs(dx)>12 || (you.x-panel.x)*f.x<=0 || Math.abs(you.x-panel.x)>8) continue;
+		const crossing=p.z+dx*f.z/f.x;
+		if(Math.abs(crossing-panel.z)<1.65 && Math.abs(you.z-panel.z)<2.5) return true;
+	}
+	return false;
+}
