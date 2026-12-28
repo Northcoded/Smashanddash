@@ -1,9 +1,11 @@
-import { lines } from './bank.js';
+import { lines as bank } from './bank.js';
+import { spree } from './spree.js';
+const lines={...bank,...spree};
 
 export const names = ['Dale · 12','Kit · 14','Len · 21','Walt · 23','Ruth · Dispatch'];
 export const moods = ['Professional','Irritated','Frustrated','Furious','Nuclear'];
 const costs={ride:1,wrecked:3,borrow:0,friendly:3,claim:0,miss:1,block:0,leak:2,medic:0,jam:2,open:0};
-const types = ['police.incident','job.started','police.heatChanged','police.collision','crew.ejected','crew.arrested',
+const types = ['police.deployed','police.spikes','street.blast','police.incident','job.started','police.heatChanged','police.collision','crew.ejected','crew.arrested',
 	'crew.rescued','crew.exited','vehicle.crash','vehicle.partLost','store.broken'];
 
 export class Director {
@@ -17,6 +19,8 @@ export class Director {
 		this.clear();
 		this.now = this.points = this.jobs = 0;
 		this.wrecks=0;
+		this.callback=null;
+		this.flats=0;
 		this.mistakes = [0,0,0,0];
 		this.last = new Map();
 		this.alert = false;
@@ -41,6 +45,8 @@ export class Director {
 		return this.queue.some(q=>q.id===id);
 	}
 	receive(type,e) {
+		if(type==='street.blast') this.callback='pumpBill';
+		if(type==='store.broken' && e.kind==='window') this.callback='glassBill';
 		if (type==='job.started') { this.shop=e.jobId; return; }
 		if (type==='police.heatChanged') {
 			this.alert = !!e.currentLevel;
@@ -51,11 +57,32 @@ export class Director {
 				this.say([this.jobs++ ? 'return' : 'call']);
 				if (this.jobs>1) this.say(['again'],1,2);
 			}
+			if(this.alert && ['liquor','jewels','bank'].includes(this.shop)) {
+				this.jobs++;
+				this.say([this.shop],3);
+			}
+			if(this.alert && this.callback) {
+				const reply={tow:'towReply',pile:'pileReply',glassBill:'glassReply',pumpBill:'pumpReply'};
+				this.say([this.callback],2,4);
+				this.say([reply[this.callback]],2,8);
+				this.callback=null;
+			}
 			this.shop=null;
 			return;
 		}
 		if (!this.alert) return;
 		switch(type) {
+		case 'police.deployed':
+			if(e.level===4) {
+				this.say(['sky'],2,3);
+				this.say(['skyReply'],2,5);
+			} else this.say([this.flats?'stripAgain':e.level===3?'swat':'strip'],2,3);
+			break;
+		case 'police.spikes':
+			this.flats++;
+			this.queue=this.queue.filter(q=>!['strip','stripAgain'].includes(q.id));
+			this.say(['stripHit'],4);
+			break;
 		case 'police.incident':
 		case 'police.collision': {
 			const i=e.officerId;
@@ -65,7 +92,8 @@ export class Director {
 			if(type==='police.incident' && !Object.hasOwn(costs,kind)) break;
 			const cost=kind ? costs[kind] : e.target==='shopper'?3:2;
 			this.points+=cost;
-			if(kind==='wrecked') this.wrecks++;
+			if(kind==='wrecked') { this.wrecks++; this.callback='tow'; }
+			if(kind==='friendly' || e.target==='partner') this.callback='pile';
 			const count=cost ? ++this.mistakes[i] : this.mistakes[i];
 			const partner=Number.isInteger(e.partnerId) && e.partnerId>=0 && e.partnerId<4;
 			if (cost && partner) this.mistakes[e.partnerId]++;

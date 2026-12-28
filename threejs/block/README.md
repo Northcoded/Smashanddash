@@ -1,8 +1,23 @@
-# Quick Stop
+# Smash and Dash
 
 See [Destruction on the block](DESTRUCTION.md) for the new drive-through route, damage thresholds and reset tests.
 
 Serve the repository root over HTTP and open `/threejs/block/`. The game uses the existing CDN import map. Use `?mode=classic` for the previous curb pickup loop or `?q=low` for lighter rendering.
+
+## Four jobs in one spree
+
+Follow the green marker, stop at the curb and press G to send the crew or E to join them. Each gold drop banks the haul and unlocks the next address. The green circles mark ordinary loot. The gold circle is an optional bonus for a human player.
+
+| Stop | Regular haul | Bonus | Alarm | Response |
+| --- | ---: | ---: | ---: | --- |
+| Quick Stop | $900 | $600 | 16 s | Two cruisers |
+| Last Call | $1,350 | $850 | 13 s | Spike strip |
+| Lustre Jewels | $2,100 | $1,400 | 10 s | SWAT van and spikes |
+| Union Bank | $3,300 | $2,500 | 8 s | Helicopter, SWAT and spikes |
+
+Watch for pumps by Quick Stop. Crates slow returning runners at Last Call. Stay by a jewellery case or bank deposit box while its ring drains. The bank vault takes four uninterrupted seconds. Drive around the checkpoint in the open half of the road. A helicopter helps the second cruiser aim ahead of the getaway car.
+
+After Union Bank the route repeats at maximum heat. A bust keeps completed drops and banked cash. R starts over. In Sound Studio, try a cruiser wreck during a pursuit and then trigger another shop alarm to hear dispatch follow up. Rebuild the extra offline takes with `python3 threejs/tools/radio.py --spree` from the repository root.
 
 ## One car and four seats
 
@@ -19,7 +34,7 @@ The keyboard drives P1. Press A on a free standard gamepad to pair it with P1 in
 
 Stop in the painted loading bay at Quick Stop. Send the crew in or get out yourself. Walk over green cash bundles and carry them back to the car. Stand in the gold circle for two uninterrupted seconds to claim the extra $600. The 16-second alarm brings the cops early if you linger. When the human players are back inside with money and the runners have delivered their haul, head for the gold drop. If a passenger goes through the windscreen, slow down so they can board.
 
-Run `node --test threejs/block/heist.test.mjs` from the repository root. For a manual check, try the two solo routes, let the alarm expire, test rescue near a cuffed player, reset mid-jump, then join and unplug pads during a job. Verify that the shop reopens on the next pickup and classic still pays a curb delivery.
+Run `node --test threejs/block/heist.test.mjs` from the repository root. For a manual check, try the two solo routes, let the alarm expire, test rescue near a cuffed player, reset mid-jump, then join and unplug pads during a job. Verify that the next address activates after a drop and classic still pays a curb delivery.
 
 ## Street cues and controls
 

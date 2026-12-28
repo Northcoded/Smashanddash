@@ -211,7 +211,7 @@ export function makeStore(scene, fixed, lights) {
 	dial.position.set(14.1, .21, MID);
 	room.add(dial);
 	function update(open, items, night, heist, time, hint) {
-		alarm.visible = heist.robbing;
+		alarm.visible = heist.robbing && heist.site.id==='corner_store';
 		alarm.material.color.setRGB(.4 + 5 * Math.pow(Math.sin(time*2 + Math.max(0, 16-heist.timer)**2*.22), 8), .018, .006);
 		dial.visible = open && heist.safeTime > 0 && !items[3].taken;
 		dial.geometry.setDrawRange(0, Math.floor(48 * heist.safeTime / 2) * 6);

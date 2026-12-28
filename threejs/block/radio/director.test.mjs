@@ -78,3 +78,35 @@ test('each patrol event has four actor-specific reports and two replies',()=>{
 		for(let n=0;n<6;n++)assert.equal(lines[kind+n][0],Math.min(n,4));
 	}
 });
+
+test('dispatch remembers a wreck through the drop and gets an answer',()=>{
+	const {desk,send,heat,played}=fixture();
+	heat(1);
+	send('police.incident',{kind:'wrecked',officerId:2});
+	heat(0);
+	send('job.started',{jobId:'liquor'});
+	heat(2);
+	desk.tick(.2);desk.tick(4);desk.tick(4);
+	assert.deepEqual(played,['liquor','tow','towReply']);
+	assert.equal(desk.callback,null);
+});
+test('a flat cancels pending strip instructions and changes the next deployment',()=>{
+	const {desk,send,heat,played}=fixture();
+	heat(2);send('police.deployed',{level:2});send('police.spikes');
+	desk.tick(.2);desk.tick(4);
+	assert.deepEqual(played,['stripHit']);
+	heat(0);heat(3);send('police.deployed',{level:3});desk.tick(4);
+	assert.equal(played.at(-1),'stripAgain');
+	desk.reset();assert.equal(desk.flats,0);
+});
+test('spree audio timings are ordered and match the scripts',async()=>{
+	const {spree}=await import('./spree.js');
+	const source=JSON.parse(readFileSync(new URL('spree.json',import.meta.url)));
+	let end=0;
+	for(const [id,[actor,text,start,duration]] of Object.entries(spree)) {
+		assert.deepEqual([actor,text],source[id]);
+		assert.ok(start>=end && duration>0);
+		end=start+duration;
+	}
+	assert.equal(Object.keys(spree).length,Object.keys(source).length);
+});

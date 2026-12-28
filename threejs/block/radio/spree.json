@@ -1,0 +1,19 @@
+{
+ "liquor":[4,"Last Call Liquor. Dale, that's the name. Stay on shift."],
+ "jewels":[4,"Lustre Jewels. If you see a ring, leave it. That means you, Kit."],
+ "bank":[4,"Union Bank. All units. Somebody please write down what the car looks like."],
+ "tow":[4,"Before we start, has anybody picked up the last cruiser?"],
+ "towReply":[3,"Most of it. We're going back for the doors."],
+ "pile":[4,"Two cars this time. Try to keep them two cars."],
+ "pileReply":[1,"He hit me first. I was still deciding."],
+ "glassBill":[4,"Public works wants to know how many more windows."],
+ "glassReply":[0,"Could you ask them how many are left?"],
+ "strip":[2,"Strip is down. Nobody move it."],
+ "stripHit":[0,"Got their tire! That's our strip!"],
+ "stripAgain":[4,"Same trick again. Nobody take credit until I see a flat."],
+ "swat":[4,"Tactical team is in position. Leave them room to get out."],
+ "sky":[1,"Air unit has eyes on the suspects."],
+ "skyReply":[4,"Good. Tell the people with cars."],
+ "pumpBill":[4,"The gas station just called back. Apparently the sky is on fire."],
+ "pumpReply":[3,"You can see it from here. Saves us a trip."]
+}

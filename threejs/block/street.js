@@ -30,6 +30,8 @@ export function stalls(box, ball, cylinder) {
 
 // Set back from the kerb furniture. Keep the entrance and collection lane clear.
 export function setDress(props) {
+	// Forecourt on the south end of Quick Stop, clear of its entrance.
+	for(const z of [-3.8,-6.6]) props.add("pump",26.45,z);
 	for (const s of [-1,1]) {
 		const x = s*26.45;
 		for (const [kind,z] of [['cart',12],['market',14],['hydrant',15.65],['bin',16.5],['scaffold',18.2],['scaffold',20.55],['pump',22.8],['pump',25.6],['cart',27.35],['patio',-12],['patio',-14.3],['cart',-16.3]]) {
