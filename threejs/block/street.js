@@ -149,7 +149,12 @@ export function street(scene,world,people,effects,props) {
 		for (let i=loose.length-1;i>=0;i--) {
 			const q = loose[i], t = q.body.translation();
 			if ((q.time -= dt) <= 0) { drop(i); continue; }
-			if (q.fruit && t.y < .45) {
+			if (q.time<1 && !q.fading) {
+				q.fading=true;
+				q.body.collider(0).setEnabled(false);
+				q.body.setEnabled(false);
+			}
+			if (!q.fading && q.fruit && t.y < .45) {
 				const p = live.find(p=>eligible(p) && p.vel.lengthSq()>3 && close(p.pos,t,.44));
 				if (p) { knockDown(p,p.vel.x,3.4,p.vel.z); drop(i); continue; }
 			}
@@ -157,7 +162,7 @@ export function street(scene,world,people,effects,props) {
 			if(q.scale) {
 				if(!q.struck && t.y<1.65 && q.time>13) {
 					const v=q.body.linvel();
-					if(v.x*v.x+v.z*v.z>24) {
+					if(v.x*v.x+v.z*v.z+Math.min(0,v.y)**2>24) {
 						const person=live.find(p=>eligible(p) && close(p.pos,t,.38+q.scale.x*.5));
 						if(person) { q.struck=true; knockDown(person,v.x*.55,2.7,v.z*.55); }
 					}

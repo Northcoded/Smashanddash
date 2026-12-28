@@ -50,3 +50,30 @@ export function checkBreach(game = window.game) {
 		throw Error('Restart failed to restore workshop');
 	return hits;
 }
+
+// Aim squarely at the shared bearing. This exercises real Rapier contacts.
+export function checkCollapse(game=window.game) {
+	const {garage,car,events,world}=game;
+	if(!garage || game.fading) throw Error('Wait for Quick Stop to finish loading.');
+	game.restart();
+	const initial=world.bodies.len(), hits=[];
+	const record=e=>{if(e.detail.building==='Bell Auto Body') hits.push(e.detail.kind);};
+	events.addEventListener('building.collapse',record);
+	try {
+		car.place(-29,1.75,-Math.PI/2);
+		car.body.setLinvel({x:20,y:0,z:0},true);
+		for(let frame=0;frame<70;frame++) game.step(1/60);
+		if(hits.join()!=='brick,brick,sign') throw Error('Unexpected collapse '+hits.join());
+		for(const item of garage.items) {
+			if(item.kind==='shutter' && item.x<-20 && (item.part.visible || item.collider.isEnabled()))
+				throw Error('Front bay still blocked');
+		}
+		if(world.bodies.len()-initial>48) throw Error('Debris overflow');
+	} finally {
+		events.removeEventListener('building.collapse',record);
+		game.restart();
+	}
+	if(garage.spans.parts.some(p=>!p.visible) || world.bodies.len()!==initial)
+		throw Error('Restart left a damaged span or loose bodies');
+	return hits;
+}

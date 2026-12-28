@@ -16,11 +16,11 @@ const PIVOT = [[0, .92, 0], [0, 1.42, 0], REST[NECK], REST[SHL], REST[SHR], REST
 // ---- Shapes
 const TOP = 0, LEGS = 1, SKIN = 2, HAIR = 3, SHOE = 4, INNER = 5, WHITE = 6, DARK = 7, LIP = 8, BROLLY = 9, GOLD = 10, NAVY = 11, PHOTO = 12;
 // Things only some people have, each a yes or no
-export const HAS = { short: 1, long: 2, bun: 3, cap: 4, beanie: 5, brim: 6, bald: 7, tie: 8, phone: 9, bag: 10, brolly: 11, case: 12, beard: 13, glasses: 14, mask: 15, police: 16, tash: 17, face: 18 };
+export const HAS = { short: 1, long: 2, bun: 3, cap: 4, beanie: 5, brim: 6, bald: 7, tie: 8, phone: 9, bag: 10, brolly: 11, case: 12, beard: 13, glasses: 14, mask: 15, police: 16, tash: 17, face: 18, bracelet: 19 };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function body(kind) {
-	const out = [], coat = kind === 'coat', hood = kind === 'hoodie' || kind === 'crew', dog = kind === 'hotdog', cop = kind === 'cop';
+	const out = [], coat = kind === 'coat', hood = kind === 'hoodie', dog = kind === 'hotdog', cop = kind === 'cop';
 	// on: which bone, or a function giving [bone, second bone, how much of the second]. fat: how much it swells on a big person
 	const add = (geo, slot, on, { has = 0, fat = 0 } = {}) => {
 		const n = geo.attributes.position.count, p = geo.attributes.position, bone = new Float32Array(n * 3), part = new Float32Array(n * 3);
@@ -72,7 +72,7 @@ function body(kind) {
 		if (!hood && !cop) {
 			add(block(.10, .30, .02, 0, 1.31, .137, .07), coat ? INNER : WHITE, spine, { fat: belly });
 			for (const s of [-1, 1]) add(block(.052, .30, .016, s * .072, 1.315, .143, .07, s * .17), TOP, spine, { fat: belly });
-			add(block(.034, .27, .012, 0, 1.30, .152, .07), LIP, spine, { has: HAS.tie, fat: belly });
+			add(block(.034, .27, .012, 0, 1.30, .152, .07), kind==='crew'?INNER:LIP, spine, { has: HAS.tie, fat: belly });
 		}
 		if (cop) {
 			add(block(.03, .27, .012, 0, 1.30, .146, .06), DARK, spine, { fat: belly }); add(ball(.024, .09, 1.35, .142, 1, 1.2, .4), GOLD, spine, { fat: belly });
@@ -116,6 +116,10 @@ function body(kind) {
 		const arm = (x, y) => y > 1.26 ? [U, B.CHEST, ss(1.38, 1.5, y) * .45] : [U, F, ss(1.21, 1.07, y)];
 		add(lathe([[.001, .893], [.05, .895], [.052, .93], [.055, 1.02], [.058, 1.12], [.061, 1.2], [.067, 1.32], [.070, 1.385], [.062, 1.435], [.036, 1.462], [.001, 1.468]], 1, 1.08, 12, s * .192), dog ? DARK : TOP, arm, { fat: .55 });
 		if (!dog) add(lathe([[.0535, .893], [.056, .9], [.056, .925], [.0535, .93]], 1, 1, 12, s * .2), kind === 'jacket' ? INNER : TOP, F);
+		if(kind==='crew') {
+			add(lathe([[.058,.89],[.059,.94]],1,1,12,s*.2),WHITE,F,{has:HAS.tie});
+			if(!L) add(lathe([[.062,.89],[.063,.93]],1,1,12,s*.2),GOLD,F,{has:HAS.bracelet});
+		}
 		// Hand: palm, curled fingers, thumb
 		const glove = kind === 'crew' ? DARK : dog ? WHITE : SKIN;
 		add(ball(.046, s * .204, .852, .004, .62, 1.05, .95, 10, 8), glove, F); add(ball(.04, s * .200, .806, .010, .62, .95, .95, 10, 7), glove, F); add(ball(.018, s * .186, .842, .042, .8, 1.7, .9, 7, 6), glove, F);

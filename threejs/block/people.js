@@ -1,7 +1,7 @@
 import { patrol, pursuitSpeed } from './patrol.js';
 import { crossing, witness } from './chaos.js';
 import { emit, point } from './events.js';
-import { Balance } from './personality.js';
+import { Balance, wardrobe, react } from './personality.js';
 // Everyone on foot: people out shopping, police who've lost their car, and your own crew when they've come through the
 // windscreen. They all share one body (figure.js), go limp the same way (doll.js), and always get back up.
 import * as THREE from 'three';
@@ -62,7 +62,8 @@ function stance(a) {
 	a.toes = legs.map((l) => (l[0] - l[2]) * .55);
 	const result = { lean: .03 + .05 * w.walk + .30 * w.run + a.slouch * .10 + z * Math.sin(t * 2.9) * .24 - w.fist * .03 - w.tada * .30 - w.cool * .12 + w.bow * 1.25 + J * Math.sin(j * .6) * .35 - P * .20, roll: w.cool * .16 + J * Math.cos(j * .5) * .35 + P * S * .13 + z * Math.cos(t * 2.3) * .26 + S * .03 * w.walk + D * Math.sin(beat) * .16, twist: -S * (.16 * w.walk + .30 * w.run) + D * Math.sin(beat * .5) * .3, hipTurn: S * .10 * go, headPitch: nod * .35,
 		sway: C * .022 * w.walk + still * a.weight * .035 + z * Math.sin(t * 2.3) * .05 + D * Math.sin(beat) * .07, legs, arms };
-	return a.balance ? a.balance.pose(a, result) : result;
+	if(a.balance) a.balance.pose(a,result);
+	return a.balance || a.badge!==undefined ? react(a,result) : result;
 }
 const lift = (a) => a.w.run * .05 * Math.abs(Math.cos(a.phase)) + a.w.dance * .05 * Math.abs(Math.sin(a.t * 6.4));
 // On the way up: sat dazed on the road, or on hands and knees, then a crouch
@@ -120,6 +121,7 @@ class Person {
 		// Mouth open for as long as there's something coming out of it
 		this.shout = Math.max(0, (this.shout ?? 0) - dt); const loud = this.mode === 'limp' && this.doll.still <= 0 ? 1 : this.shout > 0 ? .45 + .45 * Math.sin(this.t * 27) : this.mode === 'up' && this.w.panic > .5 ? .7 : 0;
 		this.f.yell = (this.f.yell ?? 0) + (loud - (this.f.yell ?? 0)) * Math.min(1, dt * 16);
+		if(this.recoil>0) this.recoil=Math.max(0,this.recoil-dt/.86);
 		this.t += dt; this.moodFor -= dt; if (this.moodFor <= 0) this.mood = null;
 		if (this.mode === 'limp') return this._limp(dt, env);
 		if (this.mode === 'rise') return this._rise(dt);
@@ -202,8 +204,17 @@ export class People {
 			const p = new Person(this, 'hotdog', { top: 0xc98a45, inner: 0x9c3a22, hair: 0xe3b11e, skin: 0xe0ac8a, legs: 0x222226, shoe: 0xd8d4ca, has: [], size: 1.04 });
 			const r = routes[0]; Object.assign(p, { r, loop: 2 * (r[2] - r[0] + r[3] - r[1]), u: (r[2] - r[0]) + 12, dir: 1, off: -.6, stroll: 1.2, idle: true, mascot: true }); this._home(p); this.list.push(p);
 		}
-		for (let i = 0; i < 4; i++) { const p = new Person(this, 'cop', { top: 0x2a3a66, legs: 0x182038, skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), shoe: 0x0d0d10, inner: 0x2a3a66, has: ['police', ...(i % 2 ? ['tash'] : [])], under: i % 2 ? 'bald' : 'short', girth: i % 2 ? 1.7 : .5, size: i % 2 ? .98 : 1.05 }); p.out = false; p.grit = 1.15; p.badge=i; p.wind=patrol[i].pace; this.police.push(p); }
-		[[0x2a2a2e, 0x151517], [0x8a3026, 0x9c3328], [0x35604a, 0x2f6a4c], [0x3a3f58, 0xc9a03a]].forEach(([top, mask], i) => { const p = new Person(this, 'crew', { top, inner: mask, legs: 0x23242c, skin: PALETTE.skin[(i + 1) % 5], hair: 0x17120f, shoe: 0x15130f, has: ['mask'], size: [1, 1, 1.05, .95][i], girth: [.25, .2, 1.1, 0][i] }); p.out = false; p.grit = 1.9; p.seat = i; p.balance = new Balance(i); if (!i) p.voice = { name: 'adam', rate: 1 }; this.crew.push(p); });
+		for (let i=0;i<4;i++) {
+			const officer=new Person(this,'cop',wardrobe('cop',i));
+			Object.assign(officer,{out:false,grit:1.15,badge:i,wind:patrol[i].pace});
+			this.police.push(officer);
+		}
+		for (let i=0;i<4;i++) {
+			const member=new Person(this,'crew',wardrobe('crew',i));
+			Object.assign(member,{out:false,grit:1.9,seat:i,balance:new Balance(i)});
+			if(!i) member.voice={name:'adam',rate:1};
+			this.crew.push(member);
+		}
 		this.tmp = { floor: this.floor, walls: [], poles: [], cars: [], awnings: [], slip: .6 };
 	}
 	// Whose photo goes on whom. The crew first, then the rest of town if they're wanted
@@ -226,7 +237,7 @@ export class People {
 
 	// Everyone back on their feet and about their business, with their hats on
 	reset() {
-		this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.balance?.reset(); p.scared = p.nerve = 0; p.vel.set(0, 0, 0); p.want.panic = 0; }
+		this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.balance?.reset(); p.recoil = p.scared = p.nerve = 0; p.vel.set(0, 0, 0); p.want.panic = 0; }
 		for (const p of [...this.list, ...this.police, ...this.crew]) { p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
 	}
 	// Someone leaves a car the quick way. at: their seat. v: how the car was moving
@@ -392,6 +403,16 @@ export class People {
 		if (p.idle) { if (far > .15) { p.go(x, z, 1.1, dt, walls); p.pace(.7, 0); } else { p.vel.set(0, 0, 0); p.pace(0, 0); p.home ??= Math.atan2(dz, -dx) + rnd() * 2; p.face(p.home, dt, 3); } return; }
 		p.u = (p.u + pace * p.dir * dt + p.loop) % p.loop;
 		p.go(x + dx * p.dir * .5, z + dz * p.dir * .5, pace, dt); p.pace(.55 + pace * .32, 0);
+	}
+
+	collapse(at) {
+		this.notice(at);
+		for(const p of [...this.crew,...this.police]) {
+			if(!p.out || p.mode!=='up' || Math.hypot(p.pos.x-at.x,p.pos.z-at.z)>11) continue;
+			if(p.recoil>.5) continue;
+			p.recoil=1;
+			p.sideStep=Math.sign((p.pos.x-at.x)*Math.cos(p.yaw)-(p.pos.z-at.z)*Math.sin(p.yaw)) || 1;
+		}
 	}
 
 	notice(at) {

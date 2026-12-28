@@ -1,3 +1,4 @@
+import { Spans } from './spans.js';
 import { strike, cracks } from './breach.js';
 import { restore } from './destruction.js';
 // Quick Stop. The canopy, glass and roof lift out together. Keep the removable
@@ -6,6 +7,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cv, pbr } from './kit.js';
 import { FRONT, MID, fixtures, spots } from './layout.js';
+
+export function lintel(parent,x,y,z,depth) {
+	const part=new THREE.Group(), bricks=batch(part);
+	parent.add(part);
+	bricks.box(x,y,z,.37,.79,depth,0x58423a);
+	for(let row=0;row<3;row++) {
+		const count=Math.ceil(depth/.65)+row%2;
+		for(let i=0;i<count;i++) {
+			bricks.box(x,y+(row-1)*.27,z-depth/2+(i+.5)*depth/count,
+				.45,.245,depth/count-.027,[0xb35940,0x994737,0xb9694a][(i+row)%3]);
+		}
+	}
+	bricks.finish();
+	return part;
+}
 
 function fascia(g, w, h) {
 	g.fillStyle = '#11312e'; g.fillRect(0, 0, w, h);
@@ -87,7 +103,7 @@ export function makeStore(scene, fixed, lights) {
 	const outside = batch(shell), indoor = batch(room), boxes = [];
 	const trim = 0x183432, red = 0xc53925, cream = 0xf5ddac, steel = 0x626461;
 	const goods = [0x109c85, 0xffbb28, 0xc33928, 0x446891, 0xfa7630, cream];
-	const fragile = [];
+	const fragile = [], spans=new Spans('Quick Stop');
 	const glass = new THREE.MeshStandardMaterial({ color: 0x39646a, metalness: .25, roughness: .12, transparent: true, opacity: .3, depthWrite: false });
 	for (const [x, z, w, d, h, kind] of fixtures) {
 		const collider = fixed(x, .15 + h / 2, z, w, h, d);
@@ -96,6 +112,9 @@ export function makeStore(scene, fixed, lights) {
 		if (['window','shelf','brick','shutter'].includes(kind)) {
 			fragile.push({ part, collider, kind, x, z, axis:w<d?'x':'z', cracks:cracks(part,x,z,w,h,d), box: boxes.at(-1) });
 			room.add(part);
+		}
+		if (kind==='brick') {
+			spans.add(lintel(room,x,4.35,z,d),[fragile.at(-1)],{x,y:4.35,z},.26);
 		}
 		if (kind==='brick' || kind==='shutter') {
 			const panel=batch(part);
@@ -205,8 +224,10 @@ export function makeStore(scene, fixed, lights) {
 		loot.forEach((m, i) => { m.visible = open && !items[i].taken; });
 	}
 	function smash(world,car,v,walls,effects,chaos,actor) {
-		return strike(fragile,world,car,v,walls,effects,chaos,'Quick Stop',actor);
+		const hit=strike(fragile,world,car,v,walls,effects,chaos,'Quick Stop',actor);
+		spans.breakSupport(hit,actor);
+		return hit;
 	}
-	return { boxes, update, smash, fragile, reset:walls=>restore(fragile,walls),
-		replayParts:[shell,...fragile.flatMap(item=>[item.part,item.cracks]),...loot] };
+	return { boxes, update, smash, fragile, spans, reset(walls){restore(fragile,walls); spans.reset();},
+		replayParts:[shell,...spans.parts,...fragile.flatMap(item=>[item.part,item.cracks]),...loot] };
 }
