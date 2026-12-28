@@ -39,17 +39,18 @@ const css = `
 #faces .have button{position:absolute;right:-8px;top:-6px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:#ff5a48;color:#fff}
 #faces canvas{touch-action:none;cursor:grab;border-radius:4px;display:block;margin:0 auto;max-width:100%;max-height:44vh}#faces .slide{display:grid;grid-template-columns:70px 1fr;gap:8px 12px;align-items:center;margin-top:12px}#faces input[type=range]{width:100%;accent-color:#ffc93c;height:28px}
 #faces input[type=checkbox]{width:22px;height:22px;accent-color:#ffc93c;vertical-align:-5px;margin-right:8px}
-#facesOpen{position:fixed;left:24px;top:20px;font:inherit;font-size:16px;color:#f2ede2;background:rgba(10,13,20,.6);border:0;border-radius:4px;padding:9px 14px;cursor:pointer;z-index:3}`;
+`;
 
 export class Faces {
 	// change(count, everyone, tones): called whenever who's wearing what should be worked out again. pause(on): stops the game while the window is open
 	constructor(change, pause) {
 		this.change = change; this.pause = pause; this.list = []; this.everyone = false; this.queue = [];
 		const s = document.createElement('style'); s.textContent = css; document.head.append(s);
-		this.button = Object.assign(document.createElement('button'), { id: 'facesOpen', textContent: 'Add faces' }); this.button.onclick = () => { this.button.blur(); this.show(true); }; document.body.append(this.button);
+		this.button = document.getElementById('facesOpen');
+		this.button.onclick = () => this.show(true);
 		this.el = document.createElement('div'); this.el.id = 'faces'; this.el.setAttribute('role', 'dialog'); this.el.setAttribute('aria-label', 'Faces'); document.body.append(this.el);
 		// Typing and arrow keys in here are not driving
-		for (const k of ['keydown', 'keyup']) this.el.addEventListener(k, (e) => { if (e.code === 'Escape') { if (k === 'keydown') this.show(false); } e.stopPropagation(); });
+		for (const k of ['keydown', 'keyup']) this.el.addEventListener(k, (e) => { if (e.code === 'Escape') { e.preventDefault(); if (k === 'keydown') this.show(false); } e.stopPropagation(); });
 		this.el.addEventListener('dragover', (e) => e.preventDefault()); this.el.addEventListener('drop', (e) => { e.preventDefault(); this.take(e.dataTransfer.files); });
 		try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); this.list = (o.list ?? []).slice(0, MOST); this.everyone = !!o.everyone; } catch { /* nothing kept */ }
 		this.ready = this.paint();

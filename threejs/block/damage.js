@@ -1,3 +1,4 @@
+import { bumperState, swingBumper } from './destruction.js';
 import * as THREE from 'three';
 import { RAPIER } from '../physics.js';
 import { GROUP, interactionGroups } from '../groups.js';
@@ -6,15 +7,26 @@ import { emit, point } from './events.js';
 // Only the three hero vehicles have detachable parts. Recycle the same meshes
 // and remove their dynamic bodies when the street gets repaired.
 export function detachableParts(scene, world) {
-	const flying = [];
+	const flying = [], dangling=new Map();
 	function hit(car, impact, velocity) {
 		const data = car.body80.userData;
 		const seat = data.cabin.hit(impact);
 		const door = seat !== undefined;
-		if (door ? impact.deep < .35 : impact.deep < .32 || Math.abs(impact.at.z) < 2) return;
+		if (door ? impact.deep < .35 : Math.abs(impact.at.z) < 2) return;
 		const side = Math.sign(door ? impact.at.x : impact.at.z);
 		const mesh = door ? data.doors[seat] : data.bumpers.get(side);
 		if (mesh.parent !== car.body80) return;
+		if(!door) {
+			const old=dangling.get(mesh), next=bumperState(old,impact);
+			if(next===old) return;
+			if(next!=='lost') {
+				next.car=car;
+				dangling.set(mesh,next);
+				emit('vehicle.rattle',{position:point(car.group.position)});
+				return;
+			}
+			dangling.delete(mesh);
+		}
 		scene.attach(mesh);
 		const { x, y, z } = mesh.position;
 		const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z)
@@ -28,13 +40,26 @@ export function detachableParts(scene, world) {
 		flying.push({ mesh, body, car });
 		emit('vehicle.partLost', { part: door ? 'door' : 'bumper', position: point(mesh.position) });
 	}
-	function update() {
+	function update(dt) {
+		for(const [mesh,state] of dangling) {
+			const angle=swingBumper(state,dt,state.car.horizontalSpeed());
+			const pivot=.87*state.side;
+			mesh.rotation.z=angle;
+			mesh.position.copy(mesh.userData.home);
+			mesh.position.x+=pivot*(Math.cos(angle)-1);
+			mesh.position.y+=pivot*Math.sin(angle);
+		}
 		for (const { mesh, body } of flying) {
 			mesh.position.copy(body.translation());
 			mesh.quaternion.copy(body.rotation());
 		}
 	}
 	function reset() {
+		for(const mesh of dangling.keys()) {
+			mesh.position.copy(mesh.userData.home);
+			mesh.quaternion.identity();
+		}
+		dangling.clear();
 		for (const { body, mesh, car } of flying) {
 			world.removeRigidBody(body);
 			car.body80.add(mesh);

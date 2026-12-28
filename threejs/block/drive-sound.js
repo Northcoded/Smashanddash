@@ -92,6 +92,8 @@ export class DriveSound {
 		on('building.breached', e=>e.material, ()=>.87);
 		on('building.collapse', ()=>'crash', ()=>1);
 		on('store.broken', e => e.kind, () => .85);
+		on('street.blast', ()=>'crash', ()=>1);
+		on('vehicle.rattle', ()=>'metal', ()=>.56);
 		on('vehicle.glass', ()=>'glass', ()=>.78);
 		on('vehicle.partLost', e => e.part, () => .77);
 		on('vehicle.crash', () => 'crash', e => clamp(e.impactSpeed/15));

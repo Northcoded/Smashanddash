@@ -27,15 +27,16 @@ export function replay(options) {
 	on('vehicle.crash',e=>event('Hard stop',Math.min(12,e.impactSpeed*.65),e.position));
 	on('street.impact',e=>event('Street demolition',3,e.position));
 	on('building.breached',e=>event('Shortcut',7,e.position));
-	on('building.collapse',e=>event('Sign off',9,e.position));
+	on('building.collapse',e=>event(e.kind==='sign'?'Sign off':'Falling masonry',9,e.position));
+	on('street.blast',e=>event('Full tank',12,e.position));
 	on('store.broken',e=>event('Express checkout',7,e.position));
 	on('police.collision',e=>{
 		const actor=[...people.police,...people.list].find(p=>p.out && p.mode==='limp' && p.pos.distanceToSquared(e.position)<.1);
 		event(actor?.kind==='cop'?'Officer down':'Clear the sidewalk',11,e.position,actor);
 	});
-	function begin(after) {
+	function begin(after,capture=false) {
 		if (active) return;
-		const clip=reel.clip(!!after);
+		const clip=capture ? reel.capture() : reel.clip(!!after);
 		if (!clip) { after?.(); return; }
 		active=clip;
 		active.index=tape.actors.indexOf(clip.actor);
@@ -53,7 +54,7 @@ export function replay(options) {
 		panel.hidden=false;
 		document.body.classList.add('watching');
 		$('moment').textContent=clip.label;
-		$('replayTitle').textContent=after?'JOB HIGHLIGHT':'INSTANT REPLAY';
+		$('replayTitle').textContent=capture?'BUSTED  /  REPLAY':after?'JOB HIGHLIGHT':'INSTANT REPLAY';
 		bar.max=stop-start;
 	}
 	function exit() {
@@ -114,7 +115,7 @@ export function replay(options) {
 		const [a,b,k]=sample(active.frames,time);
 		tape.show(a,b,k);
 		const beat=time-active.time;
-		const shot=angle || (active.time===undefined ? 3 : beat<-.35 ? 2 : beat<.18 ? 1 : beat<1.15 ? 3 : 4);
+		const shot=angle || (active.capture ? (beat<-.9 ? 2 : 1) : active.time===undefined ? 3 : beat<-.35 ? 2 : beat<.18 ? 1 : beat<1.15 ? 3 : 4);
 		const close=shot===4;
 		const actor=tape.subject(a,active.index,target,close);
 		if (actor && tape.subject(b,active.index,end,close)) target.lerp(end,k);
@@ -132,7 +133,10 @@ export function replay(options) {
 		}
 		front.set(0,0,-1).applyQuaternion(car.group.quaternion);
 		if (shot===2) eye.set(2,16,7);
-		if (shot===1) eye.set(8,2.2,5);
+		if (shot===1) {
+			eye.set(8,2.2,5);
+			if(active.capture) eye.applyAxisAngle(camera.up,(time-start)*.37).multiplyScalar(1.4-.38*(time-start)/(stop-start));
+		}
 		if (shot===3) eye.copy(front).multiplyScalar(-6).add(new THREE.Vector3(2,2.8,0));
 		if (close) {
 			if (actor) front.set(0,0,1).applyAxisAngle(camera.up,tape.yaw(a,active.index));
@@ -154,5 +158,6 @@ export function replay(options) {
 	}
 	return {reel,key,pads,draw,exit,event,get active(){return !!active;},
 		record:dt=>reel.record(dt,tape.write),
+		bust:done=>automatic?begin(done,true):done(),
 		drop:done=>automatic?begin(done):done()};
 }

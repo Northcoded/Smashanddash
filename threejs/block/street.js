@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RAPIER } from '../physics.js';
 import { GROUP, interactionGroups } from '../groups.js';
-import { material, reaction } from './chaos.js';
+import { Ignitions, shove, material, reaction } from './chaos.js';
 import { emit, point } from './events.js';
 
 export function stalls(box, ball, cylinder) {
@@ -11,6 +11,11 @@ export function stalls(box, ball, cylinder) {
 		for (const t of legs) parts.push(box(.04,.75,.04,s*.3,.47,t*.47,steel),ball(.083,s*.3,.085,t*.4,0x252426));
 	}
 	return {
+		pump: [[box(.87,.18,.88,0,.09,0,steel),box(.66,1.14,.69,0,.74,0,0xb72719),
+			box(.8,.73,.78,0,1.62,0,0xffefcd),box(.86,.12,.84,0,2.03,0,0xcf3521),
+			...legs.flatMap(s=>[box(.04,.34,.58,s*.4,1.71,0,0x162329),
+				box(.05,.06,.36,s*.41,1.74,0,0x87ebaf),box(.07,1.18,.08,s*.41,.88,.31,0x201f1e),
+				box(.08,.12,.31,s*.42,1.36,.21,0xe49826)])], [.44,1.05,.44],62],
 		cart: [[...parts,box(.62,.05,1,0,.35,0,steel),box(.68,.07,.07,0,.86,-.49,0xdc3825)], [.34,.44,.53], 16],
 		market: [[box(.9,.17,1.9,0,.78,0,oak),
 			...legs.flatMap(s=>[box(.8,.73,.1,0,.36,s*.76,oak),box(.07,2.12,.07,-.36,1.06,s*.85,oak)]),
@@ -27,7 +32,7 @@ export function stalls(box, ball, cylinder) {
 export function setDress(props) {
 	for (const s of [-1,1]) {
 		const x = s*26.45;
-		for (const [kind,z] of [['cart',12],['market',14],['hydrant',15.65],['bin',16.5],['scaffold',18.2],['scaffold',20.55],['patio',-12],['patio',-14.3],['cart',-16.3]]) {
+		for (const [kind,z] of [['cart',12],['market',14],['hydrant',15.65],['bin',16.5],['scaffold',18.2],['scaffold',20.55],['pump',22.8],['pump',25.6],['cart',27.35],['patio',-12],['patio',-14.3],['cart',-16.3]]) {
 			props.add(kind,x,z);
 		}
 	}
@@ -42,7 +47,37 @@ function knockDown(p, vx, vy, vz) {
 	p.flop(v,4,'seat');
 }
 
-export function street(scene,world,people,effects,props) {
+export function street(scene,world,people,effects,props,car,cops) {
+	const ignition=new Ignitions(), flashes=[];
+	const detonate=p=>{
+		const at=new THREE.Vector3().copy(p.body.translation());
+		p.hidden=true;
+		p.body.setEnabled(false);
+		p.mesh.setMatrixAt(p.i,tmp.matrix.makeScale(0,0,0));
+		p.mesh.instanceMatrix.needsUpdate=true;
+		flashes.push({at,age:0});
+		effects.crashSparks(at);
+		effects.bits(at,new THREE.Vector3(0,5,0),28,0xff861e);
+		scatter(at,{x:3,z:2},'post',0xb72719);
+		for(const q of props.list) {
+			if(q.hidden || q===p || !close(at,q.center,6)) continue;
+			if(q.kind==='pump') { ignition.arm(q,.32); continue; }
+			const kick=shove(at,q.center,6,q.kind==='cart'?19:12);
+			if(kick) q.body.setLinvel(kick,true);
+		}
+		for(const c of [car,...cops.filter(u=>u.on).map(u=>u.car)]) {
+			const kick=shove(at,c.group.position,7,6);
+			if(!kick) continue;
+			const v=c.body.linvel();
+			c.body.setLinvel({x:v.x+kick.x,y:v.y+kick.y,z:v.z+kick.z},true);
+		}
+		for(const person of people.everyone) if(eligible(person)) {
+			const kick=shove(at,person.pos,6,13);
+			if(kick) knockDown(person,kick.x,kick.y+2,kick.z);
+		}
+		people.notice(at);
+		emit('street.blast',{position:point(at),kind:'pump'});
+	};
 	const jets = [], loose = [], tmp = new THREE.Object3D();
 	function batch(geo, mat, count) {
 		const mesh = new THREE.InstancedMesh(geo,mat,count);
@@ -50,6 +85,27 @@ export function street(scene,world,people,effects,props) {
 		mesh.frustumCulled = false;
 		scene.add(mesh);
 		return mesh;
+	}
+	const fire=batch(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({toneMapped:false}),4*9);
+	const colors=[0xfff5bb,0xff981b,0xe7410b,0x513e38,0x382f31].map(c=>new THREE.Color(c));
+	function burn(dt) {
+		fire.count=0;
+		for(let i=flashes.length-1;i>=0;i--) {
+			const f=flashes[i], t=(f.age+=dt)/.94;
+			if(t>=1) {flashes.splice(i,1);continue;}
+			for(let j=0;j<9;j++) {
+				const a=j*2.4, r=Math.sqrt(t)*(j%3)*.88;
+				tmp.position.copy(f.at);
+				tmp.position.x+=Math.cos(a)*r;
+				tmp.position.z+=Math.sin(a)*r;
+				tmp.position.y+=t*(2+j*.57);
+				tmp.scale.setScalar((.85+.14*(j%3))*Math.min(1,.35+t*8)*(1-t*t));
+				tmp.updateMatrix();
+				fire.setColorAt(fire.count,colors[Math.min(4,Math.floor(t*6+j%3*.34))]);
+				fire.setMatrixAt(fire.count++,tmp.matrix);
+			}
+		}
+		if(fire.count) fire.instanceMatrix.needsUpdate=fire.instanceColor.needsUpdate=true;
 	}
 	const pieces = batch(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial(),MAX);
 	const rubble = batch(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({roughness:.74}),MAX);
@@ -94,7 +150,15 @@ export function street(scene,world,people,effects,props) {
 		const v = p.body.linvel(), speed = Math.hypot(v.x,v.z,v.y);
 		const why = reaction(p,speed);
 		if (!why) return;
+		if(why==='ignite') {
+			if(ignition.arm(p,.18)) effects.crashSparks(new THREE.Vector3().copy(p.center));
+			return;
+		}
 		p.spent = true;
+		if(why==='roll' && speed>3) {
+			const gain=Math.min(1.45,17/speed);
+			if(gain>1) p.body.setLinvel({x:v.x*gain,y:v.y,z:v.z*gain},true);
+		}
 		const at = new THREE.Vector3().copy(p.body.translation());
 		if (why === 'jet') {
 			if (jets.length === 4) jets.shift();
@@ -107,6 +171,10 @@ export function street(scene,world,people,effects,props) {
 			p.mesh.setMatrixAt(p.i,tmp.matrix.makeScale(0,0,0));
 			p.mesh.instanceMatrix.needsUpdate = true;
 			effects.bits(at,new THREE.Vector3(v.x*.4,3,v.z*.4),20,why==='glass'?0xbceaff:0xb58248);
+			if(p.kind==='scaffold') {
+				scatter(at,v,'shutter',0x78888d);
+				scatter(at.clone().setY(at.y+1.2),v,'crate',0xaa6b36);
+			}
 			// Pass the shove to the next support once. The next physics step
 			// decides whether that neighbour gives way.
 			for (const q of props.list) if (q!==p && !q.hidden && !q.spent && close(at,q.body.translation(),2.7)) {
@@ -119,6 +187,8 @@ export function street(scene,world,people,effects,props) {
 		emit('street.impact',{kind:p.kind,material:material(p.kind),reaction:why,position:point(at),speed});
 	}
 	function update(dt) {
+		ignition.step(dt,detonate);
+		if(flashes.length || fire.count) burn(dt);
 		if (!jets.length && !loose.length) return;
 		const live = people.everyone;
 		spray.count = 0;
@@ -184,8 +254,10 @@ export function street(scene,world,people,effects,props) {
 		if (pieces.count) pieces.instanceMatrix.needsUpdate = pieces.instanceColor.needsUpdate = true;
 	}
 	function reset() {
+		ignition.reset();
+		flashes.length=fire.count=0;
 		while (loose.length) drop(loose.length-1);
 		jets.length = rubble.count = pieces.count = spray.count = 0;
 	}
-	return {impact,update,reset,scatter,replayMeshes:[pieces,spray,rubble]};
+	return {impact,update,reset,scatter,replayMeshes:[pieces,spray,rubble,fire]};
 }

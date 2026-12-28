@@ -47,6 +47,14 @@ test('solo driver can send AI, cash only counts after delivery', () => {
 	crew.slice(1).forEach(p => Object.assign(p.pos, CURB));
 	h.update(.1, car, []);
 	assert.equal(state.bag, 900);
+	assert.equal(state.phase,'rob');
+	crew[1].hop=1.8;
+	crew[2].out=crew[3].out=false;
+	h.update(.1,car,[]);
+	assert.equal(state.phase,'rob');
+	crew[1].out=false;
+	h.aboard(crew[1]);
+	h.update(.1,car,[]);
 	assert.equal(state.phase, 'run');
 });
 
@@ -157,4 +165,20 @@ test('only officers inside the actual cuff radius get to argue about credit',()=
 		h.update(1.7,car,[0,1,2].map(badge=>({badge,out:true,mode:'up',pos:{...CURB,x:CURB.x+(badge===1?8:0)}})));
 		assert.deepEqual(claims,[{kind:'claim',officerId:0,partnerId:2,crewId:0}]);
 	} finally { events.removeEventListener('police.incident',onClaim); }
+});
+
+test('a stranded crew can be left deliberately after the alarm, never mid-hop',()=>{
+	const {crew,controls,state,car,h}=fixture();
+	h.start();
+	state.bag=300;
+	const send=()=>{controls.keys.send=true; h.actions(car);};
+	send();
+	assert.equal(state.phase,'rob');
+	h.alarm();
+	crew[1].hop=1.5;
+	send();
+	assert.equal(state.phase,'rob');
+	crew[1].hop=0;
+	send();
+	assert.equal(state.phase,'run');
 });

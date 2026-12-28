@@ -65,3 +65,18 @@ export function contactHit(item,car,world,velocity) {
 	});
 	return hit;
 }
+
+// The surviving bolt acts as a pivot. Ignore extra contacts from the same crunch.
+export function bumperState(last,hit) {
+	if(hit.deep<.16 || last?.age<.24) return last;
+	if(hit.deep>=.32 || last) return 'lost';
+	return {age:0,side:hit.at.x<0?-1:1,angle:0,rate:hit.deep*3};
+}
+
+export function swingBumper(state,dt,speed) {
+	state.age+=dt;
+	const target=.235+Math.min(1,speed/18)*.083*Math.sin(state.age*17);
+	state.rate+=((target-state.angle)*105-state.rate*5)*dt;
+	state.angle+=state.rate*dt;
+	return -state.side*state.angle;
+}
