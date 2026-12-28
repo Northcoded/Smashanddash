@@ -6,7 +6,7 @@ import { Director } from './radio/director.js';
 import { Radio } from './radio/player.js';
 import { replay } from './replay.js';
 import { Blood } from './blood.js';
-import { Reflections, Resolution, frameTime, pixelRatio } from './pacing.js';
+import { FrameWindow, Reflections, Resolution, frameTime, pixelRatio } from './pacing.js';
 import { material, surfaces } from './chaos.js';
 import { stalls, setDress, street } from './street.js';
 import { Guidance, freezeTime } from './feedback.js';
@@ -382,7 +382,21 @@ function startFleet() {
 	}
 }
 const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), one = new V3(1, 1, 1);
-function showFleet(c) { const t = c.body.translation(), r = c.body.rotation(); fq.set(r.x, r.y, r.z, r.w); fleet.set(c, fm.compose(new V3(0, -HY, 0).applyQuaternion(fq).add(t), fq, one)); }
+// Share each post-step Rapier read between rendering, dents and pedestrian contacts.
+// A body entering sleep gets one last sample. Placement refreshes the cache too.
+const fleetOffset=new V3();
+function showFleet(c,sleeping=false) {
+	const t=c.body.translation(), r=c.body.rotation(), v=c.body.linvel();
+	fq.set(r.x,r.y,r.z,r.w);
+	fleet.set(c,fm.compose(fleetOffset.set(0,-HY,0).applyQuaternion(fq).add(t),fq,one));
+	const yaw=2*Math.atan2(r.y,r.w);
+	c.sleeping=sleeping;
+	c.yawNow=yaw;
+	c.velocity=v;
+	// Actors can retain the contact that hit them, so never mutate an old record.
+	c.contact={id:c.body,shape:kinds[c.kind],x:t.x,z:t.z,fx:Math.sin(yaw),fz:Math.cos(yaw),half:kinds[c.kind].L/2,
+		vx:v.x,vz:v.z,spin:c.body.angvel().y,y:onWalk(t.x,t.z) ? .15 : 0};
+}
 for (const c of fleetList) {
 	c.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setLinearDamping(.35).setAngularDamping(1.1));
 	c.col = world.createCollider(RAPIER.ColliderDesc.cuboid(.88, HY - .02, kinds[c.kind].L / 2 - .04).setMass(900).setFriction(.55).setRestitution(.12).setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS)), c.body);
@@ -698,7 +712,7 @@ addEventListener('keydown', (e) => {
 	if (e.code === 'KeyF') faces.show(true);
 	if (e.code === 'KeyT') setLook(lookAt + 1);
 	if (e.code === 'KeyH') setHigh(!high);
-	if (e.code === 'KeyP') { stages = !stages; $('fps').style.display = stages ? 'block' : 'none'; card.ms = {}; }
+	if (e.code === 'KeyP') { stages = !stages; $('fps').style.display = stages ? 'block' : 'none'; card.ms = {}; intervals.reset(); frames=since=0; }
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
 addEventListener('blur', () => { controls.clear(); });
@@ -914,13 +928,16 @@ function step(dt, present = true) {
 		strikeBuildings(car,v,'getaway');
 		for(const u of cops) if(u.on) strikeBuildings(u.car,u.entrySpeed,'police');
 	}
-	for (const c of fleetList) if (!c.body.isSleeping()) {
-		showFleet(c);
-		const q = c.body.rotation(), k = knock(c, c.body, 2 * Math.atan2(q.y, q.w));
+	for (const c of fleetList) {
+		const sleeping=c.body.isSleeping();
+		if(sleeping && c.sleeping) continue;
+		showFleet(c,sleeping);
+		if(sleeping) continue;
+		const k = knock(c,c.velocity,c.yawNow);
 		if (k && !fade && (!c.lane || c.off || k.deep > .2)) fleet.dent(c, k.at, k.deep);
 	}
 	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) {
-		const f = c.forward(), k = knock(c, c.body, Math.atan2(f.x, f.z));
+		const f = c.forward(), k = knock(c, c.body.linvel(), Math.atan2(f.x, f.z));
 		if (k && !fade) {
 			c.body80.userData.dent(k.at, k.dir, k.deep);
 			if(c===car) mechanicalDamage(car.damage,k);
@@ -1037,9 +1054,9 @@ function vapour(dt, lead, n) {
 // Which side of a car took a knock. push: the change in speed it was given.
 function dentAt(push, k) { const l = Math.hypot(push.x, push.z) || 1, x = -push.x / l, z = -push.z / l, t = Math.min(.9 / Math.max(.001, Math.abs(x)), 2.42 / Math.max(.001, Math.abs(z))); return { at: new V3(x * t, .62, z * t), dir: new V3(-x, 0, -z), deep: THREE.MathUtils.clamp(k, 0, .38) }; }
 const lastV = new Map();
-function knock(c, body, yaw80) {
+function knock(c, v, yaw80) {
 	// yaw80: which way the model's nose points
-	const v = body.linvel(), was = lastV.get(c) ?? { x: v.x, z: v.z }, dx = v.x - was.x, dz = v.z - was.z, hit = Math.hypot(dx, dz);
+	const was = lastV.get(c) ?? { x: v.x, z: v.z }, dx = v.x - was.x, dz = v.z - was.z, hit = Math.hypot(dx, dz);
 	lastV.set(c, { x: v.x, z: v.z });
 	if (hit < 2.6) return null;
 	const s = Math.sin(yaw80), k = Math.cos(yaw80);
@@ -1048,8 +1065,11 @@ function knock(c, body, yaw80) {
 // Every car a person might be hit by, or land on
 function vehicles() {
 	const all = [], f = chase.focus, add = (body, x, z, fx, fz, half, more) => { const v = body.linvel(); all.push({ id: body, x, z, fx, fz, half, vx: v.x, vz: v.z, spin: body.angvel().y, y: onWalk(x, z) ? .15 : 0, ...more }); };
-	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) { const p = c.group.position, d = c.forward(); add(c.body, p.x, p.z, d.x, d.z, kinds[c.kind].L / 2, { you: c === car, cop: c !== car }); }
-	for (const c of fleetList) { const t = c.body.translation(); if (Math.abs(t.x - f.x) > 75 || Math.abs(t.z - f.z) > 75) continue; const q = c.body.rotation(), yaw = 2 * Math.atan2(q.y, q.w); add(c.body, t.x, t.z, Math.sin(yaw), Math.cos(yaw), kinds[c.kind].L / 2); }
+	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) { const p = c.group.position, d = c.forward(); add(c.body, p.x, p.z, d.x, d.z, kinds[c.kind].L / 2, { you: c === car, cop: c !== car, shape:kinds[c.kind] }); }
+	for (const c of fleetList) {
+		const t=c.contact;
+		if (Math.abs(t.x-f.x)<=75 && Math.abs(t.z-f.z)<=75) all.push(t);
+	}
 	return all;
 }
 const you = {
@@ -1290,6 +1310,7 @@ function hud() {
 	$('way').style.opacity = d < 4.5 || heist?.robbing ? 0 : 1; $('way').style.color = state.phase === 'run' ? '#ffc93c' : '#6dff9d';
 }
 
+const intervals=new FrameWindow();
 let frames = 0, since = 0;
 function frame(real, elapsed = real) {
 	let pads = [];
@@ -1325,9 +1346,16 @@ function frame(real, elapsed = real) {
 	if (replays.active) return;
 	draw(dt, elapsed);
 	if (!fade) replays.record(dt);
-	frames++; since += elapsed;
+	if(stages) { frames++; since += elapsed; intervals.add(elapsed); }
 	if (stages || card.open.length) card.read();
-	if (since > .5) { $('fps').textContent = `${Math.round(frames / since)} fps, ${Math.round(sharp / SHARPEST * 100)}% sharpness` + `, computer ${busy.toFixed(1)} ms` + (card.ext ? Object.entries(card.ms).map(([k, v]) => `, ${k} ${v.toFixed(1)} ms`).join('') : stages ? ', this browser hides card times' : '') + (stages ? ` | ${cardName}` : ''); frames = since = 0; }
+	if (stages && since > .5) {
+		const gpu=card.ext ? Object.entries(card.ms).map(([k,v])=>k+' '+v.toFixed(1)+' ms').join(' · ') : 'GPU timings unavailable';
+		$('fps').textContent=[
+			Math.round(frames/since)+' fps · '+Math.round(sharp/SHARPEST*100)+'% sharpness · CPU '+busy.toFixed(1)+' ms',
+			intervals.summary(),gpu,cardName
+		].join('\n');
+		frames=since=0;
+	}
 }
 steadyShadowMaterials(scene);
 // Work out where everything is once a frame, not once for every camera; and never again for what can't move
@@ -1362,7 +1390,7 @@ function resizeView() {
 	renderer.domElement.style.height = innerHeight + 'px';
 	look.composer.setSize(renderer.domElement.width,renderer.domElement.height);
 }
-document.addEventListener('visibilitychange', () => { previous = undefined; resolution.reset(); });
+document.addEventListener('visibilitychange', () => { previous = undefined; resolution.reset(); intervals.reset(); frames=since=0; });
 renderer.setAnimationLoop(now => {
 	const real = previous === undefined ? 1/60 : (now - previous)/1000;
 	previous = now;

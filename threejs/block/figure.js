@@ -1,3 +1,4 @@
+import { basis, tilt, yawHead, swing } from './motion.js';
 // The body everyone shares: fifteen points joined by bones. A walk, a tumble and getting back up all come down to
 // moving those points, so anyone can go from one to another at any moment without a jump. The skin is stretched over
 // the bones on the graphics card, and each kind of outfit is drawn in one go.
@@ -188,33 +189,26 @@ const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1e-6; v[0] /= l;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export function frameOf(side, up) { const y = unit(up), d = dot(side, y), x = unit([side[0] - y[0] * d, side[1] - y[1] * d, side[2] - y[2] * d]), z = cross(x, y); return [x, y, z]; }
 export const torso = (p) => { const c = [(p[HIL * 3] + p[HIR * 3]) / 2, (p[HIL * 3 + 1] + p[HIR * 3 + 1]) / 2, (p[HIL * 3 + 2] + p[HIR * 3 + 2]) / 2]; return { at: c, up: [p[3] - c[0], p[4] - c[1], p[5] - c[2]] }; };
-// Turns frame R by the smallest turn that takes direction a to b
-function swing(R, a, b) {
-	const v = cross(a, b), c = dot(a, b);
-	if (c < -.9995) return [R[0], R[1].map((n) => -n), R[2].map((n) => -n)];
-	const k = 1 / (1 + c);
-	return R.map((u) => { const d = dot(v, u) * k, w = cross(v, u); return [u[0] * c + w[0] + v[0] * d, u[1] * c + w[1] + v[1] * d, u[2] * c + w[2] + v[2] * d]; });
-}
-const turnY = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a); return [x.map((n, i) => n * c - z[i] * s), y, z.map((n, i) => n * c + x[i] * s)]; };
-const turnX = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a); return [x, y.map((n, i) => n * c + z[i] * s), z.map((n, i) => n * c - y[i] * s)]; };
+// These scratch frames are consumed synchronously by writeBone before reuse.
+const upper=basis(), lower=basis(), upright=tilt(basis(),.06);
 function writeBone(buf, o, b, R, p, i, size) {
 	const v = PIVOT[b], k = o + (INFO + b * 3) * 4, [X, Y, Z] = R;
 	for (let r = 0; r < 3; r++) { const a = X[r] * size, c = Y[r] * size, d = Z[r] * size; buf[k + r * 4] = a; buf[k + r * 4 + 1] = c; buf[k + r * 4 + 2] = d; buf[k + r * 4 + 3] = p[i * 3 + r] - (a * v[0] + c * v[1] + d * v[2]); }
 }
 const mid = new Float64Array(3);
 function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, up = 1 }) {
-	const { at } = torso(p), hips = frameOf(sub(p, HIL, HIR), [p[WAIST * 3] - at[0], p[WAIST * 3 + 1] - at[1], p[WAIST * 3 + 2] - at[2]]), chest = frameOf(sub(p, SHL, SHR), sub(p, NECK, WAIST)), down = chest[1].map((n) => -n);
+	const { at } = torso(p), hips = frameOf(sub(p, HIL, HIR), [p[WAIST * 3] - at[0], p[WAIST * 3 + 1] - at[1], p[WAIST * 3 + 2] - at[2]]), chest = frameOf(sub(p, SHL, SHR), sub(p, NECK, WAIST)), down = chest[1].map((n) => -n), hipDown = hips[1].map((n) => -n);
 	mid.set(at); writeBone(buf, o, B.HIPS, hips, mid, 0, size);
 	mid.set([(p[SHL * 3] + p[SHR * 3]) / 2, (p[SHL * 3 + 1] + p[SHR * 3 + 1]) / 2, (p[SHL * 3 + 2] + p[SHR * 3 + 2]) / 2]); writeBone(buf, o, B.CHEST, chest, mid, 0, size);
-	let h = frameOf(chest[0], sub(p, HEAD, NECK)); if (headYaw) h = turnY(h, headYaw); if (headNod) h = turnX(h, headNod);
+	let h = frameOf(chest[0], sub(p, HEAD, NECK)); if (headYaw) h = yawHead(h, headYaw); if (headNod) h = tilt(h, headNod);
 	writeBone(buf, o, B.HEAD, h, p, NECK, size);
 	for (const s of [0, 1]) {
-		const a = unit(sub(p, ELL + s, SHL + s)), b = unit(sub(p, HAL + s, ELL + s)), A = swing(chest, down, a), F = swing(A, a, b);
+		const a = unit(sub(p, ELL + s, SHL + s)), b = unit(sub(p, HAL + s, ELL + s)), A = swing(chest, down, a, upper), F = swing(A, a, b, lower);
 		writeBone(buf, o, B.UAL + s, A, p, SHL + s, size); writeBone(buf, o, B.FAL + s, F, p, ELL + s, size);
-		const c = unit(sub(p, KNL + s, HIL + s)), d = unit(sub(p, FOL + s, KNL + s)), T = swing(hips, hips[1].map((n) => -n), c), K = swing(T, c, d);
-		writeBone(buf, o, B.THL + s, T, p, HIL + s, size); writeBone(buf, o, B.SHL + s, K, p, KNL + s, size); writeBone(buf, o, B.FTL + s, turnX(K, s ? toeR : toeL), p, FOL + s, size);
+		const c = unit(sub(p, KNL + s, HIL + s)), d = unit(sub(p, FOL + s, KNL + s)), T = swing(hips, hipDown, c, upper), K = swing(T, c, d, lower);
+		writeBone(buf, o, B.THL + s, T, p, HIL + s, size); writeBone(buf, o, B.SHL + s, K, p, KNL + s, size); writeBone(buf, o, B.FTL + s, tilt(K, s ? toeR : toeL), p, FOL + s, size);
 	}
-	writeBone(buf, o, B.HELD, up ? turnX(turnY([[1, 0, 0], [0, 1, 0], [0, 0, 1]], 0), .06) : h, p, HAR, size);
+	writeBone(buf, o, B.HELD, up ? upright : h, p, HAR, size);
 }
 
 // ---- Drawing

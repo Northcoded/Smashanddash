@@ -1,3 +1,5 @@
+import { carSide, WallCells, wallFace } from './contact.js';
+import { easePose } from './motion.js';
 import { patrol, pursuitSpeed } from './patrol.js';
 import { crossing, witness } from './chaos.js';
 import { emit, point } from './events.js';
@@ -20,7 +22,7 @@ const random = () => Object.fromEntries(Object.entries(PALETTE).map(([k, v]) => 
 
 // ---- How they hold themselves
 const P0 = new Float64Array(POINTS * 3);
-const blend = (a, b, k) => { if (k > .001) for (let i = 0; i < 4; i++) a[i] = lerp(a[i], b[i], Math.min(1, k)); };
+const blend = (a, b, k) => { if (k > .001) for (let i = 0; i < b.length; i++) a[i] = lerp(a[i], b[i], Math.min(1, k)); };
 function stance(a) {
 	const w = a.w, t = a.t, S = Math.sin(a.phase), C = Math.cos(a.phase), A = .44 * w.walk + .82 * w.run, still = Math.max(0, 1 - w.walk - w.run), big = a.f.look.girth ?? 0;
 	const leg = (s, c, k) => [A * s + .03 * w.walk + .16 * w.run + still * a.weight * k * .02, .035 + big * .03, .05 + w.walk * (.10 + .85 * Math.max(0, c)) + w.run * (.30 + 1.45 * Math.max(0, c * .85 + .1)) + still * (.03 + .10 * Math.max(0, k * a.weight))];
@@ -29,27 +31,63 @@ function stance(a) {
 	const arms = [arm(S), arm(-S)], [L, R] = arms;
 	blend(R, [.62, .16, 1.95, .28], w.phone); blend(L, [-.18, .26, .62, .42], w.pocket); blend(R, [-.18, .26, .62, .42], w.pocket);
 	blend(L, [-S * .12, .14, .10, 0], w.carry); blend(R, [.50, .14, 1.72, .12], w.brolly);
-	blend(R, [.7 + Math.sin(t * 5.1) * .35, .28, 1.0 + Math.sin(t * 6.7) * .5, .1], w.talk); blend(L, [.4 + Math.sin(t * 4.3) * .25, .24, .9 + Math.sin(t * 5.3) * .4, .1], w.talk * .8);
+	if (w.talk > .001) {
+		blend(R, [.7 + Math.sin(t * 5.1) * .35, .28, 1.0 + Math.sin(t * 6.7) * .5, .1], w.talk);
+		blend(L, [.4 + Math.sin(t * 4.3) * .25, .24, .9 + Math.sin(t * 5.3) * .4, .1], w.talk * .8);
+	}
 	// Screaming, with everything
-	blend(L, [2.65 + Math.sin(t * 19) * .5, .45 + Math.sin(t * 15) * .25, .35, 0], w.panic); blend(R, [2.65 - Math.sin(t * 19) * .5, .45 + Math.cos(t * 15) * .25, .35, 0], w.panic);
+	if (w.panic > .001) {
+		blend(L, [2.65 + Math.sin(t * 19) * .5, .45 + Math.sin(t * 15) * .25, .35, 0], w.panic);
+		blend(R, [2.65 - Math.sin(t * 19) * .5, .45 + Math.cos(t * 15) * .25, .35, 0], w.panic);
+	}
 	// Shaking a fist at you
-	blend(R, [2.1 + Math.sin(t * 15) * .22, .20, .95 + Math.sin(t * 15) * .45, .1], w.fist); blend(L, [-.35, .62, 1.55, .9], w.fist);
+	if (w.fist > .001) {
+		blend(R, [2.1 + Math.sin(t * 15) * .22, .20, .95 + Math.sin(t * 15) * .45, .1], w.fist);
+		blend(L, [-.35, .62, 1.55, .9], w.fist);
+	}
 	// Hot dog, dancing for a living
 	const beat = t * 6.4, D = w.dance;
-	blend(L, [2.3 + Math.sin(beat) * .5, .55, .6 + Math.sin(beat * 2) * .4, 0], D); blend(R, [2.3 - Math.sin(beat) * .5, .55, .6 - Math.sin(beat * 2) * .4, 0], D);
+	if (D > .001) {
+		blend(L, [2.3 + Math.sin(beat) * .5, .55, .6 + Math.sin(beat * 2) * .4, 0], D);
+		blend(R, [2.3 - Math.sin(beat) * .5, .55, .6 - Math.sin(beat * 2) * .4, 0], D);
+	}
 	if (D > .01) { legs[0][2] += D * .5 * Math.max(0, Math.sin(beat)); legs[1][2] += D * .5 * Math.max(0, -Math.sin(beat)); legs[0][0] += D * .25 * Math.max(0, Math.sin(beat)); legs[1][0] += D * .25 * Math.max(0, -Math.sin(beat)); legs[0][1] += D * .1; legs[1][1] += D * .1; }
 	// Showing off. None of this is subtle
-	const wig = Math.sin(t * 26);
-	blend(L, [2.55, .62 + wig * .07, .12 + wig * .16, 0], w.tada); blend(R, [2.55, .62 - wig * .07, .12 - wig * .16, 0], w.tada); blend(legs[0], [.95, .16, 1.5], w.tada); blend(legs[1], [-.06, .10, .04], w.tada);
-	blend(L, [-.40, .66, 1.60, .9], w.cool); blend(R, [2.15 + Math.sin(t * 7) * .22, .42, 1.75 + Math.sin(t * 7 + 1) * .2, .5], w.cool); blend(legs[0], [.34, .20, .12], w.cool); blend(legs[1], [-.02, .05, .04], w.cool);
-	blend(L, [-.9, .85, .15, 0], w.bow); blend(R, [.75, .10, 1.55, 1.1], w.bow); blend(legs[0], [.62, .06, .02], w.bow); blend(legs[1], [.12, .10, .75], w.bow);
+	if (w.tada > .001) {
+		const wig = Math.sin(t * 26);
+		blend(L, [2.55, .62 + wig * .07, .12 + wig * .16, 0], w.tada);
+		blend(R, [2.55, .62 - wig * .07, .12 - wig * .16, 0], w.tada);
+		blend(legs[0], [.95, .16, 1.5], w.tada);
+		blend(legs[1], [-.06, .10, .04], w.tada);
+	}
+	if (w.cool > .001) {
+		blend(L, [-.40, .66, 1.60, .9], w.cool);
+		blend(R, [2.15 + Math.sin(t * 7) * .22, .42, 1.75 + Math.sin(t * 7 + 1) * .2, .5], w.cool);
+		blend(legs[0], [.34, .20, .12], w.cool);
+		blend(legs[1], [-.02, .05, .04], w.cool);
+	}
+	if (w.bow > .001) {
+		blend(L, [-.9, .85, .15, 0], w.bow);
+		blend(R, [.75, .10, 1.55, 1.1], w.bow);
+		blend(legs[0], [.62, .06, .02], w.bow);
+		blend(legs[1], [.12, .10, .75], w.bow);
+	}
 	const j = t * 10.5, J = w.jelly;
-	blend(L, [Math.sin(j * .7) * 1.1, .55 + Math.sin(j) * .5, .8 + Math.sin(j * 1.3) * .8, 0], J); blend(R, [Math.sin(j * .7 + 2) * 1.1, .55 - Math.sin(j) * .5, .8 + Math.sin(j * 1.3 + 2) * .8, 0], J);
-	blend(legs[0], [.45 + Math.sin(j) * .5, .15 + Math.sin(j * .5) * .35, .75 + Math.sin(j) * .7], J); blend(legs[1], [.45 - Math.sin(j) * .5, .15 - Math.sin(j * .5) * .35, .75 - Math.sin(j) * .7], J);
+	if (J > .001) {
+		blend(L, [Math.sin(j * .7) * 1.1, .55 + Math.sin(j) * .5, .8 + Math.sin(j * 1.3) * .8, 0], J);
+		blend(R, [Math.sin(j * .7 + 2) * 1.1, .55 - Math.sin(j) * .5, .8 + Math.sin(j * 1.3 + 2) * .8, 0], J);
+	}
+	if (J > .001) {
+		blend(legs[0], [.45 + Math.sin(j) * .5, .15 + Math.sin(j * .5) * .35, .75 + Math.sin(j) * .7], J);
+		blend(legs[1], [.45 - Math.sin(j) * .5, .15 - Math.sin(j * .5) * .35, .75 - Math.sin(j) * .7], J);
+	}
 	// Walking off as if nothing happened, far too hard
 	const P = w.strut; if (P > .01) { legs[0][0] += P * .75 * Math.max(0, C); legs[1][0] += P * .75 * Math.max(0, -C); legs[0][2] += P * .55 * Math.max(0, C); legs[1][2] += P * .55 * Math.max(0, -C); L[0] -= P * S * .7; R[0] += P * S * .7; L[1] += P * .25; R[1] += P * .25; }
 	const z = w.dizzy, go = Math.min(1, w.walk + w.run);
-	blend(L, [.5 + Math.sin(t * 3.3) * .5, 1.0, .3, 0], z * .9); blend(R, [.5 - Math.sin(t * 3.7) * .5, 1.0, .3, 0], z * .9);
+	if (z > .001) {
+		blend(L, [.5 + Math.sin(t * 3.3) * .5, 1.0, .3, 0], z * .9);
+		blend(R, [.5 - Math.sin(t * 3.7) * .5, 1.0, .3, 0], z * .9);
+	}
 	// Lift the phone from texting height to eye level. Riders grab with both hands.
 	const filming = a.incident?.action === 'film' && !a.scared;
 	if (filming) blend(R, [1.16,.2,.86,.12],w.phone);
@@ -125,7 +163,7 @@ class Person {
 		this.t += dt; this.moodFor -= dt; if (this.moodFor <= 0) this.mood = null;
 		if (this.mode === 'limp') return this._limp(dt, env);
 		if (this.mode === 'rise') return this._rise(dt);
-		const w = this.w, q = this.want; for (const k in w) w[k] += (q[k] - w[k]) * Math.min(1, dt * (k === 'walk' || k === 'run' ? 9 : 7));
+		const w = this.w; easePose(w,this.want,dt);
 		const v = Math.hypot(this.vel.x, this.vel.z); if (!this.balance) this.phase += dt * (v * lerp(4.6, 2.35, Math.min(1, w.run)) / this.size + (w.panic > .5 && v < 1 ? 8 : 0));
 		if (Math.random() < dt * .25) this.weight *= -1;
 	}
@@ -166,12 +204,46 @@ class Person {
 	go(x, z, speed, dt, walls) {
 		const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz), s = Math.min(speed, d / Math.max(dt, .001));
 		if (d > .02) { this.vel.set(dx / d * s, 0, dz / d * s); this.face(Math.atan2(dx, dz), dt); } else this.vel.set(0, 0, 0);
-		this.move(dt, walls); return d;
+		this.move(dt, walls, true); return d;
 	}
 	face(yaw, dt, k = 9) { this.yaw += wrap(yaw - this.yaw) * Math.min(1, dt * k); }
-	move(dt, walls) {
-		const p = this.pos, r = .3; p.addScaledVector(this.vel, dt);
-		if (walls) for (const b of walls) { if (p.x < b.min.x - r || p.x > b.max.x + r || p.z < b.min.z - r || p.z > b.max.z + r) continue; const d = [p.x - b.min.x + r, b.max.x + r - p.x, p.z - b.min.z + r, b.max.z + r - p.z], m = d.indexOf(Math.min(...d)); p[m < 2 ? 'x' : 'z'] += (m % 2 ? 1 : -1) * d[m]; }
+	move(dt, walls, auto = false) {
+		const p=this.pos, x=p.x, z=p.z, r=.3;
+		p.addScaledVector(this.vel,dt);
+		let hard=null, force=4.8;
+		for(const car of this.cast.stationary) {
+			const hit=carSide(p.x,p.z,car,r);
+			if(!hit) continue;
+			p.x+=hit.nx*hit.d;
+			p.z+=hit.nz*hit.d;
+			const speed=(car.vx-this.vel.x)*hit.nx+(car.vz-this.vel.z)*hit.nz;
+			// Runners leaving the far door need to round the bonnet or boot.
+			if(auto && speed>0 && (car.you || speed<=force)) {
+				const along=(p.x-car.x)*hit.nz-(p.z-car.z)*hit.nx;
+				const slide=(along<0?-1:1)*speed*dt*.85;
+				p.x+=hit.nz*slide;
+				p.z-=hit.nx*slide;
+			}
+			if(speed>force && !car.you) { hard=hit; force=speed; }
+		}
+		// Ordinary sidewalk loops also need to respect the current wall list.
+		for(const b of this.cast.cells.at(walls??this.cast.street.walls,p.x,p.z)) {
+			const hit=wallFace(p.x,p.y,p.z,x,p.y,z,b,r);
+			if(!hit) continue;
+			p.x+=hit.nx*hit.d;
+			p.z+=hit.nz*hit.d;
+			const speed=-this.vel.x*hit.nx-this.vel.z*hit.nz;
+			if(speed>force) { hard=hit; force=speed; }
+		}
+		if(hard && !this.cuffed && this.t>(this.lastSlam??-Infinity)+3) {
+			// Carry tangential momentum down the surface as the knees fold.
+			this.lastSlam=this.t;
+			const v={x:this.vel.x*.65+hard.nx*force*.77,y:.4,z:this.vel.z*.65+hard.nz*force*.77};
+			this.stand();
+			if(this.r) this.spill(v);
+			this.flop(v,2.8,'dive');
+			this.cast.tellImpact(this,force);
+		}
 		const g = this.cast.floor(p.x, p.z); p.y += (g - p.y) * Math.min(1, dt * 14);
 	}
 	pace(walk, run) { this.want.walk = walk; this.want.run = run; }
@@ -181,7 +253,7 @@ export class People {
 	// routes: rectangles of pavement to walk round, [x0, z0, x1, z1]. street: { floor, walls, poles, awnings }
 	constructor(scene, routes, count, street) {
 		const n = Math.ceil(count / 3);
-		this.floor = street.floor; this.street = street;
+		this.stationary=[]; this.cells=new WallCells(); this.floor = street.floor; this.street = street;
 		this.figures = new Figures(scene, { jacket: n, coat: n, hoodie: n, hotdog: 1, cop: 4, crew: 4 }, { cop: 0x3f7bff, crew: 0xffb03c });
 		this.groups = this.figures.groups; this.loose = new Loose(scene, street.floor);
 		this.list = []; this.police = []; this.crew = [];
@@ -237,13 +309,13 @@ export class People {
 
 	// Everyone back on their feet and about their business, with their hats on
 	reset() {
-		this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.balance?.reset(); p.recoil = p.scared = p.nerve = 0; p.vel.set(0, 0, 0); p.want.panic = 0; }
-		for (const p of [...this.list, ...this.police, ...this.crew]) { p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
+		this.cells.reset(); this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.balance?.reset(); p.recoil = p.scared = p.nerve = 0; p.vel.set(0, 0, 0); p.want.panic = 0; }
+		for (const p of [...this.list, ...this.police, ...this.crew]) { p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
 	}
 	// Someone leaves a car the quick way. at: their seat. v: how the car was moving
 	throwOut(p, at, v, yaw, style) {
 		p.out = true; p.mode = 'up'; p.mood = null; p.stay = .5; p.falls = 0; for (const k in p.w) p.w[k] = p.want[k] = 0;
-		p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); this.figures.wear(p.f);
+		p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); this.figures.wear(p.f);
 		p.pos.copy(at).setY(at.y - .4); p.yaw = yaw; p.stand(); p.flop(v, 5 + Math.random() * 4, style ?? p.balance?.role.flight ?? pick(['windmill', 'run', 'seat', 'starfish'])); p.vel.set(0, 0, 0);
 		return p;
 	}
@@ -261,6 +333,8 @@ export class People {
 	// tell(what, person, car, force): 'hit', 'dive', 'thud', 'trip', 'aboard'. you: { pos, speed, way(from) } your car
 	update(dt, cars, tell = () => {}, you = null, present = true) {
 		this.cars = cars;
+		this.tellImpact=(p,force)=>tell('thud',p,null,force);
+		this.stationary=cars.filter(c=>c.vx*c.vx+c.vz*c.vz<=6);
 		const env = { around: (x, z) => this.around(x, z), thud: (p, k) => tell('thud', p, null, k), tell }, live = this.everyone, moving = cars.filter((c) => c.vx * c.vx + c.vz * c.vz > 6), wet = shared.uWet.value;
 		for (const p of live) {
 			p.update(dt, env);
@@ -443,7 +517,7 @@ export class People {
 			const rush=p.lunge;
 			q.fist=1;
 			p.vel.set(rush.x*profile.lunge,0,rush.z*profile.lunge);
-			p.move(dt,this.street.walls); p.pace(0,1);
+			p.move(dt,this.street.walls); if(p.mode!=='up') return; p.pace(0,1);
 			if (d<1.25) { p.lunge=null; p.vel.set(0,0,0); }
 			else if ((rush.time-=dt)<=0) {
 				p.lunge=null;
@@ -456,6 +530,7 @@ export class People {
 		}
 		if (d < (you.loan?2.3:2.7)) { q.fist = 1; p.vel.set(0, 0, 0); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), dt, 8); p.pace(0, 0); p.tripIn = 1.2; return; }
 		const to = you.way(p.pos); p.go(to.x, to.z, pursuitSpeed(p.badge,d), dt, this.street.walls); p.pace(0, 1);
+		if(p.mode!=='up') return;
 		// Own feet, mostly
 		p.tripIn = (p.tripIn ?? profile.trip + Math.random() * 2) - dt;
 		if (p.tripIn < 0) { p.tripIn = profile.trip + Math.random()*3; p.stay = .5; p.spill(p.vel); p.flop({ x: p.vel.x * 1.35, y: 2.1, z: p.vel.z * 1.35 }, 2.6, 'dive'); tell('trip', p); }
@@ -495,7 +570,7 @@ export class People {
 			return;
 		}
 		if (you.steer?.(p, dt, this.street.walls)) return;
-		if (d < 2.6 && you.speed < 9) { p.hop = 1; p.jump = p.pos.clone(); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), 1, 1); return; }
+		if (d < 2.95 && you.speed < 9) { p.hop = 1; p.jump = p.pos.clone(); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), 1, 1); return; }
 		const to = you.way(p.pos); p.go(to.x, to.z, 7.6, dt, this.street.walls); p.pace(0, 1.05);
 	}
 }

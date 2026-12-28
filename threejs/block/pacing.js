@@ -59,3 +59,24 @@ export class Reflections {
 		}
 	}
 }
+
+// Measure wall time before any simulation clamp. Only used with the P overlay.
+export class FrameWindow {
+	constructor() {
+		this.times=new Float64Array(180);
+		this.sorted=new Float64Array(180);
+		this.reset();
+	}
+	reset() { this.count=this.cursor=0; }
+	add(seconds) {
+		this.times[this.cursor]=seconds*1000;
+		this.cursor=(this.cursor+1)%this.times.length;
+		this.count=Math.min(this.times.length,this.count+1);
+	}
+	summary() {
+		if(!this.count) return '';
+		this.sorted.set(this.times);
+		const a=this.sorted.subarray(0,this.count).sort();
+		return 'p95 '+a[Math.ceil(.95*a.length)-1].toFixed(1)+' ms · worst '+a[a.length-1].toFixed(1)+' ms';
+	}
+}
