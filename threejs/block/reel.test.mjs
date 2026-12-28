@@ -49,3 +49,15 @@ test('a chain qualifies for a highlight and a single weak hit does not',()=>{
 	advance(r,1);
 	assert.equal(r.clip(true).label,'bin');
 });
+
+test('capture uses the final seconds even if the biggest crash was long ago',()=>{
+	const r=new Reel(make);
+	assert.equal(r.capture(),null);
+	advance(r,1);
+	r.event('old crash',20,pos);
+	advance(r,8);
+	const clip=r.capture();
+	assert.ok(clip.frames[0].time>=r.time-3.2);
+	assert.ok(r.time-clip.frames.at(-1).time<.05);
+	assert.ok(clip.capture && clip.label!=='old crash');
+});

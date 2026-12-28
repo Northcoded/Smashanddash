@@ -60,6 +60,11 @@ export class Reel {
 		this.best = {...this.pending,frames,pinned:new Set(frames)};
 		this.pending = null;
 	}
+	capture() {
+		const frames=this.recent().filter(f=>f.time>=this.time-3.2);
+		if(frames.length<2) return null;
+		return {frames,time:frames.at(-1).time-.52,label:'Boxed in',capture:true};
+	}
 	clip(highlight) {
 		if (highlight) {
 			this.finish();

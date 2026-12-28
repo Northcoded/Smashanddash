@@ -20,13 +20,12 @@
 		@keyframes toast { 0% { opacity: 0; transform: translateY(12px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 		#keys { left: 24px; bottom: 16px; font-size: clamp(10px, 1.23vw, 14px); opacity: .85; }
 		#hud { background: linear-gradient(transparent, #080e15dc); position: fixed; inset: auto 0 0; height: 86px; pointer-events: none; }
-		@media(max-width: 1050px) { #detail { display: none; } }
 		#crew { bottom: 38px; left: 24px; font-size: 15px; white-space: pre; color: #ffda88; } #fps { right: 26px; bottom: 70px; display:none; font-size: 14px; opacity: .75; }
 		#fade { position: fixed; inset: 0; background: #06080d; opacity: 0; pointer-events: none; transition: opacity .55s; display: grid; place-content: center; text-align: center; }
 		#fade.on { opacity: 1; }
 		#cardA { font-size: 54px; } #cardB { font-size: 24px; color: #ffc93c; margin-top: 10px; }
 		#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #06080d; font-size: 24px; z-index: 9; }
-		#keys { display:none } body.controls #keys { display:block } body:not(.controls) #hud { background:none } #crew { background:#111923bd; padding:6px 10px; border-radius:4px } #cash { font-size:28px } #bag { top:52px; font-size:16px } #toast { font-size:clamp(19px,3vw,34px) }
+		#hud { background:none } #crew { background:#111923bd; padding:6px 10px; border-radius:4px } #cash { font-size:28px } #bag { top:52px; font-size:16px } #toast { font-size:clamp(19px,3vw,34px) }
 			.watching #hud,.watching > button { display:none }
 		#replay { position:fixed; inset:auto 0 0; z-index:4; padding:18px 4vw; background:linear-gradient(transparent,#070b14ee 40%); font-size:14px }
 		#replayTitle { color:#ffca44; margin-right:12px }
@@ -34,6 +33,20 @@
 		#replay button { background:#192439; color:#fff; border:1px solid #ffffff40; font:inherit; padding:6px 10px; border-radius:4px; cursor:pointer }
 		#replay button:hover { background:#394961 }
 		#replay .skip { float:right; background:#ffc544; color:#17121a }
+		#pauseOpen { position:fixed; top:14px; left:16px; z-index:2; color:white; background:#0e1421ad; border:1px solid #ffffff44; border-radius:6px; width:38px; height:38px; font:bold 18px Arial; cursor:pointer }
+		#pause { width:min(350px,80vw); color:#fff4df; background:#101723; border:0; border-top:5px solid #ffc944; padding:24px; box-shadow:0 20px 80px #0009 }
+		#pause::backdrop { background:#060916b8; backdrop-filter:blur(4px) }
+		#pause small { color:#ffc944; font:700 12px monospace; letter-spacing:.12em }
+		#pause h1 { margin:6px 0 22px; font-size:40px; font-style:italic }
+		#pause button,#pause summary { display:block; width:100%; padding:14px 16px; margin:6px 0; text-align:left; font:inherit; background:#232e42; color:inherit; border:0; cursor:pointer; box-sizing:border-box }
+		#pause button:hover,#pause summary:hover { background:#354157 }
+		#pause #resume { background:#ffc944; color:#171825 }
+		#pause button span,#pause summary span { float:right; opacity:.7; font:15px monospace }
+		#pause #keys { display:block; padding:8px 16px; font-size:14px; line-height:1.65 }
+		#goal { left:15%; right:15%; top:16px; margin:auto; width:fit-content; max-width:65vw; padding:7px 12px; border-radius:4px; background:#080f1cd9; font-size:clamp(12px,1.6vw,19px) }
+		#crew { white-space:normal; max-width:86vw; font-size:clamp(11px,1.5vw,15px) }
+		#fade { z-index:8 }
+		#damageReport:not(:empty) { border-top:1px solid #ffffff40; margin:22px auto; padding:16px; font:700 clamp(12px,1.7vw,18px) monospace; white-space:pre-wrap }
 	</style>
 	<script type="importmap">
 {
@@ -48,7 +61,16 @@
 	</script>
 </head>
 <body>
-	<button style="position:fixed;bottom:10px;right:14px;background:#10141bb0;color:#ffebc6;border:0;padding:6px 10px;cursor:pointer;z-index:2" onclick="document.body.classList.toggle('controls')">Controls  [C]</button>
+	<button id="pauseOpen" aria-label="Pause game" title="Pause (Esc)">Ⅱ</button>
+	<dialog id="pause" aria-labelledby="pauseTitle">
+		<small>SMASH &amp; DASH  /  COUNTY LINES</small>
+		<h1 id="pauseTitle">PAUSED</h1>
+		<button id="resume" autofocus>Resume <span>Esc</span></button>
+		<details id="guide"><summary>Controls <span>C</span></summary>
+			<div id="keys">WASD / Arrows · Drive or walk<br>Space · Handbrake<br>E / A · Exit, board or rescue<br>G / Y · Send crew<br>Start · Join a seat<br>V · Replay &nbsp; B · Highlights<br>T · Lighting &nbsp; R · Restart<br><span id="detail"></span></div>
+		</details>
+		<button id="facesOpen">Add faces</button>
+	</dialog>
 	<section id="replay" hidden aria-label="Replay controls">
 		<strong id="replayTitle"></strong><span id="moment"></span>
 		<input id="timeline" type="range" aria-label="Replay time" min="0" step="0.01">
@@ -64,10 +86,10 @@
 		<div id="goal"></div>
 		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span></div>
 		<div id="cash"></div><div id="bag"></div><div id="toast"></div>
-		<div id="crew"></div><div id="keys">WASD  Drive / walk • E  Use • G  Send crew • Space  Brake • Start  Join • V  Replay • B  Highlights • T  Light • R  Reset   <span id="detail"></span></div>
+		<div id="crew"></div>
 		<div id="fps"></div>
 	</div>
-	<div id="fade"><div id="cardA"></div><div id="cardB"></div></div>
+	<div id="fade"><div id="cardA"></div><div id="cardB"></div><div id="damageReport"></div></div>
 	<script type="module" src="block.js"></script>
 </body>
 </html>

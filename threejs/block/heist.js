@@ -2,7 +2,7 @@ import { UseWindow } from './feedback.js';
 import { CURB, spots, distance, shopWay } from './layout.js';
 import { emit, point } from './events.js';
 
-export const names = ['DRIVER', 'RED', 'GREEN', 'GOLDIE'];
+export const names = ['SILAS', 'VERN', 'RAFE', 'PERRY'];
 const free = p => p.out && p.mode === 'up' && !p.hop && !p.cuffed;
 const byCar = (p, car) => distance(p.pos, car.pos) < 3.2 && car.speed < 6;
 const note = (type, p) => emit('crew.' + type, { crewId: p.seat, position: point(p.pos) });
@@ -81,6 +81,12 @@ export class Heist {
 			if (!p.use.pending && !cmd.send) continue;
 			if (!p.out && car.speed >= 2.5) continue;
 			if (!p.out) {
+				// Give a stranded driver a deliberate exit after the alarm.
+				if (cmd.send && this.robbing && this.alert && this.state.bag && !this.humansOut.length &&
+					this.crew.some(q=>q.out) && !this.crew.some(q=>q.hop)) {
+					this.leave();
+					break;
+				}
 				if (this.state.phase === 'pickup' && distance(car.pos, CURB) < 4.5 && car.speed < 2.5) {
 					if (cmd.send && !this.controls.commands.includes(null)) {
 						this.hooks.say('FULL CREW • PRESS E OR A TO GET OUT');
@@ -170,7 +176,8 @@ export class Heist {
 				}
 				if (byCar(p, car) && this.hooks.clear(p.pos, car.pos)) this.deposit(p);
 			}
-			if (!players.length && this.state.bag && !this.crew.some(p => p.out && (p.cash || p.target))) this.leave();
+			// Cash can cross the sill before the person carrying it.
+			if (this.state.bag && !this.crew.some(p => p.out)) this.leave();
 			else if (!players.length && !this.crew.some(p => p.out) && !this.state.bag && !this.alert) {
 				this.reset();
 				this.state.phase = 'pickup';
