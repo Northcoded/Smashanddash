@@ -52,6 +52,27 @@ export function street(scene,world,people,effects,props) {
 		return mesh;
 	}
 	const pieces = batch(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial(),MAX);
+	const rubble = batch(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({roughness:.74}),MAX);
+	function scatter(at,v,kind,color) {
+		const [width,height,depth,mass]=({
+			window:[.035,.24,.32,.32], shutter:[.12,.22,1.35,5], brick:[.33,.23,.57,6],
+			post:[.24,.65,.24,7], sign:[.44,.22,1.34,8], shelf:[.32,.18,.21,.8], crate:[.12,.32,.7,2]
+		})[kind];
+		for(let i=0;i<(kind==='brick'?9:5);i++) {
+			if(loose.length===MAX) drop(0);
+			const s=i%3-1, row=Math.floor(i/3);
+			const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+				.setTranslation(at.x,at.y+row*(height+.03),at.z+s*(depth+.04))
+				.setLinvel(v.x*.47+row-1,1.4+row,v.z*.47+s*2)
+				.setAngvel({x:3+s,y:row-3,z:2*s}).setLinearDamping(.38).setAngularDamping(.8));
+			world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2)
+				.setMass(mass).setRestitution(.23).setCollisionGroups(interactionGroups(GROUP.DEBRIS,GROUP.WORLD|GROUP.DEBRIS|GROUP.CAR)),body);
+			loose.push({body,time:14,struck:mass<1,scale:new THREE.Vector3(width,height,depth),color:new THREE.Color(color).multiplyScalar(.78+i%3*.12)});
+		}
+		for(const q of props.list) if(!q.hidden && !q.spent && close(q.center,at,2.6))
+			q.body.setLinvel({x:v.x*.48,y:3,z:v.z*.48},true);
+		people.notice(at);
+	}
 	const spray = batch(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:0xbcecff, transparent:true,opacity:.72,depthWrite:false}),4*56);
 	function drop(i) {
 		world.removeRigidBody(loose[i].body);
@@ -124,7 +145,7 @@ export function street(scene,world,people,effects,props) {
 			}
 		}
 		if (spray.count) spray.instanceMatrix.needsUpdate = true;
-		pieces.count = 0;
+		rubble.count = pieces.count = 0;
 		for (let i=loose.length-1;i>=0;i--) {
 			const q = loose[i], t = q.body.translation();
 			if ((q.time -= dt) <= 0) { drop(i); continue; }
@@ -133,16 +154,33 @@ export function street(scene,world,people,effects,props) {
 				if (p) { knockDown(p,p.vel.x,3.4,p.vel.z); drop(i); continue; }
 			}
 			tmp.position.copy(t);
+			if(q.scale) {
+				if(!q.struck && t.y<1.65 && q.time>13) {
+					const v=q.body.linvel();
+					if(v.x*v.x+v.z*v.z>24) {
+						const person=live.find(p=>eligible(p) && close(p.pos,t,.38+q.scale.x*.5));
+						if(person) { q.struck=true; knockDown(person,v.x*.55,2.7,v.z*.55); }
+					}
+				}
+				tmp.quaternion.copy(q.body.rotation());
+				tmp.scale.copy(q.scale).multiplyScalar(Math.min(1,q.time));
+				tmp.updateMatrix();
+				rubble.setColorAt(rubble.count,q.color);
+				rubble.setMatrixAt(rubble.count++,tmp.matrix);
+				tmp.quaternion.identity();
+				continue;
+			}
 			tmp.scale.setScalar(q.r*Math.min(1,q.time));
 			tmp.updateMatrix();
 			pieces.setColorAt(pieces.count,q.color);
 			pieces.setMatrixAt(pieces.count++,tmp.matrix);
 		}
+		if(rubble.count) rubble.instanceMatrix.needsUpdate=rubble.instanceColor.needsUpdate=true;
 		if (pieces.count) pieces.instanceMatrix.needsUpdate = pieces.instanceColor.needsUpdate = true;
 	}
 	function reset() {
 		while (loose.length) drop(loose.length-1);
-		jets.length = pieces.count = spray.count = 0;
+		jets.length = rubble.count = pieces.count = spray.count = 0;
 	}
-	return {impact,update,reset,replayMeshes:[pieces,spray]};
+	return {impact,update,reset,scatter,replayMeshes:[pieces,spray,rubble]};
 }

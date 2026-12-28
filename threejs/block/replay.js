@@ -26,6 +26,8 @@ export function replay(options) {
 	on('crew.slipped',e=>event('Lost the grip',9,e.position,people.crew[e.crewId]));
 	on('vehicle.crash',e=>event('Hard stop',Math.min(12,e.impactSpeed*.65),e.position));
 	on('street.impact',e=>event('Street demolition',3,e.position));
+	on('building.breached',e=>event('Shortcut',7,e.position));
+	on('building.collapse',e=>event('Sign off',9,e.position));
 	on('store.broken',e=>event('Express checkout',7,e.position));
 	on('police.collision',e=>{
 		const actor=[...people.police,...people.list].find(p=>p.out && p.mode==='limp' && p.pos.distanceToSquared(e.position)<.1);

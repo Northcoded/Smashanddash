@@ -1,5 +1,7 @@
 # Quick Stop
 
+See [Destruction on the block](DESTRUCTION.md) for the new drive-through route, damage thresholds and reset tests.
+
 Serve the repository root over HTTP and open `/threejs/block/`. The game uses the existing CDN import map. Use `?mode=classic` for the previous curb pickup loop or `?q=low` for lighter rendering.
 
 ## One car and four seats
