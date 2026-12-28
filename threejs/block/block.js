@@ -1,3 +1,4 @@
+import { obstructed, queued } from './paths.js';
 import { mechanicalDamage, paneFor } from './destruction.js';
 import { makeGarage } from './garage.js';
 import { patrol, plan, driverFor, steerLoan, findLoan, releaseLoan } from './patrol.js';
@@ -367,7 +368,7 @@ const lanes = [[AX - 5.1, SZ - 5.1, 1], [AX + 5.1, SZ + 5.1, -1], [AX - 1.7, SZ 
 	return { pts, len: P.getLength() };
 });
 const along = (lane, u) => { const { pts, len } = lane, f = ((u / len) % 1 + 1) % 1 * 600, i = Math.floor(f), a = pts[i], b = pts[(i + 1) % 600]; return [a.x + (b.x - a.x) * (f - i), a.z + (b.z - a.z) * (f - i)]; };
-const traffic = [];
+const traffic = [], positions = [];
 for (let i = 0; i < 9; i++) { const lane = lanes[i % 3]; traffic.push({ lane, u: (i / 9 + .06) * lane.len, kind: i % 3 === 1 ? 'sedan' : pick(['wagon', 'coupe', 'sedan']), color: i % 3 === 1 ? 0xc98a12 : pick(PAINTS), pace: 7.5 + R() * 2 }); }
 const fleetList = [...parked, ...traffic], fleet = new Fleet(scene, fleetList), HY = .66;
 function startFleet() {
@@ -468,6 +469,7 @@ K.flush(false);
 if (!classic) setDress(props);
 props.build();
 const chaos = street(scene,world,people,effects,props);
+events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
 const garage = classic ? null : makeGarage(scene,fixed,near);
 if (garage) store.replayParts.push(...garage.parts);
 buildSigns(K.stage, K.signs, K.cutaway);
@@ -695,17 +697,7 @@ const chase = new ChaseCamera(camera, car);
 
 // Is anything built between two points on the ground?
 function blocked(a, b, y = 1, yb = y, grow = 1.4) {
-	const dx = b.x - a.x, dy = yb - y, dz = b.z - a.z;
-	for (const n of near) {
-		// Does the line cross this box, slab by slab?
-		let t0 = 0, t1 = 1;
-		for (const [o, d, lo, hi] of [[a.x, dx, n.min.x - grow, n.max.x + grow], [y, dy, n.min.y, n.max.y], [a.z, dz, n.min.z - grow, n.max.z + grow]]) {
-			if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) t0 = 2; } else { const p = (lo - o) / d, q = (hi - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
-			if (t0 > t1) break;
-		}
-		if (t0 <= t1) return true;
-	}
-	return false;
+	return obstructed(near,a,b,y,yb,grow);
 }
 // The next place to head for to get from p to somewhere, round the block by the shortest way if there's a building between
 function wayTo(p, you, near = 4) {
@@ -854,13 +846,18 @@ function step(dt, present = true) {
 	if (wedged > .55) { wedged = 0; const f = car.forward().multiplyScalar(wheel.up ? 9 : -8); car.body.setLinvel({ x: f.x, y: 0, z: f.z }, true); }
 	for (const u of cops) if (u.on) driveCop(u, dt);
 	// Traffic keeps to its lane until somebody hits it
-	const others = [car, ...cops.filter((u) => u.on).map((u) => u.car)].map((c) => c.group.position);
-	for (const c of traffic) {
+	// One Rapier read per vehicle. Self has zero distance ahead.
+	positions.length=0;
+	for (const c of traffic) positions.push(c.body.translation());
+	positions.push(car.group.position);
+	for (const u of cops) if (u.on) positions.push(u.car.group.position);
+	for (let i=0;i<traffic.length;i++) {
+		const c=traffic[i];
 		if (c.off) continue;
-		const t = c.body.translation(), l = c.body.linvel(), r = c.body.rotation(), yaw = 2 * Math.atan2(r.y, r.w);
+		const t = positions[i], l = c.body.linvel(), r = c.body.rotation(), yaw = 2 * Math.atan2(r.y, r.w);
 		if (c.want && Math.hypot(l.x - c.want.x, l.z - c.want.z) > 3.2) { c.off = true; continue; }
 		const fx = Math.sin(yaw), fz = Math.cos(yaw);
-		const wait = [...others, ...traffic.filter((o) => o !== c).map((o) => o.body.translation())].some((o) => { const rx = o.x - t.x, rz = o.z - t.z, a = rx * fx + rz * fz; return a > 0 && a < 11 && Math.abs(rx * fz - rz * fx) < 2.2; });
+		const wait = queued(t,positions,fx,fz);
 		c.v = (c.v ?? 0) + ((wait ? 0 : c.pace) - (c.v ?? 0)) * Math.min(1, dt * (wait ? 5 : 1.5));
 		c.s += c.v * dt;
 		const [x, z] = along(c.lane, c.s), [ax, az] = along(c.lane, c.s + 2.2), dx = ax - x, dz = az - z, n = Math.hypot(dx, dz) || 1, turn = Math.atan2(dx, dz) - yaw;
@@ -874,6 +871,8 @@ function step(dt, present = true) {
 	props.update(dt);
 	wreckage.update();
 	if (garage && !fade) {
+		store.spans.step(dt,near,chaos);
+		garage.spans.step(dt,near,chaos);
 		strikeBuildings(car,v,'getaway');
 		for(const u of cops) if(u.on) strikeBuildings(u.car,u.entrySpeed,'police');
 	}
@@ -1024,7 +1023,7 @@ const you = {
 		return { at, spin:car.body.angvel().y, velocity:car.body.linvel() };
 	},
 	get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
-const route = (a, b) => shopWay(a, b) ?? wayTo(a, b);
+const route = (a, b) => !blocked(a,b,1,1,.5) ? b : shopWay(a, b) ?? wayTo(a, b);
 const heist = store && new Heist(people.crew, controls, state, {
 	say, route, clear: (a, b) => !blocked(a, b, 1, 1, .1),
 	beam: on => { beam.visible = on; },

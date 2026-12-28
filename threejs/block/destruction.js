@@ -54,11 +54,14 @@ export function paneFor(hit) {
 export function contactHit(item,car,world,velocity) {
 	const p=car.group.position;
 	if (item.damage===1 || item.box.distanceToPoint(p)>3.6) return null;
-	const axis=item.axis==='z' && (p.x<item.box.min.x || p.x>item.box.max.x) &&
-		Math.abs(velocity.x)>Math.abs(velocity.z) ? 'x' : item.axis;
-	const hit=impact(axis===item.axis?item:{...item,axis},velocity,p);
-	if (!hit) return null;
-	let touch=false;
-	world.contactPair(car.collider,item.collider,m=>{ if(m.numSolverContacts()) touch=true; });
-	return touch?hit:null;
+	let hit=null;
+	world.contactPair(car.collider,item.collider,m=>{
+		if(!m.numSolverContacts()) return;
+		const n=m.normal?.();
+		if(n && Math.abs(n.y)>Math.max(Math.abs(n.x),Math.abs(n.z))) return;
+		const axis=n ? (Math.abs(n.x)>=Math.abs(n.z)?'x':'z') : item.axis;
+		const candidate=impact(axis===item.axis?item:{...item,axis},velocity,p);
+		if(candidate && (!hit || candidate.speed>hit.speed)) hit=candidate;
+	});
+	return hit;
 }

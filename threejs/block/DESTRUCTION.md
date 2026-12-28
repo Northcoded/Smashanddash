@@ -70,3 +70,16 @@ through a collapse. Confirm that no additional debris spawns on replay.
   opening wider than the car when debris settles.
 - Keep full floor collapse, loss of steering and persistent engine failure
   out of this pass. They need a recovery path for trapped crews.
+
+## Bearing failures
+
+At Bell Auto Body, each outer post supports one bay. The centre post
+supports both bays on its side. The masonry drops after 0.16 and 0.36
+seconds of simulation time. The street sign follows at 0.56 seconds
+on the west side. A falling lintel tears out any remaining shutter.
+Driving through a shutter alone leaves its supports intact. At Quick Stop,
+the brickwork beside the safe drops a second course after 0.26 seconds.
+
+Run `(await import('./chaos-check.js')).checkCollapse()` on an idle Quick
+Stop page to check the centre impact, event order, debris cap and reset.
+Scrub back across the hit to inspect both bays and the sign separately.
