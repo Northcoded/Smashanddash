@@ -88,7 +88,11 @@ export class DriveSound {
 		const on = (type, cue, strength) => events.addEventListener(type, ({ detail: e }) =>
 			this.hit(cue(e), e.position, strength(e)), { signal: this.controller.signal });
 		on('street.impact', e => e.material, e => clamp(e.speed / 11));
+		on('building.cracked', e=>e.material, ()=>.32);
+		on('building.breached', e=>e.material, ()=>.87);
+		on('building.collapse', ()=>'crash', ()=>1);
 		on('store.broken', e => e.kind, () => .85);
+		on('vehicle.glass', ()=>'glass', ()=>.78);
 		on('vehicle.partLost', e => e.part, () => .77);
 		on('vehicle.crash', () => 'crash', e => clamp(e.impactSpeed/15));
 		on('police.collision', () => 'metal', () => .65);
@@ -150,8 +154,14 @@ export class DriveSound {
 		const load = clamp((rpm-.26)*1.7) * (.48+.52*power);
 		const distance = car.group.position.distanceTo(v.ear);
 		const near = loud / (1 + (distance/22)**2);
-		this.layer('engine', near*(.25-.18*load), (.5+rpm*1.7)*scale);
-		this.layer('load', near*load*.34, (.42+rpm*.94)*scale);
+		const {radiator=0,wheel:rim=0,exhaust=0}=car.damage ?? {};
+		const sputter=1-radiator*.27*Math.max(0,Math.sin(v.ctx.currentTime*17))**5;
+		this.layer('engine', near*(.25-.18*load)*sputter, (.5+rpm*1.7)*scale*(.93+.07*sputter));
+		if(rim>.24 && speed>3 && v.ctx.currentTime>=(this.nextKnock??0)) {
+			this.hit('metal',car.group.position,.34*rim);
+			this.nextKnock=v.ctx.currentTime+Math.max(.15,2.25/speed);
+		}
+		this.layer('load', near*load*(.34+.26*exhaust), (.42+rpm*.94)*scale);
 		this.layer('tyres', near*slip*(wet ? .18 : .24), (.81+.27*slip+.08*clamp(speed/24))*scale);
 		this.layer('road', near*clamp(speed/25)*(wet ? .25 : .16), (.62+.66*clamp(speed/30))*scale);
 		this.layer('city', loud*.078, 1);
@@ -182,7 +192,7 @@ export class DriveSound {
 		this.sources.clear();
 		this.hits.clear();
 		this.last.clear();
-		this.gear = this.duckUntil = this.nextHorn = 0;
+		this.gear = this.duckUntil = this.nextHorn = this.nextKnock = 0;
 	}
 	dispose() { this.clear(); this.controller.abort(); }
 }

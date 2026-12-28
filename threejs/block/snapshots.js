@@ -8,7 +8,7 @@ export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,m
 	const nodes = [], seats = [], parts = new Map();
 	for (const c of cars) {
 		const data=c.body80.userData;
-		nodes.push(c.group,c.lean,...c.wheels);
+		nodes.push(c.group,c.lean,...c.wheels,...Object.values(data.panes));
 		for (const part of [...data.doors,...data.bumpers.values()]) {
 			nodes.push(part);
 			parts.set(part,c.body80);

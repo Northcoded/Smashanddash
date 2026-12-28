@@ -1,0 +1,64 @@
+// Threshold is perpendicular speed in m/s. A shallow scrape shouldn't open a wall.
+export const materials = {
+	window: { threshold: 5, retain: .93, sound: 'glass', color: 0x9adce6 },
+	shelf: { threshold: 4, retain: .91, sound: 'wood', color: 0xc59248 },
+	shutter: { threshold: 7, retain: .84, sound: 'metal', color: 0x678591 },
+	brick: { threshold: 10, retain: .74, sound: 'crash', color: 0xb15033 },
+	crate: { threshold: 4, retain: .94, sound: 'wood', color: 0xb77c45 },
+	post: { threshold: 9, retain: .78, sound: 'metal', color: 0xe79828 }
+};
+
+export function impact(item, velocity, position) {
+	const m = materials[item.kind];
+	const axis = item.axis;
+	const speed = Math.abs(velocity[axis]);
+	if ((position[axis]-item[axis])*velocity[axis] >= 0 || speed < m.threshold*.48) return null;
+	const damage = Math.min(1, (item.damage || 0) + (speed/m.threshold)**2);
+	return { damage, speed, broken: damage >= 1, velocity: { ...velocity, [axis]:velocity[axis]*m.retain } };
+}
+
+export function resolve(item, hit, walls) {
+	item.damage = hit.damage;
+	if (item.cracks) item.cracks.visible = !hit.broken;
+	if (!hit.broken) return;
+	item.part.visible = false;
+	item.collider.setEnabled(false);
+	const i = walls.indexOf(item.box);
+	if (i >= 0) walls.splice(i,1);
+}
+export function restore(items, walls) {
+	for (const item of items) {
+		item.damage = 0;
+		if (item.cracks) item.cracks.visible = false;
+		item.part.visible = true;
+		item.collider.setEnabled(true);
+		if (!walls.includes(item.box)) walls.push(item.box);
+	}
+}
+
+export function mechanicalDamage(car, hit) {
+	if (hit.speed < 6) return;
+	const zone = Math.abs(hit.at.z)>1.8 ? (hit.at.z>0?'radiator':'exhaust') : 'wheel';
+	if(zone==='wheel') { car.side=Math.sign(hit.at.x)||1; car.front=hit.at.z>0; }
+	car[zone] = Math.min(1,(car[zone]||0)+(hit.speed-5)/16);
+	return zone;
+}
+
+export function paneFor(hit) {
+	if(hit.speed<10) return null;
+	if(Math.abs(hit.at.z)>1.8) return hit.at.z>0?'front':'rear';
+	return hit.at.x>0?'right':'left';
+}
+
+// The minor axis is the usual surface normal, but the ends of shelves are solid too.
+export function contactHit(item,car,world,velocity) {
+	const p=car.group.position;
+	if (item.damage===1 || item.box.distanceToPoint(p)>3.6) return null;
+	const axis=item.axis==='z' && (p.x<item.box.min.x || p.x>item.box.max.x) &&
+		Math.abs(velocity.x)>Math.abs(velocity.z) ? 'x' : item.axis;
+	const hit=impact(axis===item.axis?item:{...item,axis},velocity,p);
+	if (!hit) return null;
+	let touch=false;
+	world.contactPair(car.collider,item.collider,m=>{ if(m.numSolverContacts()) touch=true; });
+	return touch?hit:null;
+}

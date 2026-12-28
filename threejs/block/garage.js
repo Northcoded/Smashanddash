@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import { batch } from './store.js';
+import { cv } from './kit.js';
+import { MID } from './layout.js';
+import { strike, cracks } from './breach.js';
+import { restore } from './destruction.js';
+import { emit } from './events.js';
+
+export function makeGarage(scene,fixed,walls) {
+	const roof=new THREE.Group(), base=new THREE.Group(), marquee=new THREE.Group();
+	scene.add(roof,base,marquee);
+	const structure=batch(base), top=batch(roof), sign=batch(marquee);
+	const items=[], parts=[roof,marquee], steel=0x31454b, cream=0xf2dcb0, yellow=0xf6ae34;
+	function panel(kind,x,z,w,h,d) {
+		const box=new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),new THREE.Vector3(x+w/2,h+.15,z+d/2));
+		const collider=fixed(x,.15+h/2,z,w,h,d);
+		walls.push(box);
+		if(kind==='wall') { structure.box(x,.15+h/2,z,w,h,d,0x834938); return; }
+		const part=new THREE.Group(), b=batch(part);
+		scene.add(part);
+		if(kind==='shutter') {
+			b.box(x,1.86,z,w,3.42,d,0x60767b);
+			for(let i=0;i<13;i++) b.box(x,.32+i*.26,z,w+.05,.04,d,steel);
+			for(const y of [.52,.78]) b.box(x,y,z,w+.06,.11,d,yellow);
+			for(let i=-2;i<=2;i++) b.box(x,2.42,z+i,w+.06,.31,.75,0x172c34);
+		} else if(kind==='crate') {
+			b.box(x,.73,z,w,1.16,d,0xab6332);
+			for(const s of [-1,1]) b.box(x,.73,z+s*.48,w+.04,1.2,.08,cream);
+		} else {
+			b.box(x,1.86,z,w,3.42,d,yellow);
+			for(let i=0;i<5;i++) b.box(x,.3+i*.32,z,w+.03,.14,d+.03,steel);
+		}
+		b.finish();
+		const marks=cracks(part,x,z,w,h,d);
+		parts.push(part,marks);
+		items.push({kind,x,z,box,collider,part,cracks:marks,axis:'x'});
+	}
+	for(const side of [-1,1]) {
+		const z=MID+side*3.59;
+		panel('wall',-13.8,MID+side*7.41,21.6,4.5,.36);
+		for(const x of [-24.42,-3.18]) panel('shutter',x,z,.36,3.42,6.60);
+		panel('crate',-13,z+side*1.2,1.15,1.16,1.2);
+		for(const x of [-24.42,-3.18]) panel('post',x,MID+side*7.14,.44,3.42,.36);
+		for(const x of [-19,-10]) {
+			structure.box(x,.175,z,5,.045,2.9,0x414647);
+			for(const edge of [-1,1]) structure.box(x,.21,z+edge*1.35,5,.035,.086,yellow);
+			top.box(x,4.96,z,2,.55,2,steel);
+			for(let i=0;i<6;i++) top.box(x-.8+i*.3,5.25,z,.11,.06,1.7,0x718080);
+		}
+	}
+	for(const x of [-24.42,-3.18]) panel('post',x,MID,.46,3.42,.43);
+	structure.box(-13.8,.15,MID,21.6,.02,14.8,0x6b6560);
+	top.box(-13.8,4.64,MID,21.85,.25,15.2,steel);
+	for(let i=0;i<17;i++) top.box(-13.8,4.8,MID-7.2+i*.9,21.6,.11,.09,0x516467);
+	sign.box(-25,3.77,MID,1.86,.18,15.14,yellow);
+	sign.box(-25.24,4.51,MID,.35,1.48,14.95,steel);
+	const texture=cv(1536,160,(g,w,h)=>{
+		g.fillStyle='#183841'; g.fillRect(0,0,w,h);
+		g.fillStyle='#ffae31'; g.fillRect(0,0,w,9); g.fillRect(0,h-9,w,9);
+		g.fillStyle='#ffebbd'; g.font='italic 900 109px Arial';g.textAlign='center';
+		g.fillText('BELL  ★  AUTO BODY',w/2,118);
+	});
+	const face=new THREE.Mesh(new THREE.PlaneGeometry(14.9,1.45),new THREE.MeshBasicMaterial({map:texture}));
+	face.rotation.y=-Math.PI/2; face.position.set(-25.43,4.5,MID); marquee.add(face);
+	structure.finish(); top.finish(); sign.finish();
+	return {items,parts,
+		update(p,crew){
+			const under=q=>q.x>-28 && q.x<0 && Math.abs(q.z-MID)<9;
+			roof.visible=!under(p) && !crew.some(q=>q.out && under(q.pos));
+		},
+		smash(world,car,v,effects,chaos,actor) {
+			const hit=strike(items,world,car,v,walls,effects,chaos,'Bell Auto Body',actor);
+			if(hit?.kind!=='post'||hit.x>-20||!marquee.visible) return;
+			marquee.visible=false;
+			for(const dz of [-5,0,5]) chaos.scatter(new THREE.Vector3(-25.3,3.9,MID+dz),{x:-3,z:dz},'sign',yellow);
+			emit('building.collapse',{building:'Bell Auto Body',actor,position:{x:-25,y:4,z:MID}});
+		},
+		reset(){restore(items,walls);marquee.visible=roof.visible=true;}
+	};
+}

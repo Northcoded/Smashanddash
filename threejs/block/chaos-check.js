@@ -26,3 +26,27 @@ export function checkChaos(game = window.game) {
 	if (market.hidden || world.bodies.len()!==initial) throw Error('Restart left debris or missing props');
 	return { hits, bodiesAfterReset:initial };
 }
+
+// Drive through the west workshop from the alley. Run only on an idle test page.
+export function checkBreach(game = window.game) {
+	const { garage, events, car, world }=game;
+	if (!garage || game.fading) throw Error('Load Quick Stop and wait for the fade.');
+	game.restart();
+	const count=world.bodies.len(), hits=[];
+	const record=event=>hits.push(event.detail.kind);
+	events.addEventListener('building.breached',record);
+	try {
+		car.place(-.1,-2.85,Math.PI/2);
+		car.body.setLinvel({x:-25,y:0,z:0},true);
+		for(let i=0;i<140;i++) game.step(1/60);
+		if(hits.filter(k=>k==='shutter').length!==2 || car.group.position.x>-24)
+			throw Error('Bay blocked after '+hits.join(', '));
+		if(world.bodies.len()-count>48) throw Error('Debris overflow');
+	} finally {
+		events.removeEventListener('building.breached',record);
+		game.restart();
+	}
+	if(garage.items.some(p=>p.damage || !p.part.visible || !p.collider.isEnabled()) || world.bodies.len()!==count)
+		throw Error('Restart failed to restore workshop');
+	return hits;
+}

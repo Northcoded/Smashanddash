@@ -1,3 +1,5 @@
+import { mechanicalDamage, paneFor } from './destruction.js';
+import { makeGarage } from './garage.js';
 import { patrol, plan, driverFor, steerLoan, findLoan, releaseLoan } from './patrol.js';
 import { Director } from './radio/director.js';
 import { Radio } from './radio/player.js';
@@ -12,7 +14,7 @@ import { detachableParts, contactShadows } from './damage.js';
 // Every drop moves on to a different time of day and weather.
 import { Controls } from './controls.js';
 import { Heist, names } from './heist.js';
-import { CURB, MID, shopWay, distance, inside } from './layout.js';
+import { CURB, MID, shopWay, distance } from './layout.js';
 import { makeStore } from './store.js';
 import { events, emit, point } from './events.js';
 import * as THREE from 'three';
@@ -142,7 +144,7 @@ const IN = AX - H - SW, OUT = AX + H + SW, IZ = SZ - H - SW, OZ = SZ + H + SW;
 	const cut = [-IZ, -22, -6, 9.5, 24, IZ];
 	for (let i = 0; i < 5; i++) {
 		const ends = (i === 0 ? 's' : '') + (i === 4 ? 'n' : '');
-		building(-IN, -3, cut[i] + .1, cut[i + 1] - .1, [3, 2, 4, 2, 3][i], style(), { street: 'w' + ends });
+		if (i!==2 || classic) building(-IN, -3, cut[i] + .1, cut[i + 1] - .1, [3, 2, 4, 2, 3][i], style(), { street: 'w' + ends });
 		if (i !== 2) building(3, IN, cut[i] + .1, cut[i + 1] - .1, [4, 3, 0, 3, 2][i], style(), { street: 'e' + ends });
 	}
 }
@@ -345,7 +347,7 @@ const SPOTS = [[-AX + 8.05, 12], [AX - 8.05, -16], [6, SZ - 8.05], [-9, -SZ + 8.
 const PAINTS = [0x3b2622, 0x23364f, 0x7a6a4c, 0x3c4a3c, 0xa89c84, 0x1d1f24, 0x8a8d90, 0x5a3a22, 0xb08a2a, 0x2f4d52, 0xc9c2b0];
 const parked = [], nearSpot = (x, z) => SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 8.5);
 for (const s of [-1, 1]) for (const e of [-1, 1]) {
-	for (let z = -88; z < 86; z += 6.4) { const x = s * AX + e * 8.05; if (Math.abs(Math.abs(z) - SZ) < H + 8 || nearSpot(x, z) || Math.abs(z) < 11 && s > 0 && e < 0 || R() > .68) continue; parked.push({ x, z: z + R() * .6, yaw: e < 0 ? 0 : Math.PI }); }
+	for (let z = -88; z < 86; z += 6.4) { const x = s * AX + e * 8.05; if ((!classic && s<0 && e>0 && Math.abs(z-MID)<9) || Math.abs(Math.abs(z) - SZ) < H + 8 || nearSpot(x, z) || Math.abs(z) < 11 && s > 0 && e < 0 || R() > .68) continue; parked.push({ x, z: z + R() * .6, yaw: e < 0 ? 0 : Math.PI }); }
 	for (let x = -78; x < 80; x += 6.4) { const z = s * SZ + e * 8.05; if (Math.abs(Math.abs(x) - AX) < H + 8 || nearSpot(x, z) || R() > .68) continue; parked.push({ x: x + R() * .6, z, yaw: e < 0 ? -Math.PI / 2 : Math.PI / 2 }); }
 }
 for (const c of parked) Object.assign(c, { kind: pick(['sedan', 'sedan', 'wagon', 'coupe']), color: pick(PAINTS) });
@@ -466,6 +468,8 @@ K.flush(false);
 if (!classic) setDress(props);
 props.build();
 const chaos = street(scene,world,people,effects,props);
+const garage = classic ? null : makeGarage(scene,fixed,near);
+if (garage) store.replayParts.push(...garage.parts);
 buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
 for (const l of K.lights) {
@@ -600,8 +604,10 @@ function mend(full = true) {
 	freeze = 0;
 	if (full) {
 		store?.reset(near);
+		garage?.reset();
 		props.reset();
 	}
+	car.damage={radiator:0,wheel:0,exhaust:0};
 	car.body80.userData.repair();
 	for (const u of cops) u.car.body80.userData.repair();
 	fleet.repair();
@@ -824,6 +830,13 @@ function tyres(dt) {
 	}
 	for (const [n, u] of cops.entries()) for (const [i, x] of [-.77, .77].entries()) lay(u.car, `c${n}${i}`, x, 1.4, u.on ? THREE.MathUtils.clamp((u.car.lateralSpeed - 2) / 4, 0, 1) : 0);
 }
+const underShop = p=>p.x>0 && p.x<27 && Math.abs(p.z-MID)<8.2;
+function strikeBuildings(c,velocity,actor) {
+	const p=c.group.position;
+	if(Math.abs(p.z-MID)>11 || Math.abs(p.x)>29) return;
+	if(p.x>0) store.smash(world,c,velocity,near,effects,chaos,actor);
+	else garage.smash(world,c,velocity,effects,chaos,actor);
+}
 function step(dt, present = true) {
 	world.timestep = dt;
 	const v = car.body.linvel(), p = car.group.position;
@@ -854,12 +867,16 @@ function step(dt, present = true) {
 		c.want = { x: dx / n * c.v + (x - t.x) * 3, y: 0, z: dz / n * c.v + (z - t.z) * 3 };
 		c.body.setLinvel(c.want, true); c.body.setAngvel({ x: 0, y: Math.atan2(Math.sin(turn), Math.cos(turn)) * 6, z: 0 }, true);
 	}
+	if (garage && !fade) for(const u of cops) if(u.on) u.entrySpeed=u.car.body.linvel();
 	world.step();
 	car.sync(); for (const u of cops) if (u.on) u.car.sync();
 	patrolContact(dt);
 	props.update(dt);
 	wreckage.update();
-	if (!fade) store?.smash(world, car, v, near, effects);
+	if (garage && !fade) {
+		strikeBuildings(car,v,'getaway');
+		for(const u of cops) if(u.on) strikeBuildings(u.car,u.entrySpeed,'police');
+	}
 	for (const c of fleetList) if (!c.body.isSleeping()) {
 		showFleet(c);
 		const q = c.body.rotation(), k = knock(c, c.body, 2 * Math.atan2(q.y, q.w));
@@ -869,6 +886,15 @@ function step(dt, present = true) {
 		const f = c.forward(), k = knock(c, c.body, Math.atan2(f.x, f.z));
 		if (k && !fade) {
 			c.body80.userData.dent(k.at, k.dir, k.deep);
+			if(c===car) mechanicalDamage(car.damage,k);
+			const pane=paneFor(k);
+			if(pane && c.body80.userData.panes[pane].visible) {
+				c.body80.userData.panes[pane].visible=false;
+				const at=c.body80.localToWorld(new V3(Math.sign(k.at.x)*.58,1.22,k.at.z*.46));
+				const incoming=c===car?v:c.body.linvel();
+				effects.bits(at,new V3(incoming.x*.35,2.2,incoming.z*.35),24,0xa7dfef);
+				emit('vehicle.glass',{pane,position:point(at)});
+			}
 			wreckage.hit(c, k, c === car ? v : c.body.linvel());
 			if (c === car && cool <= 0) {
 				freeze = freezeTime(k.speed);
@@ -895,7 +921,14 @@ function step(dt, present = true) {
 	flung -= dt; if (lost > 5.5 && lost < 10.9) nag('nav-hit', .6); navigate(dt);
 	if (flung <= 0 && lost > 10.9 && !wheel.down && !fade && state.phase !== 'loading') { flung = 3; slow = .7; const big = huge(lost), sat = throwCrew(big ? Math.max(14, lost) : lost, before[0], big); if (big) megaCrash(sat[0]); if (sat.length) leak(14, p.clone().setY(1.6), { x: before[0].x * .5, y: 4, z: before[0].z * .5 }); }
 	tyres(dt);
-	smokeT += dt; if (smokeT > .09) { smokeT = 0; for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
+	smokeT += dt; if (smokeT > .09) { smokeT = 0;
+		if(car.damage.radiator>.28) {
+			const at=p.clone().addScaledVector(car.forward(),1.8).setY(1.12);
+			mist.puff(at,{x:v.x*.18,y:1.8,z:v.z*.18},{size:.3,grow:1.35,life:1.1,alpha:.38*car.damage.radiator,bright:1.9,drag:2});
+		}
+		if(car.damage.wheel>.45 && car.horizontalSpeed()>9 && Math.random()<.24)
+			effects.crashSparks(car.body80.localToWorld(new V3(car.damage.side*.86,.17,car.damage.front ? 1.52 : -1.42)));
+		for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
 	if (!fade) {
 		people.update(dt, vehicles(), gossip, you, present || !!freeze);
 		heist?.update(dt, you, people.police);
@@ -1096,6 +1129,10 @@ function draw(dt, elapsed = dt) {
 	const n = look.t.night, p = car.group.position;
 	flair -= dt; camera.fov += (38 + 7 * Math.min(1, car.horizontalSpeed() / 23) ** 2 - (mega > .3 ? 23 : flair > 3.6 ? 10 : 0) - camera.fov) * (1 - Math.exp(-(mega > .3 ? 30 : flair > 3.6 ? 7 : 3) * dt)); camera.updateProjectionMatrix();
 	car.animate(dt, wheel, n > .2 ? n : 0);
+	for (const w of car.wheels) {
+		const bent = Math.sign(w.position.x) === car.damage.side && (w.position.z>0) === car.damage.front;
+		w.rotation.z = bent ? car.damage.wheel * (.13+.085*Math.sin(w.rotation.x)) * car.damage.side : 0;
+	}
 	const braking = (wheel.down && car.forwardSpeed > .5) || wheel.handbrake;
 	car.body80.userData.tail.emissiveIntensity = braking ? 4 : n > .2 ? 1.2 : 0; car.body80.userData.head.emissiveIntensity = n > .2 ? 3 : 0;
 	// Cars ride up a little on the pavement
@@ -1121,7 +1158,8 @@ function draw(dt, elapsed = dt) {
 		beam.children[1].visible = guidance.stalled && distance(p, state.at) > 7;
 	}
 	groundShadows([car, ...cops.filter(c => c.on).map(c => c.car)], people.crewOut, people.floor);
-	const open = !!store && (inside(p) || heist.robbing || people.crewOut.some(q => inside(q.pos)));
+	garage?.update(p,people.crew);
+	const open = !!store && (underShop(p) || heist.robbing || people.crewOut.some(q => underShop(q.pos)));
 	store?.update(open, heist.loot, n, heist, shared.uTime.value, guidance.stalled && state.phase === 'pickup');
 	const outside = people.crewOut.filter(q => q.pos.distanceTo(p) < 34 || heist && controls.commands[q.seat]).map(q => q.pos);
 	if (open) {
@@ -1283,5 +1321,5 @@ renderer.setAnimationLoop(now => {
 	busy += (performance.now()-start-busy)*.05;
 });
 const faces = new Faces((...a) => people.photos(...a), (on) => { window.game.paused = on; if (on) controls.clear(); });
-window.game = { dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();
