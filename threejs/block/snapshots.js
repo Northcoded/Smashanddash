@@ -49,8 +49,9 @@ export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,m
 		for (const m of dynamic) {
 			a[k++]=m.count;
 			if (m.count) {
-				a.set(m.instanceMatrix.array,k);
-				if (m.instanceColor) a.set(m.instanceColor.array,k+m.instanceMatrix.array.length);
+				// Keep fixed offsets for seeking, but skip unused particle slots.
+				a.set(m.instanceMatrix.array.subarray(0,m.count*16),k);
+				if (m.instanceColor) a.set(m.instanceColor.array.subarray(0,m.count*3),k+m.instanceMatrix.array.length);
 			}
 			k+=m.instanceMatrix.count*19;
 		}
@@ -101,7 +102,7 @@ export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,m
 			m.count=a[k++];
 			if (m.count) for (const attr of [m.instanceMatrix,m.instanceColor]) if (attr) {
 				const j=attr===m.instanceMatrix?k:k+m.instanceMatrix.array.length;
-				attr.array.set(a.subarray(j,j+attr.array.length));
+				attr.array.set(a.subarray(j,j+m.count*attr.itemSize));
 				attr.needsUpdate=true;
 			}
 			k+=m.instanceMatrix.count*19;

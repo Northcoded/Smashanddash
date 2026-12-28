@@ -1,3 +1,4 @@
+import { carHeight, wallFace } from './contact.js';
 // A body with nobody in charge of it. The fifteen points fly, fall and drag each other about, kept apart by the
 // bones between them, and bounce off the road, walls, lamp posts, awnings and every car on the street.
 import { POINTS, REST, HEAD, NECK, SHL, SHR, ELL, ELR, HAL, HAR, HIL, HIR, KNL, KNR, FOL, FOR, WAIST, pose, torso, frameOf } from './figure.js';
@@ -30,6 +31,7 @@ export class Doll {
 		this.p = p; this.size = size; this.style = style; this.t = Math.random() * 6; this.v = new Float64Array(POINTS * 3); this.old = new Float64Array(POINTS * 3);
 		const c = torso(p).at; c[1] += .3 * size;
 		for (let i = 0; i < POINTS; i++) { const o = i * 3, x = p[o] - c[0], y = p[o + 1] - c[1], z = p[o + 2] - c[2]; this.v[o] = v.x + spin.y * z - spin.z * y; this.v[o + 1] = v.y + spin.z * x - spin.x * z; this.v[o + 2] = v.z + spin.x * y - spin.y * x; }
+		this.origin=new Float64Array(p.length);
 		this.hit = Array.from({ length: POINTS }, () => null);
 		this.fight = 1;      // how hard they're still flailing
 		this.still = 0; this.air = 0; this.landed = 0; this.age = 0; this.thud = 0;
@@ -39,13 +41,22 @@ export class Doll {
 
 	// world: { floor(x, z), walls: [boxes near here], poles: [{x, z}], cars: [...], awnings: [...], slip }
 	update(dt, world) {
-		this.roadContact = false; this.bracing = false; this.age += dt; this.t += dt; this.thud = 0;
+		this.support=null; this.roadContact = false; this.bracing = false; this.age += dt; this.t += dt; this.thud = 0;
 		const n = Math.max(1, Math.ceil(dt / .0095));
 		for (let i = 0; i < n; i++) this._step(dt / n, world);
 		const touching = !this.grip && this.hit.some((h, i) => h && (i < 4 || i === HIL || i === HIR || i === WAIST));
 		if (touching) { this.landed += dt; this.air = 0; } else this.air += dt;
 		this.fight = touching ? Math.max(0, this.fight - dt * 7) : Math.min(this.landed > .4 ? .35 : 1, this.fight + dt * 2);
-		this.still = this.speed < .55 && touching ? this.still + dt : 0;
+		// Slide off a bonnet before returning to the street-level walk cycle.
+		if(this.support && !this.grip && this.speed<1.2 && this.landed>.2) {
+			const c=this.support, x=this.p[HIL*3]-c.x, z=this.p[HIL*3+2]-c.z;
+			const dv=(x*c.fz-z*c.fx<0?-1:1)*dt*6;
+			for(let j=0;j<this.v.length;j+=3) {
+				this.v[j]+=dv*c.fz;
+				this.v[j+2]-=dv*c.fx;
+			}
+		}
+		this.still = !this.support && this.speed < .55 && touching ? this.still + dt : 0;
 	}
 
 	_step(h, world) {
@@ -54,6 +65,7 @@ export class Doll {
 		if (this.role && !this.grip) this._balance(h, world);
 		if (this.reach > 0) this._plead(h);
 		if (this.grip) this._wind(h);
+		this.origin.set(p);
 		const drag = Math.exp(-.12 * h);
 		for (let i = 0; i < POINTS; i++) { const o = i * 3; v[o + 1] -= GRAVITY * h; old[o] = p[o]; old[o + 1] = p[o + 1]; old[o + 2] = p[o + 2]; for (let k = 0; k < 3; k++) { v[o + k] *= drag; p[o + k] += v[o + k] * h; } this.hit[i] = null; }
 		for (let k = 0; k < 6; k++) {
@@ -190,10 +202,9 @@ export class Doll {
 		if (big && p[o + 1] < g) this.roadContact = true;
 		if (p[o + 1] < g) this._touch(i, 0, 1, 0, g - p[o + 1], 0, 0, 0, big ? (this.landed < .12 ? .62 : .3) : .25, world.slip, big && this.landed < .05 ? 3.2 : 0);
 		for (const b of world.walls) {
-			const x0 = b.min.x - r, x1 = b.max.x + r, z0 = b.min.z - r, z1 = b.max.z + r, y1 = b.max.y + r, x = p[o], y = p[o + 1], z = p[o + 2];
-			if (x < x0 || x > x1 || z < z0 || z > z1 || y > y1) continue;
-			const d = [x - x0, x1 - x, z - z0, z1 - z, y1 - y], m = d.indexOf(Math.min(...d));
-			this._touch(i, m === 0 ? -1 : m === 1 ? 1 : 0, m === 4 ? 1 : 0, m === 2 ? -1 : m === 3 ? 1 : 0, d[m], 0, 0, 0, .3, .35);
+			const from=this.origin;
+			const hit=wallFace(p[o],p[o+1],p[o+2],from[o],from[o+1],from[o+2],b,r);
+			if(hit) this._touch(i,hit.nx,hit.ny,hit.nz,hit.d,0,0,0,.12,.23);
 		}
 		for (const q of world.poles) {
 			const x = p[o] - q.x, z = p[o + 2] - q.z, d = Math.hypot(x, z), R = r + .11;
@@ -212,12 +223,25 @@ export class Doll {
 			const a = x * c.fx + z * c.fz, s = x * c.fz - z * c.fx, da = c.half + r - Math.abs(a), ds = .90 + r - Math.abs(s);
 			if (da < 0 || ds < 0) continue;
 			// Bonnet, roof or boot
-			const cab = Math.abs(a + .15) < 1.05, top = (cab ? 1.42 : .98) + r + (c.y ?? 0), dy = top - p[o + 1];
+			const top=carHeight(c,a)+r+.035, dy = top - p[o + 1];
 			if (dy < 0) continue;
 			const vx = c.vx + c.spin * z, vz = c.vz - c.spin * x;
-			if (dy < Math.min(da, ds) * 1.4 + .12) this._touch(i, 0, 1, 0, Math.min(dy, .25), vx, 0, vz, .25, .22);
-			else if (da < ds) { const k = Math.sign(a); this._touch(i, c.fx * k, .15, c.fz * k, Math.min(da, .3), vx, 0, vz, .3, .2); }
-			else { const k = Math.sign(s); this._touch(i, c.fz * k, .1, -c.fx * k, Math.min(ds, .3), vx, 0, vz, .3, .2); }
+			// A side strike must not lift a deeply embedded point onto the roof.
+			const ox=this.origin[o]-c.x, oz=this.origin[o+2]-c.z;
+			const fromSide=Math.abs(ox*c.fz-oz*c.fx)>=.90+r-.001;
+			const fromEnd=Math.abs(ox*c.fx+oz*c.fz)>=c.half+r-.001;
+			if (this.origin[o+1]>=top-.025 || (!fromSide && !fromEnd && dy<Math.min(da,ds)+.045)) {
+				this._touch(i, 0, 1, 0, dy, vx, 0, vz, .10, .18);
+				if(big && !this.grip) this.support=c;
+			}
+			else if (fromEnd || (!fromSide && da<ds)) {
+				const k=Math.sign(a)||1;
+				this._touch(i,c.fx*k,0,c.fz*k,da,vx,0,vz,.12,.27);
+			}
+			else {
+				const k=Math.sign(s)||1;
+				this._touch(i,c.fz*k,0,-c.fx*k,ds,vx,0,vz,.12,.27);
+			}
 		}
 	}
 }

@@ -27,7 +27,7 @@ Follow the loading-bay paint to Quick Stop. The roof lifts when the crew goes in
 
 Boarding accepts a press up to 120 ms early and gives you 100 ms grace after leaving reach. You must still be close, moving slowly enough and have a clear path. Hard crashes freeze play briefly. The getaway and cruisers get repaired after a drop. In Quick Stop, broken shop glass, damaged shelves, toppled lamps and street wreckage carry into the next job. A bust or restart restores the block. Classic resets its street after each delivery.
 
-The default view targets 60 FPS with a 1080p pixel budget. Wet pavement keeps its reflections, refreshed up to 30 times per second. Resolution drops in steps when the browser repeatedly misses frames, then recovers slowly. Press P to see timing and resolution. The low preset caps the image at a 720p pixel budget.
+The default view targets 60 FPS with a 1080p pixel budget. Wet pavement keeps its reflections, refreshed up to 30 times per second. Resolution drops in steps when the browser repeatedly misses frames, then recovers slowly. Press P to see timing and resolution. The overlay also shows the 95th percentile and worst gameplay frame intervals over the last 180 samples. At 60 FPS the target interval is 16.7 ms. Toggle P off and back on to start a fresh capture. The low preset caps the image at a 720p pixel budget.
 
 High detail (H) enables live car reflections, extra shadows, bounced light and near-field parallax on brick using an estimate from the existing scans. Open with `?q=high` for the larger shadow maps and 1440p pixel budget as well. Normal and low detail retain the masonry trim and texture contrast. Keep the route legible through lighting, layout and animation first. Use explicit prompts for requested help, stalled progress or urgent danger.
 
@@ -46,6 +46,8 @@ The driver braces harder than the passengers. A side hit can bend a wheel, loose
 One cruiser follows while the other aims ahead when the route is clear. Officers sprinting into each other can both go down. Nearby witnesses scatter, look closer or raise their phones. The phone pose is an animation and never records video.
 
 To replay the test in the browser console, run `(await import('./chaos-check.js')).checkChaos()` on a fresh Quick Stop page. It resets the run, drives through the market, checks the impact events and verifies that restarting removes temporary physics bodies.
+
+Run `(await import("./contact-check.js")).checkContacts()` in the browser console to test a thin wall, a side strike and two wagon landings in isolation. Each case checks for finite poses and a settled landing after five simulated seconds.
 
 ### Gameplay events
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Reflections, pixelRatio, Resolution, frameTime } from './pacing.js';
+import { FrameWindow, Reflections, pixelRatio, Resolution, frameTime } from './pacing.js';
 
 function play(r, seconds, hz) {
 	let changes = 0;
@@ -66,4 +66,17 @@ test('high detail keeps refreshing both reflections at 30 fps', () => {
 	const captures = new Reflections();
 	const frames = Array.from({length:30},()=>captures.next(1/30,true,true));
 	assert.ok(frames.includes('road') && frames.includes('car'));
+});
+
+test('frame overlay keeps real stalls and expires them after 180 samples',()=>{
+	const f=new FrameWindow();
+	f.add(.35);
+	for(let i=0;i<179;i++) f.add(.016);
+	assert.equal(f.summary(),'p95 16.0 ms · worst 350.0 ms');
+	f.add(.018);
+	assert.equal(f.summary(),'p95 16.0 ms · worst 18.0 ms');
+	f.reset();
+	assert.equal(f.summary(),'');
+	f.add(.008);
+	assert.equal(f.summary(),'p95 8.0 ms · worst 8.0 ms');
 });
