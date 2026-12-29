@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {WallCells,wallFace,carSide,carHeight} from './contact.js';
+import {WallCells,wallFace,carSide,carHeight,roundCar} from './contact.js';
 
 const wall={min:{x:0,z:0},max:{x:.08,z:1,y:3}};
 test('fast crossings resolve on the incoming side even from resting contact',()=>{
@@ -43,4 +43,22 @@ test('vehicle profile follows glass and deck at the actual ride height',()=>{
 	assert.equal(carHeight(c,1),1.02);
 	assert.ok(Math.abs(carHeight(c,-2.4)-1.07)<1e-8);
 	assert.ok(Math.abs(carHeight(c,.485)-1.29)<1e-8);
+});
+
+test('people find their way round a stopped car from any side', () => {
+	for (const yaw of [0, .7, Math.PI/2, 2.6, Math.PI]) {
+		const c = {x:3,z:-2,fx:Math.sin(yaw),fz:Math.cos(yaw),half:2.3};
+		for (let i=0;i<24;i++) for (let j=0;j<24;j++) {
+			const at = k => ({x:c.x+Math.cos(k*Math.PI/12)*5,z:c.z+Math.sin(k*Math.PI/12)*5});
+			const p = at(i), goal = at(j);
+			let steps = 0;
+			for (;steps<400 && Math.hypot(goal.x-p.x,goal.z-p.z)>.15;steps++) {
+				const to = roundCar(p,goal,c,.3), d = Math.hypot(to.x-p.x,to.z-p.z), s = Math.min(.12,d);
+				p.x += (to.x-p.x)/d*s; p.z += (to.z-p.z)/d*s;
+				const hit = carSide(p.x,p.z,c,.3);
+				if (hit) { p.x += hit.nx*hit.d; p.z += hit.nz*hit.d; }
+			}
+			assert.ok(steps<220, `yaw ${yaw} from ${i} to ${j} took ${steps}`);
+		}
+	}
 });

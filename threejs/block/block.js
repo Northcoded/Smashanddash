@@ -805,7 +805,8 @@ function driveCop(u, dt) {
 	const lead=you.clone().addScaledVector(headingCar, move.forward);
 	lead.x+=headingCar.z*move.lateral;
 	lead.z-=headingCar.x*move.lateral;
-	const target=blocked(you,lead,1,1,.5) ? you : lead;
+	// Nothing to head off when you're parked: come and get you
+	const target=car.horizontalSpeed()<2 || blocked(you,lead,1,1,.5) ? you : lead;
 	u.tactic=move.tactic;
 	if (!recovery && !u.blockedOnce && move.tactic==='block' && target===lead && ahead<22 && Math.abs(side)<2.7) {
 		u.blockedOnce=true;
@@ -824,7 +825,7 @@ function driveCop(u, dt) {
 	const want = to.sub(p).setY(0), dist = want.length(); want.normalize();
 	const turn = f.x * want.z - f.z * want.x, face = f.dot(want), cmd = { up: true, left: turn < -.08, right: turn > .08, down: false, handbrake: false };
 	if (face < .75 && c.horizontalSpeed() > patrol[u.driver].brake) { cmd.up = false; cmd.down = true; }
-	if (!rush && dist < 7 && car.horizontalSpeed() < 2) { cmd.up = false; cmd.down = c.forwardSpeed > 1; }
+	if (!rush && p.distanceTo(you) < 7 && car.horizontalSpeed() < 2) { cmd.up = false; cmd.down = c.forwardSpeed > 1; }
 	u.stuck = c.horizontalSpeed() < 1.2 && cmd.up ? u.stuck + dt : 0;
 	if (u.stuck > .8) { u.back = .9; u.stuck = 0; }
 	if (u.back > 0) { u.back -= dt; Object.assign(cmd, { up: false, down: true, left: cmd.right, right: cmd.left }); }
@@ -903,6 +904,8 @@ function step(dt, present = true) {
 	for (const c of traffic) positions.push(c.body.translation());
 	positions.push(car.group.position);
 	for (const u of cops) if (u.on) positions.push(u.car.group.position);
+	// Drivers hold back from a robbery, in every lane, rather than crawling through the middle of it
+	if (heist?.robbing) { const p = car.group.position; for (let x = AX - H + 1.5; x < AX + H; x += 3) positions.push({ x, z: p.z }); }
 	for (let i=0;i<traffic.length;i++) {
 		const c=traffic[i];
 		if (c.off) continue;
@@ -1090,9 +1093,11 @@ const heist = store && new Heist(people.crew, controls, state, {
 	bust: () => busted('THE WHOLE CREW GOT PINCHED'),
 	exit: q => {
 		car.body80.userData.seat(q.seat, false);
-		const f = car.forward(), side = q.seat % 2 ? 1.65 : -1.65;
-		q.pos.copy(you.pos).addScaledVector(f, q.seat < 2 ? .88 : -.88);
-		q.pos.x += f.z * side; q.pos.z -= f.x * side;
+		const f = car.forward(), door = side => { q.pos.copy(you.pos).addScaledVector(f, q.seat < 2 ? .88 : -.88); q.pos.x += f.z * side; q.pos.z -= f.x * side; };
+		const side = q.seat % 2 ? 1.65 : -1.65;
+		// Nobody opens a door into a passing car. Climb across and use the other one
+		const room = s => { door(s); return Math.min(9, ...vehicles().filter(c => !c.you && Math.hypot(c.vx, c.vz) > 1.5).map(c => Math.hypot(c.x - q.pos.x, c.z - q.pos.z))); };
+		door(room(side) >= room(-side) ? side : -side);
 		q.pos.y = people.floor(q.pos.x, q.pos.z);
 		q.want.panic = 0;
 	}

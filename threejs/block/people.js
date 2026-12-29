@@ -1,4 +1,4 @@
-import { carSide, WallCells, wallFace } from './contact.js';
+import { carSide, WallCells, wallFace, roundCar } from './contact.js';
 import { easePose } from './motion.js';
 import { patrol, pursuitSpeed } from './patrol.js';
 import { crossing, witness } from './chaos.js';
@@ -202,6 +202,10 @@ class Person {
 
 	// Heads for a spot at a speed, turning to face it. Returns how far is left.
 	go(x, z, speed, dt, walls) {
+		// Whichever stopped car is nearest and in the way
+		let way = null, near = 6;
+		for (const car of this.cast.stationary) { const e = Math.hypot(car.x - this.pos.x, car.z - this.pos.z); if (e > near) continue; const to = { x, z }, k = roundCar(this.pos, to, car, .3, (a, b) => !this.cast.stationary.some((o) => o !== car && carSide(a, b, o, .32))); if (k !== to) { near = e; way = k; } }
+		if (way) ({ x, z } = way);
 		const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz), s = Math.min(speed, d / Math.max(dt, .001));
 		if (d > .02) { this.vel.set(dx / d * s, 0, dz / d * s); this.face(Math.atan2(dx, dz), dt); } else this.vel.set(0, 0, 0);
 		this.move(dt, walls, true); return d;
@@ -210,6 +214,13 @@ class Person {
 	move(dt, walls, auto = false) {
 		const p=this.pos, x=p.x, z=p.z, r=.3;
 		p.addScaledVector(this.vel,dt);
+		// A robbery must never hang on one person wedged in a corner. No headway for two seconds: squeeze through
+		if(auto && this.kind==='crew') {
+			const a=this.anchor;
+			if(!a || this.t-a.t>4) this.anchor={x:p.x,z:p.z,t:this.t};
+			else if(this.t-a.t>2) { if(Math.hypot(p.x-a.x,p.z-a.z)<.9) this.squeeze=1.1; this.anchor=null; }
+			if((this.squeeze=(this.squeeze??0)-dt)>0) { p.y+=(this.cast.floor(p.x,p.z)-p.y)*Math.min(1,dt*14); return; }
+		}
 		let hard=null, force=4.8;
 		for(const car of this.cast.stationary) {
 			const hit=carSide(p.x,p.z,car,r);
@@ -218,13 +229,14 @@ class Person {
 			p.z+=hit.nz*hit.d;
 			const speed=(car.vx-this.vel.x)*hit.nx+(car.vz-this.vel.z)*hit.nz;
 			// Runners leaving the far door need to round the bonnet or boot.
-			if(auto && speed>0 && (car.you || speed<=force)) {
+			if(auto && speed>0 && (car.you || speed<=force || this.kind==='crew')) {
 				const along=(p.x-car.x)*hit.nz-(p.z-car.z)*hit.nx;
 				const slide=(along<0?-1:1)*speed*dt*.85;
 				p.x+=hit.nz*slide;
 				p.z-=hit.nx*slide;
 			}
-			if(speed>force && !car.you) { hard=hit; force=speed; }
+			// Running for the money they squeeze past a bumper, and only once in a while run into it
+			if(speed>force && !car.you && !(this.kind==='crew' && auto && this.t<(this.bumped??-Infinity)+20)) { hard=hit; force=speed; this.bumped=this.t; }
 		}
 		// Ordinary sidewalk loops also need to respect the current wall list.
 		for(const b of this.cast.cells.at(walls??this.cast.street.walls,p.x,p.z)) {

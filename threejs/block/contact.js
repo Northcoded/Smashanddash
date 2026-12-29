@@ -57,3 +57,37 @@ export function carHeight(c,a) {
 	const amount=Math.min(1,Math.max(0,(a-m.roof[i])/(m.base[i]-m.roof[i])));
 	return (c.y??0)+m.H+((front?m.hood:m.deck)-m.H)*amount;
 }
+
+// The way round a stopped car. Pushing somebody along its side isn't enough: walking diagonally into
+// the far door, the push and the pull cancel out and they hover there for good. Returns where to head first.
+// open(x,z) says whether a corner can be stood on: another car's bumper may be in the way.
+export function roundCar(from,to,c,r,open=()=>true) {
+	const L=c.half+r, W=.92+r, frame=p=>[(p.x-c.x)*c.fx+(p.z-c.z)*c.fz,(p.x-c.x)*c.fz-(p.z-c.z)*c.fx];
+	const cuts=(p,q)=>{
+		let low=0,high=1;
+		for(const [i,size] of [[0,L-.08],[1,W-.08]]) {
+			const d=q[i]-p[i];
+			if(Math.abs(d)<1e-9) { if(Math.abs(p[i])>=size) return false; continue; }
+			const u=(-size-p[i])/d,v=(size-p[i])/d;
+			low=Math.max(low,Math.min(u,v)); high=Math.min(high,Math.max(u,v));
+		}
+		return low<high;
+	};
+	const a=frame(from),b=frame(to);
+	if(!cuts(a,b)) return to;
+	const corners=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j])=>[i*(L+.12),j*(W+.12)]), far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+	const shut=corners.map(k=>!open(c.x+k[0]*c.fx+k[1]*c.fz,c.z+k[0]*c.fz-k[1]*c.fx));
+	let best=null,least=Infinity;
+	for(let i=0;i<4;i++) {
+		const k=corners[i];
+		if(shut[i] || cuts(a,k)) continue;
+		// Straight on from this corner, or by way of one of its neighbours
+		for(const n of [null,(i+1)%4,(i+3)%4]) {
+			const via=n===null ? null : corners[n];
+			if(n!==null && shut[n] || cuts(via ?? k,b)) continue;
+			const length=far(a,k)+(via ? far(k,via)+far(via,b) : far(k,b));
+			if(length<least) { least=length; best=k; }
+		}
+	}
+	return best ? {x:c.x+best[0]*c.fx+best[1]*c.fz,z:c.z+best[0]*c.fz-best[1]*c.fx} : to;
+}
