@@ -8,6 +8,7 @@
 		html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0d14; color: #f2ede2; font: 700 18px "Arial Narrow", "Roboto Condensed", Arial, sans-serif; letter-spacing: .04em; }
 		canvas { display: block; }
 		#hud > * { position: fixed; pointer-events: none; text-shadow: 0 2px 6px #000b; }
+		#spree { top:92px; right:26px; color:#ffe1a0; font:700 13px system-ui; letter-spacing:.06em; background:#121b23de; padding:5px 9px; border-radius:3px } #spree:empty {display:none}
 		#cash { top: 18px; right: 26px; font-size: 40px; color: #8fe39a; }
 		#bag { top: 64px; right: 28px; font-size: 20px; color: #ffc93c; }
 		#goal { top: 20px; left: 0; right: 0; text-align: center; font-size: clamp(14px, 2vw, 24px); }
@@ -85,7 +86,7 @@
 	<div id="hud">
 		<div id="goal"></div>
 		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span></div>
-		<div id="cash"></div><div id="bag"></div><div id="toast"></div>
+		<div id="spree"></div><div id="cash"></div><div id="bag"></div><div id="toast"></div>
 		<div id="crew"></div>
 		<div id="fps"></div>
 	</div>

@@ -1,3 +1,6 @@
+import {response} from './response.js';
+import {premises} from './premises.js';
+import {jobs,nextJob,heatFor} from './spree.js';
 import { obstructed, queued } from './paths.js';
 import { mechanicalDamage, paneFor } from './destruction.js';
 import { makeGarage } from './garage.js';
@@ -15,7 +18,7 @@ import { detachableParts, contactShadows } from './damage.js';
 // Every drop moves on to a different time of day and weather.
 import { Controls } from './controls.js';
 import { Heist, names } from './heist.js';
-import { CURB, MID, shopWay, distance, spots } from './layout.js';
+import { CURB, MID, distance } from './layout.js';
 import { makeStore } from './store.js';
 import { events, emit, point } from './events.js';
 import * as THREE from 'three';
@@ -154,8 +157,8 @@ const IN = AX - H - SW, OUT = AX + H + SW, IZ = SZ - H - SW, OZ = SZ + H + SW;
 // Outside the loop
 for (const s of [-1, 1]) {
 	const cz = [-IZ, -21, -5, 12, 25, IZ], cx = [-IN, -8, 9, IN], near = s > 0 ? 'w' : 'e', nz = s > 0 ? 's' : 'n';
-	for (let i = 0; i < 5; i++) building(...(s > 0 ? [OUT, OUT + 17] : [-OUT - 17, -OUT]), cz[i] + .1, cz[i + 1] - .1, 2 + (i * 3 + (s > 0)) % 3, style(), { street: near + (i === 0 ? 's' : '') + (i === 4 ? 'n' : '') });
-	for (let i = 0; i < 3; i++) building(cx[i] + .1, cx[i + 1] - .1, ...(s > 0 ? [OZ, OZ + 16] : [-OZ - 16, -OZ]), 2 + (i + (s > 0)) % 3, style(), { street: nz + (i === 0 ? 'w' : '') + (i === 2 ? 'e' : '') });
+	for (let i = 0; i < 5; i++) if(classic || s>0 || i!==2) building(...(s > 0 ? [OUT, OUT + 17] : [-OUT - 17, -OUT]), cz[i] + .1, cz[i + 1] - .1, 2 + (i * 3 + (s > 0)) % 3, style(), { street: near + (i === 0 ? 's' : '') + (i === 4 ? 'n' : '') });
+	for (let i = 0; i < 3; i++) if(classic || i!==1) building(cx[i] + .1, cx[i + 1] - .1, ...(s > 0 ? [OZ, OZ + 16] : [-OZ - 16, -OZ]), 2 + (i + (s > 0)) % 3, style(), { street: nz + (i === 0 ? 'w' : '') + (i === 2 ? 'e' : '') });
 	for (const t of [-1, 1]) {
 		const X = (a, b) => s > 0 ? [a, b] : [-b, -a], Z = (a, b) => t > 0 ? [a, b] : [-b, -a], fz = t > 0 ? 's' : 'n';
 		building(...X(OUT, OUT + 17), ...Z(OZ, OZ + 17), 3 + (s * t > 0), style(), { street: near + fz });
@@ -348,7 +351,7 @@ for (let i = 0; i < 260; i++) { const k = pick(kerbs), f = new V3(Math.sin(k.yaw
 // ---- Cars
 const SPOTS = [[-AX + 8.05, 12], [AX - 8.05, -16], [6, SZ - 8.05], [-9, -SZ + 8.05], [AX + 8.05, 20], [-AX - 8.05, -20]].map(([x, z]) => new V3(x, 0, z));
 const PAINTS = [0x3b2622, 0x23364f, 0x7a6a4c, 0x3c4a3c, 0xa89c84, 0x1d1f24, 0x8a8d90, 0x5a3a22, 0xb08a2a, 0x2f4d52, 0xc9c2b0];
-const parked = [], nearSpot = (x, z) => SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 8.5);
+const parked = [], nearSpot = (x, z) => (!classic && jobs.some(j=>distance(j.curb,{x,z})<9)) || SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 8.5);
 for (const s of [-1, 1]) for (const e of [-1, 1]) {
 	for (let z = -88; z < 86; z += 6.4) { const x = s * AX + e * 8.05; if ((!classic && s<0 && e>0 && Math.abs(z-MID)<9) || Math.abs(Math.abs(z) - SZ) < H + 8 || nearSpot(x, z) || Math.abs(z) < 11 && s > 0 && e < 0 || R() > .68) continue; parked.push({ x, z: z + R() * .6, yaw: e < 0 ? 0 : Math.PI }); }
 	for (let x = -78; x < 80; x += 6.4) { const z = s * SZ + e * 8.05; if (Math.abs(Math.abs(x) - AX) < H + 8 || nearSpot(x, z) || R() > .68) continue; parked.push({ x: x + R() * .6, z, yaw: e < 0 ? -Math.PI / 2 : Math.PI / 2 }); }
@@ -488,6 +491,8 @@ props.build();
 const chaos = street(scene,world,people,effects,props,car,cops);
 events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
 const garage = classic ? null : makeGarage(scene,fixed,near);
+const shops=classic?[]:premises(scene,fixed,near);
+for(const shop of shops) store.replayParts.push(shop.roof,...shop.tokens);
 if (garage) store.replayParts.push(...garage.parts);
 buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
@@ -607,15 +612,17 @@ const far = (from) => SPOTS.filter((s) => s !== from && s !== last).sort((a, b) 
 function say(text, bad = false) { const t = $('toast'); t.textContent = text; t.className = bad ? 'bad' : ''; void t.offsetWidth; t.classList.add('show'); }
 function goal(phase) {
 	state.phase = phase; state.hold = state.bust = 0;
-	last = state.at; state.at = store && phase === 'pickup' ? new V3(CURB.x, 0, CURB.z) : far(state.at);
+	last = state.at; state.at = store && phase === 'pickup' ? new V3(heist.site.curb.x, 0, heist.site.curb.z) : far(state.at);
 	beam.visible = true;
 	beam.position.set(state.at.x, 0, state.at.z);
 	beamU.c.value.setHex(phase === 'pickup' ? 0x59ff8f : 0xffc93c);
 }
 const crossings = [[AX, SZ], [-AX, SZ], [-AX, -SZ], [AX, -SZ]].map(([x, z]) => new V3(x, 0, z));
+const units=classic?null:response(scene,fixed,near,car,say);
 function sendCops() {
+	state.heat=classic?1:heatFor(state.drops);
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
-	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: 2 + i * 2.5 }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
+	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: (2 + i * 2.5)/state.heat }); u.car.tune.maxSpeed=19.5-i*1.2+(state.heat-1)*1.5; u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
 function mend(full = true) {
 	losses.panes=losses.parts=losses.breaches=0;
@@ -652,13 +659,15 @@ function throwCrew(force, v, quiet) {
 // A few notes always get away
 function leak(n, at, v) { if (state.bag > 60) { state.bag -= n * 2; people.loose.flutter(at, v, n, MONEY); } }
 function clearCops() {
+	units?.clear();
 	for(const u of cops) releaseLoan(u);
 	for(const officer of people.police) {
 		officer.lunge=null;
 		officer.recover=0;
 		officer.tripIn=undefined;
 	}
-	if (cops.some(u=>u.on)) emit('police.heatChanged', { previousLevel: 1, currentLevel: 0 });
+	if (cops.some(u=>u.on)) emit('police.heatChanged', { previousLevel: state.heat, currentLevel: 0 });
+	state.heat=0;
 	voices.clear(); for (const p of people.police) p.out = false; for (const u of cops) { u.on = false; u.car.stash(); u.car.sync(); u.car.group.visible = false; } }
 function restart(keep) {
 	stopAudio();
@@ -806,7 +815,9 @@ function driveCop(u, dt) {
 	const ahead=dx*headingCar.x+dz*headingCar.z, side=dx*headingCar.z-dz*headingCar.x;
 	const recovery=regroupCommand(u,dt);
 	const move=plan(u.driver,p.distanceTo(you),car.horizontalSpeed(),side,ahead);
-	const lead=you.clone().addScaledVector(headingCar, move.forward);
+	// Air observations give the second cruiser an intercept target.
+	const intercept=units?.air.visible && u===cops[1] && p.distanceTo(you)>16;
+	const lead=you.clone().addScaledVector(headingCar,intercept?Math.min(car.horizontalSpeed()*1.1,19):move.forward);
 	lead.x+=headingCar.z*move.lateral;
 	lead.z-=headingCar.x*move.lateral;
 	// Nothing to head off when you're parked: come and get you
@@ -901,7 +912,7 @@ function step(dt, present = true) {
 	while (before.length > 1 && impactTime - before[0].dt >= 14 / 60) {
 		impactTime -= before.shift().dt; recent.shift();
 	}
-	if (!fade) heist?.actions(you, dt);
+	if (!fade) { heist?.actions(you, dt); units?.update(dt); }
 	const held = fade || state.phase === 'loading' || heist?.robbing || people.crew[0].out ||
 		heist?.humansOut.some(q => distance(q.pos, p) > 21);
 	wheel = held ? { handbrake: true } : controls.commands[0];
@@ -1025,7 +1036,7 @@ function job(dt, p) {
 			state.cash += Math.round(state.bag); state.drops++;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
-			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); goal('pickup'); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); }));
+			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? `${left.length ? `${left.join(' AND ')} HAD TO GET THE BUS  •  ` : ''}${state.drops%4===0?"SPREE COMPLETE  •  ":""}NEXT  ${nextJob(state.drops).name}  •  HEAT ${heatFor(state.drops)}` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }));
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -1095,12 +1106,16 @@ const you = {
 		return { at, spin:car.body.angvel().y, velocity:car.body.linvel() };
 	},
 	get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
-const route = (a, b) => !blocked(a,b,1,1,.5) ? b : shopWay(a, b) ?? wayTo(a, b);
+const route = (a, b) => !blocked(a,b,1,1,.5) ? b : heist.site.way(a,b) ?? wayTo(a,b);
 const heist = store && new Heist(people.crew, controls, state, {
 	say, route, clear: (a, b) => !blocked(a, b, 1, 1, .1),
 	beam: on => { beam.visible = on; },
-	alarm: () => { sendCops(); emit('police.heatChanged', { previousLevel: 0, currentLevel: 1 }); },
-	escape: () => { goal('run'); say('MAKE THE DROP'); },
+	alarm: () => { sendCops(); emit('police.heatChanged', { previousLevel: 0, currentLevel: state.heat }); },
+	escape: () => {
+		goal('run');
+		units.deploy(state.heat,state.at);
+		say(['','MAKE THE DROP','SPIKES AT THE DROP','SWAT + SPIKES • TAKE THE OPEN LANE','AIR SUPPORT • SWAT + SPIKES'][state.heat]);
+	},
 	bust: () => busted('THE WHOLE CREW GOT PINCHED'),
 	exit: q => {
 		car.body80.userData.seat(q.seat, false);
@@ -1114,6 +1129,7 @@ const heist = store && new Heist(people.crew, controls, state, {
 	}
 });
 if (heist) {
+	you.loadedSpeed = q => heist.site.id==="liquor" && q.cash ? 4.4 : 7.6;
 	you.steer = (q, dt, walls) => heist.steer(q, you, chase.dir, dt, walls);
 	you.way = p => route(p, you.pos);
 	you.pursuit = cop => {
@@ -1175,7 +1191,7 @@ function lookAround(dt) {
 	let near = null, dist = 24; for (const u of cops) if (u.on && !u.dead) { const d = u.car.group.position.distanceTo(p); if (d < dist) { dist = d; near = u; } }
 	if (near && tailed < shared.uTime.value) { const at = whereabouts(p, f, near.car.group.position); if (at !== 'ahead') banter.remark(`cops-${at}`, { odds: .6 }); } if (near) tailed = shared.uTime.value + 5;
 	if (state.phase === 'pickup' && state.at) {
-		const d = state.at.distanceTo(p); if (d < 34 && d > 15 && passedAt > 60 && v > 5 && whereabouts(p, f, state.at) === 'ahead') banter.remark(`there-${side(p, f, { x: spots[0].x, z: spots[0].z })}`, { odds: .5 });
+		const d = state.at.distanceTo(p); if (d < 34 && d > 15 && passedAt > 60 && v > 5 && whereabouts(p, f, state.at) === 'ahead') banter.remark(`there-${side(p, f, heist?.site.loot[0] ?? CURB)}`, { odds: .5 });
 		passedAt = Math.min(passedAt, d); if (passedAt < 13 && d > 25 && v > 8) { passedAt = 1e9; banter.remark('passed'); }
 	} else passedAt = 1e9;
 	alone = !people.crew[0].out && [1, 2, 3].every((i) => people.crew[i].out) && !heist?.robbing ? alone + dt : 0; if (alone > 1.8 && alone - dt <= 1.8) banter.remark('alone', { seat: 0 });
@@ -1268,28 +1284,42 @@ function draw(dt, elapsed = dt) {
 	for (const l of [0, .35, .7]) { const b = 22 - 9 * l; if (!blocked({ x: p.x - chase.dir.x * b, z: p.z - chase.dir.z * b }, p, 15.5 + 11 * l, 1, .4)) { rise = l; break; } }
 	chase.lift = (chase.lift ?? 0) + (rise - (chase.lift ?? 0)) * (1 - Math.exp(-dt * (rise > (chase.lift ?? 0) ? 4.5 : 1.4)));
 	if (store) {
-		beam.visible = state.phase === 'run' || (state.phase === 'pickup' && guidance.stalled);
+		beam.visible = state.phase === 'run' || (state.phase === 'pickup' && (state.drops || guidance.stalled));
 		beam.children[1].visible = guidance.stalled && distance(p, state.at) > 7;
 	}
 	groundShadows([car, ...cops.filter(c => c.on).map(c => c.car)], people.crewOut, people.floor);
 	garage?.update(p,people.crew);
-	const open = !!store && (underShop(p) || heist.robbing || people.crewOut.some(q => underShop(q.pos)));
-	store?.update(open, heist.loot, n, heist, shared.uTime.value, guidance.stalled && state.phase === 'pickup');
+	const active=shops.find(s=>s.site===heist.site);
+	const inRoom=test=>test(p) || people.crewOut.some(q=>test(q.pos));
+	const open=!!store && (heist.robbing || inRoom(active?.site.inside ?? underShop));
+	for(const shop of shops) shop.update((shop===active && open) || inRoom(shop.site.inside),heist);
+	store?.update(open && !active, heist.loot, n, heist, shared.uTime.value, !active && guidance.stalled && state.phase === 'pickup');
 	const outside = people.crewOut.filter(q => q.pos.distanceTo(p) < 34 || heist && controls.commands[q.seat]).map(q => q.pos);
 	if (open) {
 		// Include street space below the parked car, clear of the controls.
-		outside.push(new V3(12, 0, MID), new V3(Math.max(35, p.x + 4), 0, MID));
-		if (chase.dir.x > .998) chase.dir.z = .08;
+		if(active) {
+			for(const v of [-9,14]) {
+				const a=active.site.at(0,v);
+				outside.push(new V3(a.x,0,a.z));
+			}
+		} else outside.push(new V3(12, 0, MID), new V3(Math.max(35, p.x + 4), 0, MID));
+		// Break the symmetry when arriving exactly opposite a shop normal.
+		const dx=active?.site.dx??-1,dz=active?.site.dz??0;
+		if(chase.dir.x*dx+chase.dir.z*dz<-.998) {
+			chase.dir.x+=dz*.12;
+			chase.dir.z-=dx*.12;
+			chase.dir.normalize();
+		}
 	}
 	if(store && !open && state.phase==='pickup') {
-		const range=distance(p,CURB);
+		const range=distance(p,heist.site.curb);
 		if(range>23) chase.shopSeen=false;
 		if(range<15 && !chase.shopSeen) {
 			chase.shopSeen=true;
-			glanceAt(new V3(24.6,2.4,MID),2.4,.33);
+			glanceAt(active?new V3(active.site.x,2.4,active.site.z):new V3(24.6,2.4,MID),2.4,.33);
 		}
 	}
-	chase.update(dt, car, outside, open, open ? new V3(-1, 0, 0) : null);
+	chase.update(dt, car, outside, open, open ? new V3(active?.site.dx??-1, 0, active?.site.dz??0) : null);
 	camera.updateMatrixWorld();
 	// A clean round window opens in any building that hides the car
 	const c = camera.position, hid = blocked(c, p, c.y, 1, .2);
@@ -1330,6 +1360,7 @@ function labelText(id, value) {
 }
 function hud() {
 	const p = car.group.position, d = Math.hypot(p.x - state.at.x, p.z - state.at.z);
+	if(heist) labelText('spree',`${state.drops%4+1}/4   ${heist.site.name}   •   HEAT ${heatFor(state.drops)}`);
 	labelText('cash',`$${Math.round(state.cash).toLocaleString()}`);
 	labelText('bag',state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '');
 	let goal = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : 'GET THE BAG TO THE GOLD LIGHT';
@@ -1337,11 +1368,12 @@ function hud() {
 	if (heist) {
 		const onFoot = heist.humansOut;
 		const near = onFoot.some(q => distance(q.pos, p) < 3.2 && !q.hop);
+		const site=heist.site, bonus=(site.id==='bank'?'VAULT':'SAFE')+' +$'+site.loot[3].amount;
 		let label;
-		if (state.phase === 'pickup') label = d < 4.5 ? car.horizontalSpeed() < 2.5 ? 'E / A  GET OUT   •   G / Y  SEND CREW' : 'STOP AT QUICK STOP' : 'PULL UP AT QUICK STOP';
-		if (heist.robbing) label = heist.safeTime ? 'OPENING SAFE  ' + Math.floor(50 * heist.safeTime) + '%' : heist.loot[3].taken ? 'BACK TO THE CAR' : 'GET CASH   •   GOLD SAFE +$600';
+		if (state.phase === 'pickup') label = d < 4.5 ? car.horizontalSpeed() < 2.5 ? 'E / A  GET OUT   •   G / Y  SEND CREW' : 'STOP AT '+site.name : 'PULL UP AT '+site.name;
+		if (heist.robbing) label = heist.safeTime ? 'OPENING SAFE  ' + Math.floor(100 * heist.safeTime/site.hold) + '%' : heist.loot[3].taken ? 'BACK TO THE CAR' : site.task+'  •  '+bonus;
 		if (onFoot.length && !heist.robbing) label = 'REGROUP AT THE CAR';
-		if (near) label = heist.robbing && !heist.loot[3].taken ? 'E / A  BOARD   •   GOLD SAFE +$600' : 'E / A  GET BACK IN';
+		if (near) label = heist.robbing && !heist.loot[3].taken ? 'E / A  BOARD   •   '+bonus : 'E / A  GET BACK IN';
 		if (people.crewOut.some(q => q.cuffed)) label = 'E / A  RESCUE NEAR CUFFS';
 		const returning=heist.robbing && !onFoot.length && state.bag>0 && people.crewOut.length;
 		if(returning) {
@@ -1349,13 +1381,13 @@ function hud() {
 			label=heist.alert && !people.crewOut.some(q=>q.hop) ? 'G / Y  LEAVE WITHOUT '+waiting : 'WAITING FOR '+waiting;
 		}
 		const help = guidance.stalled;
-		const prompt = heist.robbing || near || onFoot.length || (state.phase==='pickup' && d<10);
+		const prompt = state.phase==='pickup' || heist.robbing || near || onFoot.length;
 		const critical = state.bust > .3 || people.crewOut.some(q => q.cuffed);
 		if (label && state.bust<=.3) goal = label;
 		$('goal').hidden = !prompt && !help && !critical;
 		$('crew').hidden = !heist.robbing && !help && !critical && !controls.seats.some(i => i !== null);
 		$('bag').hidden = !state.bag;
-		$('way').hidden = state.phase !== 'run' && !help;
+		$('way').hidden = state.phase !== 'run' && state.phase!=='pickup' && !help;
 		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('   '));
 	}
 	labelText('goal',goal);
@@ -1419,7 +1451,7 @@ steadyShadowMaterials(scene);
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
 const replays = replay({
-	dynamic:chaos.replayMeshes,people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	units,dynamic:chaos.replayMeshes,people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
 	camera,controls,events,blocked,say,
 	hidden:[beam,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
 	render(target,dt) {
@@ -1485,5 +1517,5 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

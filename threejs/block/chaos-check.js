@@ -82,7 +82,7 @@ export function checkCollapse(game=window.game) {
 // and neither its fuse nor its loose fragments should survive a restart.
 export function checkPumps(game=window.game) {
 	const {props,events,world}=game;
-	const pair=props.list.filter(p=>p.kind==='pump' && p.x>0);
+	const pair=props.list.filter(p=>p.kind==='pump' && p.x>0 && p.z<0);
 	if(pair.length!==2 || game.fading) throw Error('Wait for Quick Stop to load.');
 	game.restart();
 	const count=world.bodies.len(), hits=[];

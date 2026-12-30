@@ -1,4 +1,6 @@
-import { lines } from './bank.js';
+import { lines as bank } from './bank.js';
+import { spree } from './spree.js';
+const lines={...bank,...spree};
 import { names } from './director.js';
 
 export class Radio {
@@ -12,6 +14,9 @@ export class Radio {
 		if (!ctx || this.ctx) return;
 		this.ctx=ctx;
 		this.out=out;
+		this.spreeReady=fetch(new URL('./spree.ogg',import.meta.url))
+			.then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes))
+			.then(buffer=>{this.spree=buffer;}).catch(()=>console.warn('Spree radio using captions only'));
 		this.ready=fetch(new URL('./scratch.ogg',import.meta.url))
 			.then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes))
 			.then(buffer=>{this.bank=buffer;}).catch(()=>console.warn('Radio using captions only'));
@@ -35,7 +40,8 @@ export class Radio {
 		this.end=now+length;
 		this.display({actor,name:names[actor],text,mood});
 		const c=this.ctx;
-		if (!this.bank || c.state!=='running') return length;
+		const audio=spree[id]?this.spree:this.bank;
+		if (!audio || c.state!=='running') return length;
 		const t=c.currentTime, bus=c.createGain(), hp=c.createBiquadFilter(), lp=c.createBiquadFilter(), clip=c.createWaveShaper();
 		hp.type='highpass'; hp.frequency.value=260+this.grit*240;
 		lp.frequency.value=4000-this.grit*1600;
@@ -43,7 +49,7 @@ export class Radio {
 		bus.gain.value=this.level*(actor===4?1:.86);
 		hp.connect(lp).connect(clip).connect(bus).connect(this.out);
 		const voice=c.createBufferSource();
-		voice.buffer=this.bank;
+		voice.buffer=audio;
 		voice.playbackRate.value=rate;
 		voice.connect(hp);
 		voice.start(t+.085,start,duration);

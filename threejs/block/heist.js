@@ -1,5 +1,6 @@
 import { UseWindow } from './feedback.js';
-import { CURB, spots, distance, shopWay } from './layout.js';
+import {nextJob} from './spree.js';
+import { distance } from './layout.js';
 import { emit, point } from './events.js';
 
 export const names = ['SILAS', 'VERN', 'RAFE', 'PERRY'];
@@ -18,9 +19,10 @@ export class Heist {
 		this.reset();
 	}
 	reset() {
-		this.loot = spots.map(s => ({ ...s, taken: false }));
+		this.site=nextJob(this.state.drops??0);
+		this.loot = this.site.loot.map(s => ({ ...s, taken: false }));
 		this.safeTime = 0;
-		this.timer = 16;
+		this.timer = this.site.seconds;
 		this.alert = false;
 		this.trapped = 0;
 		for (const p of this.crew) Object.assign(p, { use: new UseWindow(), cash: 0, target: null, cuffed: false, caught: 0, grace: 0, hop: 0, jump: null });
@@ -30,7 +32,7 @@ export class Heist {
 	start() {
 		this.state.phase = 'rob';
 		this.hooks.beam(false);
-		emit('job.started', { jobId: 'corner_store', position: { ...CURB, y: 0 } });
+		emit('job.started', { jobId: this.site.id, position: { ...this.site.curb, y: 0 } });
 		for (const p of this.crew) if (!p.out && !this.controls.commands[p.seat]) this.exit(p);
 	}
 	exit(p) {
@@ -87,7 +89,7 @@ export class Heist {
 					this.leave();
 					break;
 				}
-				if (this.state.phase === 'pickup' && distance(car.pos, CURB) < 4.5 && car.speed < 2.5) {
+				if (this.state.phase === 'pickup' && distance(car.pos, this.site.curb) < 4.5 && car.speed < 2.5) {
 					if (cmd.send && !this.controls.commands.includes(null)) {
 						this.hooks.say('FULL CREW • PRESS E OR A TO GET OUT');
 						continue;
@@ -149,7 +151,7 @@ export class Heist {
 			p.target = this.loot.find(s => !s.safe && !s.taken && !this.crew.some(q => q.out && q.target === s));
 		}
 		if (!p.target) return false;
-		const to = shopWay(p.pos, p.target);
+		const to = this.site.way(p.pos, p.target) ?? p.target;
 		p.go(to.x, to.z, 6.4, dt, walls);
 		p.pace(0, 1);
 		return true;
@@ -164,10 +166,14 @@ export class Heist {
 			}
 			const safe = this.loot.find(s => s.safe);
 			const opener = players.find(p => free(p) && !safe.taken && distance(p.pos, safe) < 1.35);
-			this.safeTime = opener ? Math.min(2, this.safeTime + dt) : 0;
+			this.safeTime = opener ? Math.min(this.site.hold, this.safeTime + dt) : 0;
 			for (const p of this.crew) {
 				if (!free(p)) continue;
-				const bundle = this.loot.find(s => !s.taken && (s.safe ? p === opener && this.safeTime >= 2 : distance(p.pos, s) < 1.1));
+				const bundle = this.loot.find(s => !s.taken && (s.safe ? p === opener && this.safeTime >= this.site.hold : distance(p.pos, s) < 1.1));
+				if (bundle && !bundle.safe && this.site.delay) {
+					bundle.work=(bundle.work??0)+dt;
+					if(bundle.work<this.site.delay) continue;
+				}
 				if (bundle) {
 					bundle.taken = true;
 					p.target = null;

@@ -583,6 +583,6 @@ export class People {
 		}
 		if (you.steer?.(p, dt, this.street.walls)) return;
 		if (d < 2.95 && you.speed < 9) { p.hop = 1; p.jump = p.pos.clone(); p.face(Math.atan2(you.pos.x - p.pos.x, you.pos.z - p.pos.z), 1, 1); return; }
-		const to = you.way(p.pos); p.go(to.x, to.z, 7.6, dt, this.street.walls); p.pace(0, 1.05);
+		const to = you.way(p.pos); p.go(to.x, to.z, you.loadedSpeed?.(p) ?? 7.6, dt, this.street.walls); p.pace(0, 1.05);
 	}
 }

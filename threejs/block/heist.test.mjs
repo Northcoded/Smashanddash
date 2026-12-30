@@ -182,3 +182,36 @@ test('a stranded crew can be left deliberately after the alarm, never mid-hop',(
 	send();
 	assert.equal(state.phase,'run');
 });
+
+test('the active address gates entry and jewellery cases take time',()=>{
+	const {crew,controls,state,car,h}=fixture();
+	state.drops=2;h.reset();
+	controls.keys.send=true;h.actions(car);
+	assert.equal(state.phase,'pickup');
+	car.pos=h.site.curb;
+	controls.keys.send=true;h.actions(car);
+	assert.equal(state.phase,'rob');
+	crew[1].pos={...h.loot[0],y:0};
+	h.update(.3,car,[]);
+	assert.equal(crew[1].cash,0);
+	h.update(.36,car,[]);
+	assert.equal(crew[1].cash,700);
+	h.update(.5,car,[]);
+	assert.equal(crew[1].cash,700);
+});
+test('bank vault progress resets on exit and the alarm keeps advancing',()=>{
+	const {crew,state,car,h}=fixture();
+	state.drops=3;h.reset();car.pos=h.site.curb;
+	h.start();h.exit(crew[0]);
+	const vault=h.loot[3];
+	crew[0].pos={...vault,y:0};
+	h.update(3,car,[]);
+	assert.equal(vault.taken,false);
+	crew[0].pos={...car.pos,y:0};
+	h.update(1,car,[]);
+	assert.equal(h.safeTime,0);
+	crew[0].pos={...vault,y:0};
+	h.update(4,car,[]);
+	assert.equal(h.alert,true);
+	assert.equal(crew[0].cash,2500);
+});

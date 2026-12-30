@@ -1,6 +1,7 @@
 import { Director, names, moods } from './director.js';
 import { Radio } from './player.js';
 import { lines } from './bank.js';
+import {spree} from './spree.js';
 
 const $=id=>document.getElementById(id);
 const channel=new EventTarget();
@@ -24,7 +25,7 @@ async function run(fn) {
 		radio.unlock(ctx,compressor);
 	}
 	await radio.ctx.resume();
-	await radio.ready;
+	await Promise.all([radio.ready,radio.spreeReady]);
 	if(ticket!==token) return;
 	$('status').textContent=radio.bank?'Local bank · Flite scratch voices':'Audio unavailable · Captions only';
 	fn();
@@ -37,6 +38,14 @@ function alarm(){
 function incident(type,detail){
 	if(!desk.alert) send('police.heatChanged',{currentLevel:1});
 	send(type,detail);
+}
+for(const [id,level] of [['liquor',2],['jewels',3],['bank',4]]) {
+	$(id).onclick=()=>run(()=>{
+		sequence=[];
+		send('job.started',{jobId:id});
+		send('police.heatChanged',{currentLevel:level});
+		send('police.deployed',{level});
+	});
 }
 $('start').onclick=()=>run(()=>{sequence=[];alarm();});
 $('reset').onclick=()=>{cut();desk.reset();$('log').replaceChildren();$('speech').textContent='Shift reset';};
@@ -51,13 +60,14 @@ $('chase').onclick=()=>run(()=>{
 		.map(([at,kind,officerId,partnerId])=>({at,kind,officerId,partnerId}));
 });
 names.slice(0,4).forEach((n,i)=>$('unit').add(new Option(n,i)));
-for(const [id,[actor,text]] of Object.entries(lines)) $('take').add(new Option(names[actor]+' / '+text,id));
+for(const [id,[actor,text]] of Object.entries({...lines,...spree})) $('take').add(new Option(names[actor]+' / '+text,id));
 $('play').onclick=()=>run(()=>{cut();desk.until=desk.now+radio.play($('take').value,desk.now,desk.mood);});
 $('grit').oninput=e=>radio.grit=e.target.value/100;
 $('bleed').oninput=e=>radio.bleed=e.target.value/100;
 $('volume').oninput=e=>radio.level=e.target.value/100;
 for(const [label,type,detail] of [
 	...Object.entries({ride:'Hood ride',wrecked:'Wreck cruiser',borrow:'Borrow car',friendly:'Cruiser pileup',claim:'Disputed arrest',miss:'Miss tackle',block:'Block lane',leak:'Miss blockade',medic:'Medic request',jam:'Boxed in',open:'Open mic'}).map(([kind,label])=>[label,'police.incident',{kind}]),
+	['Spike hit','police.spikes'],['Pump blast','street.blast'],
 	['Hit shopper','police.collision',{target:'shopper'}],['Tackle partner','police.collision',{target:'partner'}],
 	['Crew ejected','crew.ejected'],['Heavy crash','vehicle.crash',{impactSpeed:19}],
 	['Cuff suspect','crew.arrested'],['Suspect rescued','crew.rescued'],

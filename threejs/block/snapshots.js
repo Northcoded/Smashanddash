@@ -2,10 +2,10 @@ import * as THREE from 'three';
 
 // Only render state crosses this boundary. Never seek a physics body or fire
 // gameplay events while scrubbing. One contiguous allocation per frame.
-export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,marks}) {
+export function snapshots({units,dynamic,people,cars,props,fleet,store,scene,streaks,marks}) {
 	const actors = [...people.crew,...people.police,...people.list];
 	const meshes = [...new Set(props.list.map(p=>p.mesh))];
-	const nodes = [], seats = [], parts = new Map();
+	const nodes = units?[units.air,units.rotor,units.beam,units.spot,units.van,units.strip]:[], seats = [], parts = new Map();
 	for (const c of cars) {
 		const data=c.body80.userData;
 		nodes.push(c.group,c.lean,...c.wheels,...Object.values(data.panes));
@@ -20,7 +20,7 @@ export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,m
 	const base = nodes.length*9 + seats.length*4;
 	const actorWidth = 53;
 	const width = dynamic.reduce((n,m)=>n+1+m.instanceMatrix.array.length+m.instanceMatrix.count*3,0) + base + actors.length*actorWidth + fleet.list.length*16 +
-		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3;
+		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3 + (units?1:0);
 	const make = ()=>({ data:new Float32Array(width),time:0 });
 	function write(frame) {
 		const a=frame.data;
@@ -55,6 +55,7 @@ export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,m
 			}
 			k+=m.instanceMatrix.count*19;
 		}
+		if(units) a[k++]=units.beam.scale.y;
 		for (const m of fixtures) a[k++]=+m.visible;
 		a[k++]=marks.n; a[k++]=streaks.n; a[k]=streaks.next;
 	}
@@ -107,6 +108,7 @@ export function snapshots({dynamic,people,cars,props,fleet,store,scene,streaks,m
 			}
 			k+=m.instanceMatrix.count*19;
 		}
+		if(units) { units.beam.scale.y=a[k]+(b[k]-a[k])*t; k++; }
 		for (const m of fixtures) m.visible=!!a[k++];
 		for (const batch of [marks,streaks]) batch.geo.setDrawRange(0,Math.min(a[k++],batch.capacity)*6);
 		streaks.splats.count=Math.min(a[k],streaks.splats.instanceMatrix.count);
