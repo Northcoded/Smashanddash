@@ -6,8 +6,8 @@ their own problem seriously. An officer can sound ridiculous simply by trying
 to finish a perfectly reasonable sentence while the facts change.
 
 The on-foot models and police radio now draw from the
-cast below. Keep the seat colours and the existing crew recordings
-until the new actors have been auditioned.
+cast below. Keep the seat colours. The crew speak their own lines, from
+tools/crew.py, in scratch voices until the new actors have been auditioned.
 
 ## The crew
 

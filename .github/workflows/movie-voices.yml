@@ -1,14 +1,14 @@
 name: Movie voices
 
 # Records the cast in threejs/tools/movie_voices.py with the ElevenLabs key stored as SMASH.
-# "price" is free. "try" and "everyone" spend credits and need the box ticked.
+# "price" is free. "try" (the crew, a few lines each), "crew" and "everyone" spend credits and need the box ticked.
 on:
   workflow_dispatch:
     inputs:
       task:
         type: choice
         description: What to do
-        options: [price, try, everyone]
+        options: [price, try, crew, everyone]
         default: price
         required: true
       confirm:
@@ -36,7 +36,7 @@ jobs:
           key: movie-voices-${{ github.run_id }}
           restore-keys: movie-voices-
       - name: Price
-        run: python3 threejs/tools/movie_voices.py --price
+        run: for who in --try --crew ''; do python3 threejs/tools/movie_voices.py $who --price; done
       - name: Stop unless the box is ticked
         if: inputs.task != 'price'
         env:
@@ -45,16 +45,17 @@ jobs:
       - name: Tools
         if: inputs.task != 'price'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - name: Three characters to listen to
+      - name: The crew, to listen to
         if: inputs.task == 'try'
         env:
           ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
         run: python3 threejs/tools/movie_voices.py --try --yes
-      - name: Everybody
-        if: inputs.task == 'everyone'
+      - name: Record
+        if: inputs.task == 'crew' || inputs.task == 'everyone'
         env:
           ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
-        run: python3 threejs/tools/movie_voices.py --yes
+          WHO: ${{ inputs.task == 'crew' && '--crew' || '' }}
+        run: python3 threejs/tools/movie_voices.py $WHO --yes
       - name: Keep what was recorded, even if it stopped half way
         if: always() && inputs.task != 'price'
         uses: actions/cache/save@v4
@@ -68,7 +69,7 @@ jobs:
           path: movie-voices-try.ogg
           retention-days: 7
       - name: Put them on a branch called movie-voices
-        if: inputs.task == 'everyone'
+        if: inputs.task == 'crew' || inputs.task == 'everyone'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

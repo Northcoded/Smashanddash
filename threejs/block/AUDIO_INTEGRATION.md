@@ -120,6 +120,19 @@ Run node threejs/block/drive-sound.test.mjs to check slip, shifts, traffic,
 event limits and mute. Listen for the engine dropping in pitch on upshifts,
 a passing car moving across the speakers and silence on replay entry.
 
+## The crew's director
+
+`banter.js` decides who in the car talks and when. It only listens: `block.js` tells it what happened, `voices.js` does the talking. `banter.test.mjs` plays the real script through it.
+
+- **Reactions.** `banter.remark('person', { beat: .9 })` says something happened. It waits its beat, takes its turn by importance, and gives up if the moment has passed. `KINDS` holds the weights and how long before each one is allowed again.
+- **Conversations.** `CHATS` in `crew.py`. They start when it's quiet, prefer a subject that just came up, and carry on through a police chase. A crash cuts them off, and once it's quiet somebody picks up the thread. If only the punchline is left, it's said with no warning.
+- **Pauses.** The harder the crash, the longer nobody speaks.
+- **Letter sounds.** `mouth.js` finds the vowel someone is on when they get hit, and holds it, rising, until it's knocked out of them. It works from the sound itself, so new voices need no extra data. Bumps in the road shake their voices too.
+- **Where things are.** They point out police to the left, right or behind, which side the shop's on, and when you've driven past it.
+- **Dispatch.** They have a scanner. `ANSWERS` in `crew.py` pairs a line from `radio/lines.json` with a reply. Nobody talks over the radio.
+
+After changing `crew.py`, run `python3 threejs/tools/crew.py` to check it, then `python3 threejs/tools/voices.py MODEL_FOLDER silas vern rafe perry` to record it for free. `movie_voices.py --crew` records the same script with ElevenLabs.
+
 ## Audio direction for Claude
 
 The goal is four amateurs trying to sound competent while the world falls apart around them. Give players enough quiet to hear the consequences. A hubcap tipping over after everyone stops screaming can carry the whole joke.
@@ -143,12 +156,7 @@ Use the existing [voices.js](voices.js) loader and [voice manifest](assets/voice
 
 ### Cast and performance
 
-| Seat | Direction | Audition line |
-| --- | --- | --- |
-| 0 · Driver | Breezy confidence that evaporates halfway through a sentence | [confidently] Relax. I've done this before. |
-| 1 · Red | Raspy, impatient, blames the scenery | [shouts] Who put that THERE?! |
-| 2 · Green | Breathless, tries to stay polite even in a panic | [panicked] I'd like to get out now, please! |
-| 3 · Goldie | Delighted by the least useful item in the shop | [excited] They've got a microwave! |
+The crew are Silas, Vern, Rafe and Perry, as written in [CAST.md](CAST.md). Everything they say is in [crew.py](../tools/crew.py). There's no other cast.
 
 Treat bracketed tags as performance directions. Keep them out of captions. Audition each voice on a calm line, an interrupted line, a short yelp and a sustained scream. Include nervous laughter, landing grunts and recovery breaths. Preserve clean and uncensored variants, mute, captions and the existing M key cycle. Keep each voice tied to its seat through human and AI handoffs.
 

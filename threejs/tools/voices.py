@@ -3,16 +3,19 @@
 Real speech comes from Kokoro (Apache 2.0, offline), then gets acted: pitch pushed up into a shout, vowels held for as long
 as somebody is in the air, or slowed right down for the big crash. Needs: pip install sherpa-onnx pyworld soundfile numpy scipy, ffmpeg,
 and the kokoro-multi-lang-v1_0 folder from the sherpa-onnx releases page.   python3 voices.py MODEL_FOLDER [voice ...]
+The crew have names and lines of their own, in crew.py: python3 voices.py MODEL_FOLDER silas vern rafe perry
 """
 import sys, json, os, subprocess, zlib
 import numpy as np, pyworld as pw, soundfile as sf, sherpa_onnx
 from scipy.ndimage import gaussian_filter1d
-from scipy.signal import butter, sosfilt
+import crew
 
 M = sys.argv[1].rstrip('/') + '/' if len(sys.argv) > 1 else ''
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'block', 'assets', 'voices'); FS = 24000; HOP = 5.0
 # name: [speaker number, high voice?]
 WHO = {'adam': [11, 0], 'fenrir': [14, 0], 'michael': [16, 0], 'puck': [18, 0], 'george': [26, 0], 'bella': [2, 1], 'jessica': [4, 1], 'sarah': [9, 1], 'emma': [21, 1]}
+# The crew: speaker, how much they raise their voice, how fast they shout and how fast they talk
+ACT = {'silas': [16, .22, .96, .90], 'vern': [11, .75, 1.08, 1.0], 'rafe': [26, .55, 1.0, .93], 'perry': [14, .9, 1.1, 1.05]}
 
 # Held ones: [heading, how to say it, start, stretch, end, how to say it, seconds held, whereabouts in the word the vowel is]
 FLY = [['AH', 'Ah,', 'SH', 'I', 'T', 'shit!', 1.15], ['OH', 'Oh,', 'D', 'A', 'MN', 'damn!', 1.1], ['', '', 'FFF', 'U', 'CK', 'fuck!', 1.35], ['', '', 'FFFF', 'A', 'CK', 'fack!', 1.4], ['OH', 'Oh,', 'F', 'U', 'CK', 'fuck!', 1.2], ['HOLY', 'Holy', 'SH', 'I', 'T', 'shit!', 1.2],
@@ -21,14 +24,8 @@ DIVE = ['Shit!', 'Oh shit!', 'Oh, damn!', 'What the fuck!', 'Shit, shit, shit, s
 RANT = ['You drive like a bloody potato!', 'My spine! My beautiful spine!', 'Learn to drive, you massive arse!', 'That was my good hip!', 'I felt that in my teeth, you bastard!', 'What the fuck was that!', 'Glabba wobbo shit, doofa bollocks!', 'Shabba dinko fuck! Squanko! Arse!', 'These were new trousers, you shit!', "I'm calling my mum!", 'Flubber damn gazoogle! Bloofer! Shit!', 'Who taught you to drive, a goat?']
 SHOW = {'tada': [['TA', 'Tah', 'D', 'A', '', 'dah!', .8], ["I'M", "I'm", 'F', 'I', 'NE', 'fine!', .7, .35], 'Nailed it!'], 'cool': ['Meant to do that.', 'Nobody saw that.', ['', '', 'SM', 'OO', 'TH', 'smooth.', .7]],
         'bow': ['Thank you! Thank you!', 'Same time tomorrow?'], 'jelly': [['', '', 'W', 'OA', 'H', 'whoa!', 1.0], 'Where are my legs?', ["I'M", "I'm", 'OK', 'A', 'Y', 'okay!', .7, .75]], 'faint': ['Nope.', 'Oh, bugger.', 'Ah, shit.']}
-# The one with the map, who nobody listens to. Only his own voice needs these
-NAV = {'nav-hit': ['You are killing the car!', 'The car is crying! I can hear it!', 'That was a wall! I told you about the wall!', 'Please! I have a family!'], 'nav-lost': ['Left! I said left! That is a building!', 'Why do I even have the map?', 'Nobody listens to the man with the map!'], 'nav-fast': ['Medium right! Medium! That was not medium!', 'Slow down! Slow! Down!']}
 # Quick ones, for when somebody else has the floor
 YELP = [('AH!', 'ah!', .22), ('FUCK!', 'fuck!', .14), ('SHIT!', 'shit!', .12), ('WHOA!', 'whoa!', .18), ('NO!', 'no!', .16), ('FUCK!', 'fack!', .2)]; YELPCLEAN = [('AH!', 'ah!', .25), ('WHOA!', 'whoa!', .2), ('NO!', 'no!', .2)]
-# Passengers pointing the way. Only the crew need these. The second lot are for the third time of asking
-GO = {'go-left': ['Left!', 'Go left!', 'Left, left, left!'], 'go-right': ['Right!', 'Go right!', 'Right, right, right!'], 'go-up': ['Straight on!', 'Go, go, go!', 'Keep going!'], 'go-down': ['Brake! Brake!', 'Slow down!', 'Stop!'],
-      'go-left-again': ["Left! For fuck's sake, left!", 'Left! The other fucking left!'], 'go-right-again': ["Right! For fuck's sake, right!", 'Right! Are you deaf? Right!'], 'go-up-again': ['Floor it! Fucking floor it!'], 'go-down-again': ['Brake! Oh fuck, brake!'],
-      'clean-go-left-again': ['Left! I said left!'], 'clean-go-right-again': ['Right! I said right!'], 'clean-go-up-again': ['Floor it! Just floor it!'], 'clean-go-down-again': ['Brake! The big one! Brake!']}
 OOF = ['Oof!', 'Ugh!', 'Ow!', 'Argh!']
 CLEAN = {'fly': [['OH', 'Oh,', 'CR', 'U', 'MBS', 'crumbs!', 1.0], ['HOLY', 'Holy', 'M', 'O', 'LY', 'moly!', 1.0, .3], ['AH', 'Ah,', 'SH', 'U', 'GAR', 'sugar!', .8, .25], ['', '', 'N', 'O', '', 'no!', 1.4], ['NOT THE', 'Not the', 'F', 'A', 'CE', 'face!', 1.1]], 'dive': ['Crikey!', 'Oh, crumbs!', 'Nope!', 'Yikes!'],
          'rant': ['You drive like a potato!', 'My spine! My beautiful spine!', 'That was my good hip!', "I'm calling my mum!", 'Flubber wobbo gazoogle pants!', 'Who taught you to drive, a goat?'], 'faint': ['Nope.', 'Oh, crumbs.']}
@@ -37,7 +34,7 @@ MEGA = [[['A', 'A', 'H', 'ah!', .55], ['F', 'U', 'CK', 'fuck!', .85], ['SH', 'I'
 MEGACLEAN = [[['N', 'O', '', 'no!', .7], ['CR', 'U', 'MBS', 'crumbs!', .8], ['A', 'A', 'H', 'ah!', .7], ['CR', 'I', 'KEY', 'crikey!', 0]]]
 
 # How to say things no dictionary has
-ODD = {"fuck's": 'f ˈ ʌ k s', 'listens': 'l ˈ ɪ s ᵊ n z', 'argh': 'ˈ ɑ ɹ ɡ', 'tah': 't ˈ ɑ', 'dah': 'd ˈ ɑ', 'fack': 'f ˈ æ k', 'flubber': 'f l ˈ ʌ b ə ɹ', 'gazoogle': 'ɡ ə z ˈ u ɡ ᵊ l', 'wobbo': 'w ˈ ɑ b O', 'glabba': 'ɡ l ˈ æ b ə', 'doofa': 'd ˈ u f ə', 'shabba': 'ʃ ˈ æ b ə', 'dinko': 'd ˈ ɪ ŋ k O', 'blibber': 'b l ˈ ɪ b ə ɹ', 'squanko': 's k w ˈ æ ŋ k O', 'bloofer': 'b l ˈ u f ə ɹ'}
+ODD = {"dale's": 'd ˈ A l z', 'explains': 'ɪ k s p l ˈ A n z', 'lived': 'l ˈ ɪ v d', 'wanted': 'w ˈ ɑ n t ɪ d', "acquisitions": 'ˌ æ k w ə z ˈ ɪ ʃ ᵊ n z', "culdesac": 'k ˈ ʌ l d ə s ˌ æ k', "everything's": 'ˈ ɛ v ɹ i θ ˌ ɪ ŋ z', "kid's": 'k ˈ ɪ d z', "peasants": 'p ˈ ɛ z ᵊ n t s', "pete's": 'p ˈ i t s', "questions": 'k w ˈ ɛ s ʧ ᵊ n z', "rafe": 'ɹ ˈ A f', "roadkill": 'ɹ ˈ O d k ˌ ɪ l', "sandwiches": 's ˈ æ n d w ɪ ʧ ɪ z', "silas": 's ˈ I l ə s', "slideshow": 's l ˈ I d ʃ ˌ O', "somebody's": 's ˈ ʌ m b ə d i z', "that's": 'ð æ t s', "triathlons": 't ɹ I ˈ æ θ l ˌ ɑ n z', "validated": 'v ˈ æ l ə d ˌ A ɾ ə d', "walt": 'w ˈ ɔ l t', "wants": 'w ˈ ɑ n t s', "what's": 'w ˌ ʌ t s', "why's": 'w ˈ I z', 'jeez': 'ʤ ˈ i z', 'fella': 'f ˈ ɛ l ə', "should've": 'ʃ ˈ ʊ d ə v', "could've": 'k ˈ ʊ d ə v', "how'd": 'h ˈ W d', "that'd": 'ð ˈ æ ɾ ə d', "nobody'd": 'n ˈ O b ˌ ɑ d i d', "what'll": 'w ˈ ʌ ɾ ᵊ l', "fuck's": 'f ˈ ʌ k s', 'listens': 'l ˈ ɪ s ᵊ n z', 'argh': 'ˈ ɑ ɹ ɡ', 'tah': 't ˈ ɑ', 'dah': 'd ˈ ɑ', 'fack': 'f ˈ æ k', 'flubber': 'f l ˈ ʌ b ə ɹ', 'gazoogle': 'ɡ ə z ˈ u ɡ ᵊ l', 'wobbo': 'w ˈ ɑ b O', 'glabba': 'ɡ l ˈ æ b ə', 'doofa': 'd ˈ u f ə', 'shabba': 'ʃ ˈ æ b ə', 'dinko': 'd ˈ ɪ ŋ k O', 'blibber': 'b l ˈ ɪ b ə ɹ', 'squanko': 's k w ˈ æ ŋ k O', 'bloofer': 'b l ˈ u f ə ɹ'}
 _t = None
 def tts():
     global _t
@@ -47,10 +44,11 @@ def tts():
         _t = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=k, num_threads=2)))
     return _t
 def raw(text, sid, speed=1.0):
+    text = text.replace('cul-de-sac', 'culdesac').replace('ride-on', 'ride on')
     x = np.array(tts().generate(text, sid=sid, speed=speed).samples, dtype=np.float64)
     if len(x) < 500: raise SystemExit(f'nothing came out for {text!r}')
     e = gaussian_filter1d(np.abs(x), 120); on = np.where(e > .012 * max(e.max() / .15, .3))[0]
-    return x[max(0, on[0] - 360): on[-1] + 700] if len(on) else x
+    return x[max(0, on[0] - 1300): on[-1] + 900] if len(on) else x
 def parts(x):
     f0, t = pw.harvest(x, FS, f0_floor=60, f0_ceil=600, frame_period=HOP); f0 = pw.stonemask(x, f0, t, FS); return f0, pw.cheaptrick(x, f0, t, FS), pw.d4c(x, f0, t, FS)
 def shift(sp, k):   # moves the resonances: a smaller or bigger mouth
@@ -91,6 +89,41 @@ def held(text, sid, secs, rng, high, how='scream', where=None):
     return level(grit(y, .25 if slow else .75), .22), s0 * HOP / 1000, s1 * HOP / 1000
 def gap(s): return np.zeros(int(s * FS))
 
+# Just talking, to each other
+def chatter(text, sid, speed): x = raw(text, sid, speed); return level(x, .17)
+def star(name):
+    sid, much, quick, pace = ACT[name]; rng = np.random.default_rng(zlib.crc32(name.encode())); track, clips, pos, had = [gap(.1)], [], .1, {}
+    def keep(kind, text, x, **more):
+        nonlocal pos; x = x.copy(); n = min(120, len(x) // 4); x[:n] *= np.linspace(0, 1, n); x[-n:] *= np.linspace(1, 0, n); clips.append({'k': kind, 't': text, 'a': round(pos, 3), 'd': round(len(x) / FS, 3), **more}); track.extend([x, gap(.08)]); pos += len(x) / FS + .08
+    def line(kind, q):
+        if q in had: clips.append({**had[q], 'k': kind}); return
+        if isinstance(q, str): keep(kind, q.upper(), shout(q, sid, rng, 1.0 if kind.startswith('go-') and much > .5 else much, quick * (1.1 if kind.startswith('go-') else 1)))
+        else:
+            head, a, b, c, word, secs, where = q; y, s0, s1 = held(word, sid, secs * (.9 + .25 * rng.random()), rng, 0, where=where); h = np.concatenate([shout(head.capitalize() + ',', sid, rng, much, 1.1), gap(.015)]) if head else gap(0); o = len(h) / FS
+            keep(kind, None, np.concatenate([h, y]), g=[head, a, b, c], s=[round(o + s0, 3), round(o + s1, 3)], h=round(o, 3))
+        had[q] = clips[-1]
+    for kind, l in crew.LINES[name].items():
+        for q in l:
+            if kind == 'anyway': keep(kind, q, chatter(q, sid, pace))
+            else: line(kind, q)
+    for q in OOF[:3]: keep('oof', 'OOF!', shout(q, sid, rng, .6, 1.25))
+    for kind, l in (('mega', MEGA), ('clean-mega', MEGACLEAN)):
+        for m in l: slowly(kind, m, sid, rng, 0, keep)
+    for kind, l in (('yelp', YELP), ('clean-yelp', YELPCLEAN)):
+        for t, word, secs in l: keep(kind, t, held(word, sid, secs, rng, 0)[0])
+    for kind, q in crew.talk(name): keep(kind, q, chatter(q, sid, pace))
+    return finish(name, track, crew.politely(clips), pos, high=0, shy=1)
+def slowly(kind, m, sid, rng, high, keep):
+    y, o, marks = [], 0, []
+    for a, b, c, word, secs in m:
+        if secs: x, s0, s1 = held(word, sid, secs, rng, high, 'slow'); x = np.concatenate([x, gap(.03)])
+        else: x, s0, s1 = held(word, sid, .22, rng, high); x = np.concatenate([gap(.05), x])
+        marks.append([a, b, c, round(o, 3), round(o + s0, 3), round(o + s1, 3)]); y.append(x); o += len(x) / FS
+    keep(kind, None, np.concatenate(y), m=marks)
+def finish(name, track, clips, pos, **more):
+    x = np.concatenate(track); os.makedirs(OUT, exist_ok=True); wav = f'/tmp/{name}.wav'; sf.write(wav, np.clip(x, -1, 1), FS)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'libopus', '-b:a', '40k', '-ac', '1', os.path.join(OUT, name + '.ogg')], check=True); print(name, len(clips), 'clips', round(pos, 1), 's'); return {**more, 'clips': clips}
+
 def record(name):
     sid, high = WHO[name]; rng = np.random.default_rng(zlib.crc32(name.encode())); track, clips, pos = [gap(.1)], [], .1
     def keep(kind, text, x, **more):
@@ -109,24 +142,13 @@ def record(name):
     for k, l in CLEAN.items():
         for q in some(l, 3 if k != 'faint' else 1): line('clean-' + k, q)
     for kind, l in (('mega', MEGA), ('clean-mega', MEGACLEAN)):
-        for m in l:
-            y, o, marks = [], 0, []
-            for a, b, c, word, secs in m:
-                if secs: x, s0, s1 = held(word, sid, secs, rng, high, 'slow'); x = np.concatenate([x, gap(.03)])
-                else: x, s0, s1 = held(word, sid, .22, rng, high); x = np.concatenate([gap(.05), x])
-                marks.append([a, b, c, round(o, 3), round(o + s0, 3), round(o + s1, 3)]); y.append(x); o += len(x) / FS
-            keep(kind, None, np.concatenate(y), m=marks)
+        for m in l: slowly(kind, m, sid, rng, high, keep)
     for kind, l in (('yelp', YELP), ('clean-yelp', YELPCLEAN)):
         for t, word, secs in l: keep(kind, t, held(word, sid, secs, rng, high)[0])
-    if name in ('adam', 'george', 'fenrir'):
-        for k, l in GO.items():
-            for q in l: keep(k, q.upper(), shout(q, sid, rng, 1.0, 1.25))
-    if name == 'adam':
-        for k, l in NAV.items():
-            for q in l: line(k, q, 1.0)
-    x = np.concatenate(track); os.makedirs(OUT, exist_ok=True); wav = f'/tmp/{name}.wav'; sf.write(wav, np.clip(x, -1, 1), FS)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'libopus', '-b:a', '40k', '-ac', '1', os.path.join(OUT, name + '.ogg')], check=True); print(name, len(clips), 'clips', round(pos, 1), 's'); return {'high': high, 'clips': clips}
+    return finish(name, track, clips, pos, high=high)
 if __name__ == '__main__':
     p = os.path.join(OUT, 'index.json'); all_ = json.load(open(p)) if os.path.exists(p) else {}
-    for n in sys.argv[2:] or WHO: all_[n] = record(n)
+    for n in sys.argv[2:] or [*WHO, *ACT]: all_[n] = star(n) if n in ACT else record(n)
+    # The crew's own voices, once they've all been recorded
+    if all(n in all_ for n in crew.CREW): all_['cast'] = {'crew': crew.CREW, 'law': ['michael', 'george', 'puck', 'michael'], 'dog': 'puck', **{k: v for k, v in all_.get('cast', {}).items() if k != 'crew'}}; all_['chats'] = crew.chats(); all_['answers'] = crew.answers()
     json.dump(all_, open(p, 'w'), separators=(',', ':'))

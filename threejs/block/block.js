@@ -15,7 +15,7 @@ import { detachableParts, contactShadows } from './damage.js';
 // Every drop moves on to a different time of day and weather.
 import { Controls } from './controls.js';
 import { Heist, names } from './heist.js';
-import { CURB, MID, shopWay, distance } from './layout.js';
+import { CURB, MID, shopWay, distance, spots } from './layout.js';
 import { makeStore } from './store.js';
 import { events, emit, point } from './events.js';
 import * as THREE from 'three';
@@ -39,6 +39,7 @@ import { DriveSound } from './drive-sound.js';
 import { Auditions } from './auditions.js';
 import { SoundKit } from './sound-kit.js';
 import { Voices } from './voices.js';
+import { Banter, whereabouts, side } from './banter.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
 import { Birds } from './birds.js';
@@ -447,7 +448,7 @@ function unlockAudio() {
 	voices.unlock();
 	radio.unlock(voices.ctx,voices.out);
 }
-function stopAudio() { dispatch.clear(); driveSound.clear(); auditions?.clear(); voices.clear(); }
+function stopAudio() { banter.cut(.25); dispatch.clear(); driveSound.clear(); auditions?.clear(); voices.clear(); }
 addEventListener('pointerdown', unlockAudio);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
 const lampPosts = props.list.filter(q=>q.lamp !== undefined);
@@ -985,7 +986,7 @@ function step(dt, present = true) {
 		if (Math.random() < .4) leak(5, p.clone().setY(1.6), { x: before[0].x * .5, y: 3, z: before[0].z * .5 });
 	}
 	// Only a flat-out smash sends anyone through the windscreen
-	flung -= dt; if (lost > 5.5 && lost < 10.9) nag('nav-hit', .6); navigate(dt);
+	flung -= dt; navigate(dt);
 	if (flung <= 0 && lost > 10.9 && !wheel.down && !fade && state.phase !== 'loading') { flung = 3; slow = .7; const big = huge(lost), sat = throwCrew(big ? Math.max(14, lost) : lost, before[0], big); if (big) megaCrash(sat[0]); if (sat.length) leak(14, p.clone().setY(1.6), { x: before[0].x * .5, y: 4, z: before[0].z * .5 }); }
 	tyres(dt);
 	smokeT += dt; if (smokeT > .09) { smokeT = 0;
@@ -1024,7 +1025,7 @@ function job(dt, p) {
 			state.cash += Math.round(state.bag); state.drops++;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
-			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); goal('pickup'); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); }));
+			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, left.length ? `${left.join(' AND ')} HAD TO GET THE BUS` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); goal('pickup'); people.reset(); heist?.reset(); fillSeats(); startFleetAway(); setLook(next); }));
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -1155,13 +1156,45 @@ function megaCrash(who = driver) {
 	mega = MEGA; megaWait = 45 + Math.random() * 45; flair = 0; voices.say(who, 'mega'); const at = new V3(), a = who.f.p; chase.shake(.6);
 	chase.glance = { t: 0, time: .95, much: .62, at: () => { const q = who.f.p; return who === driver ? at.set(q[0], q[1], q[2]) : at.set(q[24], q[25], q[26]); } };
 }
-// Whoever's got the map does his best, every so often, when the crew's first seat is filled
-let nagIn = 20, astray = 0, nearest = 1e9;
-function nag(what, odds = 1) { if (nagIn > 0 || mega > 0 || people.crew[1].out || Math.random() > odds) return; nagIn = 45 + Math.random() * 35; voices.say(sitting[1], what); }
+// The crew's director hears about everything that happens and decides who says something about it
+const banter = new Banter(voices), inCar = () => sitting.map((q, i) => people.crew[i].out ? null : q), onFoot = () => people.crew.map((q) => q.out && (q.mode === 'up' || q.cuffed) ? q : null);
+voices.onpoint = () => banter.cut(.25);
+{ const play = radio.play.bind(radio); radio.play = (id, now, mood) => { const length = play(id, now, mood); banter.heard(id, length); return length; }; }
+let robbed = 0, waitingFor = 0, cheer = 0, passedAt = 1e9, bump = 0, alone = 0, tailed = 0;
+events.addEventListener('job.started', () => { robbed = 0; });
+events.addEventListener('loot.grabbed', ({ detail: e }) => { if (!robbed) { robbed = 1; banter.remark('rob', { seat: e.crewId }); } });
+events.addEventListener('police.heatChanged', ({ detail: e }) => { if (e.currentLevel) { waitingFor = 5; banter.remark('cops'); } });
+events.addEventListener('crew.arrested', ({ detail: e }) => banter.remark('cuffed', { seat: e.crewId }));
+events.addEventListener('crew.rescued', ({ detail: e }) => banter.remark('freed', { seat: e.crewId, beat: .2 }));
+// The bigger the crash, the longer the silence, and the calmer whoever breaks it
+events.addEventListener('vehicle.crash', ({ detail: e }) => { banter.crash(Math.min(1, e.impactSpeed / 14), e.impactSpeed > 10.9); banter.remark('hit', { odds: .6, beat: .1, first: e.impactSpeed > 10 ? 0 : null }); });
+// What the crew can see out of the windows
+function lookAround(dt) {
+	const p = car.group.position, f = car.forward(), v = car.horizontalSpeed();
+	for (const c of traffic) { const t = c.body.translation(), q = c.body.linvel(), m = car.body.linvel(), d = Math.hypot(t.x - p.x, t.z - p.z), fast = Math.hypot(q.x - m.x, q.z - m.z); if (d < 3.3 && fast > 15 && !c.off) banter.remark('close', { beat: .4 }); }
+	let near = null, dist = 24; for (const u of cops) if (u.on && !u.dead) { const d = u.car.group.position.distanceTo(p); if (d < dist) { dist = d; near = u; } }
+	if (near && tailed < shared.uTime.value) { const at = whereabouts(p, f, near.car.group.position); if (at !== 'ahead') banter.remark(`cops-${at}`, { odds: .6 }); } if (near) tailed = shared.uTime.value + 5;
+	if (state.phase === 'pickup' && state.at) {
+		const d = state.at.distanceTo(p); if (d < 34 && d > 15 && passedAt > 60 && v > 5 && whereabouts(p, f, state.at) === 'ahead') banter.remark(`there-${side(p, f, { x: spots[0].x, z: spots[0].z })}`, { odds: .5 });
+		passedAt = Math.min(passedAt, d); if (passedAt < 13 && d > 25 && v > 8) { passedAt = 1e9; banter.remark('passed'); }
+	} else passedAt = 1e9;
+	alone = !people.crew[0].out && [1, 2, 3].every((i) => people.crew[i].out) && !heist?.robbing ? alone + dt : 0; if (alone > 1.8 && alone - dt <= 1.8) banter.remark('alone', { seat: 0 });
+	// Potholes come out in their voices
+	const y = car.body.linvel().y; voices.shake((y - bump) * .09); bump = y;
+}
+function direct(dt) {
+	const p = car.group.position, busy = fade || replays.active || flung > 0 || mega > 0 || heist?.robbing || state.phase === 'loading' || state.bust > 0; if (!busy) lookAround(dt);
+	if (cheer && !busy) { cheer = 0; banter.nextChat = Math.max(banter.nextChat, voices.clock + 5); banter.remark('away'); }
+	// The driver, waiting for somebody
+	if (heist?.alert && heist.robbing && !people.crew[0].out && people.crewOut.length && (waitingFor -= dt) < 0) { waitingFor = 14; banter.remark('late', { seat: 0 }); }
+	const chased = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 34);
+	banter.tick(dt, { people: inCar(), outside: onFoot(), calm: !busy, start: !chased && !dispatch.queue.length && !(state.phase === 'pickup' && state.at?.distanceTo(p) < 12), been: state.drops > 0 || state.phase === 'run' });
+}
+let astray = 0, nearest = 1e9;
 function navigate(dt) {
-	nagIn -= dt; if (!state.at || state.phase === 'loading') return; const p = car.group.position, d = Math.hypot(state.at.x - p.x, state.at.z - p.z), v = car.horizontalSpeed();
+	if (!state.at || state.phase === 'loading') return; const p = car.group.position, d = Math.hypot(state.at.x - p.x, state.at.z - p.z), v = car.horizontalSpeed();
 	astray = d < nearest - .5 || v < 6 ? 0 : astray + dt; nearest = astray > 0 ? Math.min(nearest, d) : d;
-	if (astray > 4) { astray = 0; nearest = d; nag('nav-lost', .7); } else if (v > 18 && car.loose > .6) nag('nav-fast', dt * .8);
+	if (astray > 4) { astray = 0; nearest = d; banter.remark('lost', { odds: .7 }); } else if (v > 18 && car.loose > .6) banter.remark('fast', { odds: dt * .8 });
 }
 // How fast time is passing: seconds of game for so many real ones
 function tempo(real) {
@@ -1185,6 +1218,7 @@ function gossip(what, who, c, force) {
 	if (what==='hit' || what==='ride' || what==='bowled' || what==='boing')
 		replays.event(what==='ride'?'Hood ornament':what==='boing'?'Trampoline':'Strike!',8,who.pos,who);
 	// What they have to say about it
+	if (c?.you && who.kind !== 'crew' && ['hit', 'bowled', 'ride'].includes(what)) banter.remark(who.mascot ? 'hotdog' : 'person', { beat: .9 });
 	if (['hit', 'off', 'bowled', 'trip'].includes(what)) voices.say(who, 'fly');
 	if (what === 'ride') voices.say(who, 'fly'); if (what === 'dive' || what === 'yelp') voices.say(who, 'dive');
 	if (what === 'rant' && Math.random() < .8) voices.say(who, 'rant'); if (what === 'mumble' && Math.random() < .4) voices.say(who, 'dive');
@@ -1284,9 +1318,9 @@ function draw(dt, elapsed = dt) {
 	capture = reflections.next(elapsed,look.mirror?.visible,high);
 	if (capture === 'car') reflectLive(car.group.position);
 	if (stages) look.render(card); else look.render();
-	voices.update(dt, camera, chase.focus);
+	direct(voices.real ?? dt); voices.update(dt, camera, chase.focus);
 	if (voices.mode === 'off' || !voices.ctx || replays.active || fade) dispatch.clear();
-	else dispatch.tick(elapsed, voices.live.length > 0);
+	else dispatch.tick(elapsed, voices.live.length > 0 || banter.urgent);
 	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic, heist?.alert && state.phase !== 'pickup' ? BELL : null);
 	hud();
 }
@@ -1451,5 +1485,5 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

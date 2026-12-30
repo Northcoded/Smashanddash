@@ -25,6 +25,8 @@ Run `node --test threejs/block/heist.test.mjs` from the repository root. For a m
 
 `voices.js` gives the floor to one person on the street and one in the car. Anyone else who gets hit gets a short yelp. A passenger's direction pad (IJKL on the keyboard, for Vern) shouts directions while they're in the car. Shouts wait in a queue of three, a repeat only changes what's waiting, and the third time of asking gets an angry version. The street drops back while someone in the car is talking.
 
+`banter.js` directs the crew: what they notice, who says it, when they stop and when they pick it up again. See [the director](AUDIO_INTEGRATION.md#the-crews-director).
+
 `../tools/movie_voices.py` replaces everybody with an acted cast from ElevenLabs, matched to [CAST.md](CAST.md). On GitHub: Actions, Movie voices, Run workflow. `price` is free, `try` records three characters to listen to, `everyone` puts the lot on a branch called `movie-voices`.
 
 People on foot find their way round stopped cars with `roundCar` in `contact.js`. If a crew member still makes no headway for two seconds they squeeze through, so a job can't hang on someone wedged in a corner. Traffic holds back from the shop during a robbery.

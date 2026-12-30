@@ -1,11 +1,14 @@
-// Everybody on the street has a voice: nine people, recorded by ../tools/voices.py, about thirty lines each. This picks who says
-// what, plays it from where they are, cuts it off when they hit the ground, and writes it over their heads as it's said.
+// Everybody has a voice: nine people for the street and the four crew, recorded by ../tools/voices.py. This picks who says what,
+// plays it from where they are, cuts it off when they hit the ground, and writes it over their heads as it's said.
+// When nothing's going on, the crew talk to each other. A crash cuts them off, and they pick it up again afterwards.
 import * as THREE from 'three';
+import { COLOUR } from './banter.js';
+import { vowel, stretch, lettersIn } from './mouth.js';
 
 const HERE = new URL('./assets/voices/', import.meta.url), pick = (l) => l[Math.floor(Math.random() * l.length)];
 // Who plays whom, unless index.json brings a cast of its own
 const CAST = { crew: ['michael', 'adam', 'george', 'fenrir'], law: ['michael', 'george', 'puck', 'michael'], dog: 'puck' };
-const ARROW = { left: ['\u25C0 ', ''], right: ['', ' \u25B6'], up: ['\u25B2 ', ''], down: ['\u25BC ', ''] }, COLOUR = ['#dfe6f2', '#ff7a62', '#62e096', '#ffd257'];
+const ARROW = { left: ['\u25C0 ', ''], right: ['', ' \u25B6'], up: ['\u25B2 ', ''], down: ['\u25BC ', ''] };
 
 let hissing = null;
 function hiss(ctx) {
@@ -16,7 +19,16 @@ function hiss(ctx) {
 // One line. rate: a little faster or slower makes two people out of one
 export function speak(ctx, out, t, buffer, clip, rate = 1) {
 	const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = buffer; n.playbackRate.value = rate; n.connect(g).connect(out); n.start(t, clip.a, clip.d);
-	return { stop(at) { g.gain.setTargetAtTime(0, at, .018); try { n.stop(at + .15); } catch { /* already finished */ } } };
+	let tail = null; const stop = (at) => { if (tail) try { tail.stop(at); } catch { /* already finished */ } g.gain.setTargetAtTime(0, at, .018); try { n.stop(at + .15); } catch { /* already finished */ } };
+	return { stop, bend(r) { n.playbackRate.setTargetAtTime(r, ctx.currentTime, .02); },
+		// Get stuck on the next vowel, pos seconds into the line, higher and higher until it's knocked out of them
+		hold(pos, force) {
+			const now = ctx.currentTime, v = vowel(buffer, clip.a + pos, Math.min(clip.a + clip.d, clip.a + pos + .3)); if (!v) { stop(now); return { held: 0, wait: 0 }; }
+			const held = .28 + .55 * Math.min(1, force), wait = Math.max(0, (v.at - clip.a - pos) / rate), at = now + wait, b = ctx.createBuffer(1, Math.ceil(held * 1.8 * buffer.sampleRate), buffer.sampleRate); b.copyToChannel(stretch(buffer.getChannelData(0), Math.round(v.at * buffer.sampleRate), v.period, b.length), 0);
+			const h = ctx.createBufferSource(), e = ctx.createGain(); h.buffer = b; h.connect(e).connect(out); h.playbackRate.setValueAtTime(rate, at); h.playbackRate.linearRampToValueAtTime(rate * (1.2 + .35 * force), at + held * .45); h.playbackRate.linearRampToValueAtTime(rate * 1.05, at + held);
+			e.gain.setValueAtTime(0, now); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(1.25, at + .02); e.gain.setValueAtTime(1.25, at + held - .05); e.gain.linearRampToValueAtTime(0, at + held); g.gain.setValueAtTime(1, at); g.gain.linearRampToValueAtTime(0, at + .02); try { n.stop(at + .05); } catch { /* already finished */ }
+			h.start(at); h.stop(at + held + .02); tail = h; return { held, wait };
+		} };
 }
 // The body hitting the ground
 export function thump(ctx, out, t, force = 8) {
@@ -52,8 +64,9 @@ export class Voices {
 		this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4';
 		document.body.append(this.box);
 		const s = document.createElement('style'); s.textContent = '@keyframes yell{0%{transform:translate(-50%,-50%) scale(.2) rotate(-9deg)}55%{transform:translate(-50%,-50%) scale(1.25) rotate(4deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(-2deg)}}.yell{position:absolute;font:900 20px/1 system-ui,Arial,sans-serif;color:#fff;white-space:nowrap;letter-spacing:.02em;text-shadow:0 0 2px #000,0 2px 0 #000,0 0 7px rgba(0,0,0,.75);animation:yell .22s ease-out both;transition:opacity .25s}';
+		s.textContent += '.yell.chat{font-weight:700;letter-spacing:0;animation:none;transform:translate(-50%,-50%)}';
 		document.head.append(s);
-		this.ready = fetch(new URL('index.json', HERE)).then((r) => r.json()).then(({ cast, ...who }) => { this.cast = cast ?? CAST; this.who = who; this.files = Object.fromEntries(Object.keys(who).map((n) => [n, fetch(new URL(`${n}.ogg`, HERE)).then((r) => r.arrayBuffer())])); }).catch((e) => console.warn('No voices:', e.message));
+		this.ready = fetch(new URL('index.json', HERE)).then((r) => r.json()).then(({ cast, chats, answers, ...who }) => { this.chats = chats ?? {}; this.answers = answers ?? {}; this.cast = cast ?? CAST; this.who = who; this.files = Object.fromEntries(Object.keys(who).map((n) => [n, fetch(new URL(`${n}.ogg`, HERE)).then((r) => r.arrayBuffer())])); }).catch((e) => console.warn('No voices:', e.message));
 	}
 	// Browsers stay silent until somebody presses something
 	unlock() {
@@ -100,7 +113,7 @@ export class Voices {
 	}
 	// A passenger pointing the way. They wait their turn; asking again only changes what they're about to say, or makes them cross
 	point(p, seat, way) {
-		if (this.mode === 'off' || !this.who || this._busy('mega')) return; const a = this.asked[seat] ??= { way: null, n: 0, at: -9 };
+		if (this.mode === 'off' || !this.who || this._busy('mega')) return; this.onpoint?.(); const a = this.asked[seat] ??= { way: null, n: 0, at: -9 };
 		a.n = a.way === way && this.clock - a.at < 4 ? a.n + 1 : 1; a.way = way; a.at = this.clock;
 		const waiting = this.queue.find((q) => q.seat === seat), saying = this.live.find((v) => v.seat === seat && v.way === way && v.t < v.c.d / v.rate);
 		if (waiting) { waiting.way = way; waiting.born = this.clock; } else if (!saying && this.queue.length < 3 && !(this.clock - a.spoke < 1.8)) this.queue.push({ p, seat, way, born: this.clock });
@@ -112,6 +125,21 @@ export class Voices {
 		const a = this.asked[q.seat], cross = a.n >= 3; if (cross) a.n = 0; const v = this._speak(q.p, `go-${q.way}${cross ? '-again' : ''}`, 'car'); if (!v) return;
 		a.spoke = this.clock; v.seat = q.seat; v.way = q.way; v.el.style.color = COLOUR[q.seat % 4];
 	}
+	// For the crew's director, banter.js: whether there's a line, how far through one they are, saying one, and stopping one
+	has(seat, what) { return !!this.who?.[this.cast.crew[seat]]?.clips.some((c) => c.k === what); }
+	busy(lane) { return this._busy(lane); }
+	get solo() { return this._busy('mega') || this.queue.length > 0 || this.live.some((v) => v.way && !v.cut && v.t < v.c.d / v.rate); }
+	progress(v) { return Math.min(1, v.t * v.rate / v.c.d); }
+	speak(p, what) { return this._speak(p, what, 'car'); }
+	// Stopped mid-word. Hit hard enough, they're caught on the vowel they were saying, and it turns into a yell
+	stop(v, force = 0) {
+		if (v.cut) return; const u = this.progress(v), text = v.c.t ?? v.text, at = lettersIn(text, u); v.cut = 1; v.left = .55; let held = 0, wait = 0, key = at;
+		if (force > .3 && v.sound?.hold) ({ held, wait } = v.sound.hold(v.t * v.rate, force)); else v.sound?.stop(this.ctx.currentTime);
+		if (held) { for (key = at; key < text.length && !/[aeiouy]/i.test(text[key]); key++); if (key >= text.length) for (key = at; key > 0 && !/[aeiouy]/i.test(text[key]); key--); v.caught = { t: 0, wait, held, head: text.slice(0, key), ch: text[key] }; v.left = wait + held + .5; }
+		else v.el.textContent = text.slice(0, Math.max(3, at)).trimEnd() + '\u2014';
+	}
+	// Bumps in the road, in their voices
+	shake(much) { for (const v of this.live) if (v.lane === 'car' && !v.cut) v.sound?.bend(v.rate * (1 + Math.max(-.09, Math.min(.09, much)))); }
 	_speak(p, what, lane) {
 		this.live = this.live.filter((v) => { if (v.p !== p) return true; this._drop(v); return false; });
 		const take = lane === 'mega' ? null : this.auditions?.line(p, what), c = take?.clip ?? this._line(p, what); if (!c) return null; const { name, rate } = this.voiceOf(p), mega = lane === 'mega', v = { p, c, what, lane, mega, t: 0, rate: mega ? 1 : rate, el: document.createElement('div') }; v.left = c.d / v.rate + (lane === 'yelp' ? .1 : .25);
@@ -138,10 +166,10 @@ export class Voices {
 		this.side = (at) => q.copy(at).project(camera).x * .8;
 		this.live = this.live.filter((v) => {
 			if ((v.left -= real) <= 0 || !v.p.out) { this._drop(v); return false; }
-			v.t += real; if (!v.cut) { const [a, z] = ARROW[v.way] ?? ['', ''], text = a + written(v.c, v.t * v.rate) + z; if (text !== v.text) { if (v.mega && !text.startsWith(v.text.slice(0, 3))) { v.el.style.animation = 'none'; void v.el.offsetWidth; v.el.style.animation = ''; } v.el.textContent = v.text = text; } }
+			v.t += real; if (v.caught) { const k = v.caught, on = (k.t += real) - k.wait; if (on > 0) { const text = k.head + k.ch.toUpperCase().repeat(Math.min(12, 2 + Math.floor(Math.min(on, k.held) * 16))) + (on > k.held ? '\u2014' : ''); if (text !== v.text) v.el.textContent = v.text = text; } } else if (!v.cut) { const [a, z] = ARROW[v.way] ?? ['', ''], text = a + written(v.c, v.t * v.rate) + z; if (text !== v.text) { if (v.mega && !text.startsWith(v.text.slice(0, 3))) { v.el.style.animation = 'none'; void v.el.offsetWidth; v.el.style.animation = ''; } v.el.textContent = v.text = text; } }
 			const f = v.p.f.p, d = camera.position.distanceTo(q.set(f[0], f[1], f[2])); q.y += v.mega ? 1.25 : .75; q.project(camera);
 			const on = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.1; v.el.style.opacity = !on ? 0 : v.left < .25 ? 0 : 1;
-			const size = (v.mega ? 58 : THREE.MathUtils.clamp(820 / d, 17, 38) * (v.lane === 'yelp' ? .62 : v.c.t?.length > 22 ? .8 : 1)) * h / 800, wide = v.el.textContent.length * size * .36, x = THREE.MathUtils.clamp((q.x * .5 + .5) * w, wide + 10, Math.max(wide + 10, w - wide - 10)); let y = Math.max(h * .16, (.5 - q.y * .5) * h);
+			const size = (v.mega ? 58 : THREE.MathUtils.clamp(820 / d, 17, 38) * (v.lane === 'yelp' ? .62 : v.chat ? .78 : v.c.t?.length > 22 ? .8 : 1)) * h / 800, wide = v.el.textContent.length * size * (v.chat ? .27 : .36), x = THREE.MathUtils.clamp((q.x * .5 + .5) * w, wide + 10, Math.max(wide + 10, w - wide - 10)); let y = Math.max(h * .16, (.5 - q.y * .5) * h);
 			// Nobody talks over anybody else, at least not in writing
 			for (let i = 0; i < 6; i++) { const o = taken.find((o) => Math.abs(o.x - x) < o.wide + wide && Math.abs(o.y - y) < (o.size + size) * .56); if (!o) break; y = o.y + (o.size + size) * .57; }
 			if (on) taken.push({ x, y, wide, size }); v.y = v.y === undefined ? y : v.y + (y - v.y) * Math.min(1, real * 14);
