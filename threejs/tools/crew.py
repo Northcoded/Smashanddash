@@ -143,7 +143,10 @@ def politely(clips):
     """The lines without swearing again, under their polite name. Same recording, so it costs nothing"""
     kinds = {c['k'] for c in clips}; words = lambda c: c.get('t') or ''
     swears = {c['k'] for c in clips if rude(words(c))}
-    return clips + [{**c, 'k': 'clean-' + c['k']} for c in clips if c['k'] in swears and not c['k'].startswith(('clean-', 'chat-', 'answer-')) and 'clean-' + c['k'] not in kinds and not rude(words(c))]
+    out = clips + [{**c, 'k': 'clean-' + c['k']} for c in clips if c['k'] in swears and not c['k'].startswith(('clean-', 'chat-', 'answer-')) and 'clean-' + c['k'] not in kinds and not rude(words(c))]
+    # Nothing polite was recorded for these? Something close will do
+    kinds = {c['k'] for c in out}; near = {k: k[:-6] for k in kinds if k.endswith('-again') and not k.startswith('clean-')} | ({'mega': 'clean-fly'} if 'mega' in kinds else {})
+    return out + [{**c, 'k': 'clean-' + k} for k, other in near.items() if 'clean-' + k not in kinds for c in clips if c['k'] == other][:]
 
 if __name__ == '__main__':
     radio = open(__file__.replace('tools/crew.py', 'block/radio/bank.js')).read(); assert not [k for k in ANSWERS if f'"{k}":' not in radio], 'that radio line is gone'

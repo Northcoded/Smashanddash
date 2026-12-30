@@ -3,6 +3,7 @@
 
     python3 movie_voices.py --try     the crew, a few lines each and one conversation, in one file to listen to. Changes nothing in the game
     python3 movie_voices.py --crew    records the four of them and puts them in the game. Everybody else stays as they are
+    python3 movie_voices.py --crew --full    every spare version of every line too. Without it, the crew fit in a free account's monthly credits
     python3 movie_voices.py           records everybody
     python3 movie_voices.py --redo rafe     forgets one character and makes them up again
     python3 movie_voices.py --price         says how much there is to record, and stops
@@ -22,7 +23,7 @@ KEEP = os.environ.get('VOICES_KEEP') or os.path.expanduser('~/.cache/smashanddas
 # To make somebody up instead, take out their voice and say who they are.
 # The crew's lines are in crew.py. The officers are the ones in block/CAST.md.
 CAST = {
-    'silas': dict(voice='N2lVS1w4EtoT3dr4eOWO', how='coldly', chat='deadpan'),
+    'silas': dict(voice='N2lVS1w4EtoT3dr4eOWO', how='cold', chat='deadpan'),
     'vern': dict(voice='pqHfZKP75CvOlQylNhV4', how='Minnesota accent', chat='warm Minnesota accent'),
     'rafe': dict(voice='JBFqnCBsd6RMkjVDRZzb', how='smooth Italian accent', chat='smooth Italian accent'),
     'perry': dict(voice='TX3LPaxmHKxFdv7VOQHJ', how='voice cracking', chat='nervous'),
@@ -47,14 +48,19 @@ SWEARS = [('Oh', 'F', 'U', 'CK'), ('', 'SH', 'I', 'T'), ('What the', 'F', 'U', '
 MILD = [('Oh', 'CR', 'U', 'MBS'), ('Holy', 'M', 'O', 'LY'), ('', 'N', 'O', '')]
 YELPS = ['Aah!', 'Fuck!', 'Waah!', 'Shit!', 'Eek!']; YELPS_CLEAN = ['Aah!', 'Waah!', 'Eek!']
 
-HOW = {'fly': '[screaming]', 'dive': '[shouting]', 'rant': '[angry]', 'rob': '[shouting]', 'cops': '[alarmed]', 'late': '[impatient]', 'cuffed': '[indignant]', 'freed': '[relieved]', 'nav': '[yelling]', 'close': '[yelling]', 'there': '[yelling]', 'passed': '[yelling]', 'go': '[yelling]'}
+HOW = {'fly': '[screaming]', 'freed': '[relieved]', 'late': '[impatient]', 'tada': '[breathless]', 'cool': '[breathless]', 'alone': '[deadpan]'}
+FULL = '--full' in sys.argv; RARE = ('bow', 'jelly', 'faint', 'there-left', 'there-right', 'clean-mega')   # nobody misses these
 def ours(name, c):
     L = []
     for kind, l in crew.LINES[name].items():
-        k = kind.replace('clean-', '').split('-')[0]; how = f"[{c['chat']}]" if kind == 'anyway' else HOW.get(k, '') + ('' if k in ('fly', 'go') else f"[{c['how']}]")
+        if not FULL:   # a couple of versions each, and always one that's fit for polite mode
+            if kind in RARE: continue
+            most = 3 if kind == 'rant' else 1 if kind.startswith(('go-', 'cops-')) or kind in ('hotdog', 'person', 'close', 'nav-fast', 'nav-lost') else 2; clean = [q for q in l if isinstance(q, str) and not crew.rude(q)]
+            l = l[:most] if kind.endswith('fly') or kind.endswith('-again') or any(q in clean for q in l[:most]) else l[:most - 1] + clean[:1]
+        k = kind.replace('clean-', '').split('-')[0]; how = f"[{c['chat']}]" if kind == 'anyway' else HOW.get(k, f"[shouting][{c['how']}]")
         for q in l: L.append((kind, q if isinstance(q, str) else (q[0].capitalize(), *q[1:4]), how))
     L += [('oof', t, '[winded]') for t in ('Oof!', 'Ow!')] + [('yelp', t, '[startled scream]') for t in YELPS[:3]] + [('clean-yelp', t, '[startled scream]') for t in YELPS_CLEAN[:2]]
-    L += [('mega', [('A', 'A', 'H'), ('F', 'U', 'CK'), ('SH', 'I', 'T'), ('F', 'U', 'CK')], '[screaming in terror]'), ('clean-mega', [('N', 'O', ''), ('CR', 'U', 'MBS'), ('N', 'O', '')], '[screaming in terror]')]
+    L += [('mega', [('A', 'A', 'H'), ('F', 'U', 'CK'), ('SH', 'I', 'T'), ('F', 'U', 'CK')], '[screaming in terror]'), ('clean-mega', [('N', 'O', ''), ('CR', 'U', 'MBS'), ('N', 'O', '')], '[screaming in terror]')][:2 if FULL else 1]
     return L + [(k, t, f"[{c['chat']}]") for k, t in crew.talk(name)]
 # Everything one character says, as (kind, plain text or a held line, direction)
 def script(name):
@@ -72,7 +78,7 @@ def script(name):
     for i in (0, 1): L.append(('clean-fly', MILD[(n + i) % 3], '[screaming][falling from a height]'))
     L.append(('clean-dive', 'Whoa!', '[shouting]')); 
     return L
-word = lambda a, b, z, n=7: a + b * n + z
+word = lambda a, b, z, n=5: a + b * n + z
 def spoken(q):
     if isinstance(q, str): return q
     if isinstance(q, list): return '! '.join(word(*w) for w in q[:-1]) + '! ' + ''.join(q[-1]) + '!'
@@ -114,20 +120,22 @@ def together(name, lines):
     for kind, q, how in lines:
         if isinstance(q, list): out.append((how, [q])); continue
         g = now.get(how)
-        if g is None or sum(len(spoken(x)) + 2 for x in g) + len(spoken(q)) > 300: g = now[how] = []; out.append((how, g))
+        if g is None or sum(len(spoken(x)) + 1 for x in g) + len(spoken(q)) > 700: g = now[how] = []; out.append((how, g))
         if q not in g: g.append(q)
     return out
-def pages(name, lines): return {(how, spoken(q)): (how, '\n\n'.join(map(spoken, g)), sum(len(spoken(x)) + 2 for x in g[:i])) for how, g in together(name, lines) for i, q in enumerate(g)}
+def pages(name, lines): return {(how, spoken(q)): (how, '\n'.join(map(spoken, g)), sum(len(spoken(x)) + 1 for x in g[:i])) for how, g in together(name, lines) for i, q in enumerate(g)}
 def pcm(mp3, extra=()): return array.array('h', subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', *extra, '-f', 's16le', '-ar', str(FS), '-ac', '1', 'pipe:1'], input=mp3, stdout=subprocess.PIPE, check=True).stdout)
 # When each letter is said. The directions in brackets may or may not be counted, so find the words themselves
 def letters(r, said, length):
-    a = r.get('alignment') or r.get('normalized_alignment') or {}; ch = ''.join(c[:1] or ' ' for c in a.get('characters', [])); i = ch.rfind(said)
+    a = r.get('alignment') or r.get('normalized_alignment') or {}
+    if '\n' in said and not a: sys.exit('\nElevenLabs sent no timings, so these lines can\'t be cut apart. Nothing in the game has changed.')
+    ch = ''.join(c[:1] or ' ' for c in a.get('characters', [])); i = ch.rfind(said)
     if i >= 0: return a['character_start_times_seconds'][i:i + len(said)], a['character_end_times_seconds'][i:i + len(said)]
     n = len(said); return [length * k / n for k in range(n)], [length * (k + 1) / n for k in range(n)]
 def clip(name, kind, q, how, page):
     _, whole, o = page; r, _ = take(name, whole, how); slow = kind.endswith('mega'); x = pcm(base64.b64decode(r['audio_base64'])); said = spoken(q); S, E = letters(r, whole, len(x) / FS)
     if whole != said:   # this line's share of the recording
-        n = len(said); before = E[o - 3] if o else 0; after = S[o + n + 2] if o + n + 2 < len(S) else len(x) / FS; a, b = max(before, S[o] - .12), min(after, E[o + n - 1] + .35); x = x[int(a * FS):int(b * FS)]; S, E = [t - a for t in S[o:o + n]], [t - a for t in E[o:o + n]]
+        n = len(said); before = E[o - 2] if o else 0; after = S[o + n + 1] if o + n + 1 < len(S) else len(x) / FS; a, b = max(before, S[o] - .12), min(after, E[o + n - 1] + .35); x = x[int(a * FS):int(b * FS)]; S, E = [t - a for t in S[o:o + n]], [t - a for t in E[o:o + n]]
     # Cut to the noise itself
     top = max(map(abs, x), default=1) or 1; loud = [i for i in range(0, len(x), 60) if abs(x[i]) > top * .035]; a = max(0, (loud[0] if loud else 0) - 480); b = min(len(x), (loud[-1] if loud else len(x)) + 1400); x = x[a:b]; S = [max(0, t - a / FS) for t in S]; E = [max(0, t - a / FS) for t in E]
     if slow:   # like a tape with a thumb on it, until the last word
@@ -138,10 +146,10 @@ def clip(name, kind, q, how, page):
     for i in range(n): x[i] = x[i] * i // n; x[-1 - i] = x[-1 - i] * i // n
     c = {'k': kind}; R = lambda t: round(t, 3)
     if isinstance(q, str): c['t'] = q if kind == 'anyway' or kind.startswith(('chat-', 'answer-')) else q.upper()
-    elif isinstance(q, tuple): head, s, v, z = q; o = len(head) + 1 if head else 0; m = o + len(s); c.update(t=None, g=[head.upper(), s, v, z], h=R(S[o]), s=[R(S[m]), R(E[m + 7 * len(v) - 1])])
+    elif isinstance(q, tuple): head, s, v, z = q; o = len(head) + 1 if head else 0; m = o + len(s); c.update(t=None, g=[head.upper(), s, v, z], h=R(S[o]), s=[R(S[m]), R(E[m + 5 * len(v) - 1])])
     else:
         o = 0; M = []
-        for i, (s, v, z) in enumerate(q): reps = 1 if i == len(q) - 1 else 7; m = o + len(s); M.append([s, v, z, R(S[o]), R(S[m]), R(E[m + reps * len(v) - 1])]); o = m + reps * len(v) + len(z) + 2
+        for i, (s, v, z) in enumerate(q): reps = 1 if i == len(q) - 1 else 5; m = o + len(s); M.append([s, v, z, R(S[o]), R(S[m]), R(E[m + reps * len(v) - 1])]); o = m + reps * len(v) + len(z) + 2
         c.update(t=None, m=M)
     return c, x
 def ogg(x, path): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(FS), '-ac', '1', '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '48k', path], input=x.tobytes(), check=True)
@@ -156,8 +164,10 @@ def main():
         for f in os.listdir(KEEP):
             if f.startswith((who[0] + '-', who[0] + '.')): os.remove(kept(f))
     trial = '--try' in arg; four = trial or '--crew' in arg; work = {n: script(n) for n in (crew.CREW if four else CAST)}
-    if trial: work = {n: [next(q for q in l if q[0] == k) for k in ('rant', 'fly', 'cops')] + [q for q in l if q[0].startswith('chat-tip-')] for n, l in work.items()}
-    book = {n: pages(n, l) for n, l in work.items()}; todo = {(n, whole, how) for n, l in book.items() for how, whole, _ in l.values() if not os.path.exists(saved(n, whole, how))}
+    book = {n: pages(n, l) for n, l in work.items()}
+    if trial:   # what's recorded here is used again by --crew, so listening first costs nothing extra
+        for n, l in work.items(): one = next(book[n][how, spoken(q)][1] for k, q, how in l if k.startswith('chat-')); two = next(book[n][how, spoken(q)][1] for k, q, how in l if k == 'fly'); work[n] = [q for q in l if book[n][q[2], spoken(q[1])][1] in (one, two)]; book[n] = {k: v for k, v in book[n].items() if v[1] in (one, two)}
+    todo = {(n, whole, how) for n, l in book.items() for how, whole, _ in l.values() if not os.path.exists(saved(n, whole, how))}
     if todo:
         print(f'{sum(map(len, work.values()))} lines to record in {len(todo)} goes, {sum(len(a) + len(b) + 1 for _, a, b in todo):,} characters counting the stage directions. That comes out of your ElevenLabs credits.')
         if '--price' in arg: return
