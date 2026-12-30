@@ -114,7 +114,7 @@ export class DriveSound {
 		node.buffer = sample?.buffer ?? this.buffer(cue);
 		node.playbackRate.value = .9 + (now*3.719 % 1)*.17;
 		gain.gain.value = level * (cue === 'crash' ? 1 : sample ? .78 : .52);
-		node.connect(gain).connect(v._spot({ pos: v.ear.clone().copy(position) }));
+		node.connect(gain).connect(v._spot({ pos: v.ear.clone().copy(position) }, 'effects'));
 		node.onended = () => this.hits.delete(node);
 		this.hits.add(node);
 		node.start();

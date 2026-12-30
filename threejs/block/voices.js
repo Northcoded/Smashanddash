@@ -60,7 +60,7 @@ export class Voices {
 		if (this.mode === 'off') return;
 		if (!this.ctx) {
 			const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; this.ctx = new C(); const c = this.ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; this.out = this.ctx.createGain(); this.out.gain.value = .9; this.out.connect(c).connect(this.ctx.destination);
-			this.bus = {}; for (const k of ['street', 'car', 'yelp']) { this.bus[k] = this.ctx.createGain(); this.bus[k].gain.value = k === 'yelp' ? .6 : 1; this.bus[k].connect(this.out); }
+			this.bus = {}; for (const k of ['street', 'car', 'yelp', 'effects']) { this.bus[k] = this.ctx.createGain(); this.bus[k].gain.value = k === 'yelp' ? .6 : 1; this.bus[k].connect(this.out); }
 			this.ready.then(async () => { for (const [n, f] of Object.entries(this.files ?? {})) try { this.sounds[n] = await this.ctx.decodeAudioData(await f); } catch (e) { console.warn('Voice', n, e.message); } });
 		}
 		this.auditions?.unlock();
