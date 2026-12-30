@@ -111,7 +111,7 @@ export class DriveSound {
 		on('crew.aboard', ()=>'cardoor', ()=>.6);
 		on('vehicle.rattle', ()=>'metal', ()=>.56);
 		on('vehicle.glass', ()=>'glass', ()=>.78);
-		on('vehicle.partLost', e => e.part, () => .77);
+		on('vehicle.partLost', e => ({ hood: 'door', trunk: 'door', roof: 'crash', wheel: 'metal' })[e.part] ?? e.part, () => .77);
 		on('vehicle.crash', () => 'crash', e => clamp(e.impactSpeed/15));
 		on('police.collision', () => 'metal', () => .65);
 	}

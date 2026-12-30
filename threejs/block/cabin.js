@@ -10,8 +10,10 @@ export function rig(g, mesh, paint, trim, wheels) {
 	const doors = data.doors = place.map(([x,,z], i) => {
 		const hinge = new THREE.Group();
 		hinge.position.set(Math.sign(x)*.916, .69, z + (i < 2 ? .94 : .86));
-		const panel = new THREE.Mesh(new THREE.BoxGeometry(.045,.49,.92), paint);
-		panel.position.z = -.46;
+		// The paint goes by where things are on the car, so the panel has to know. Otherwise it's painted like the inside
+		const on = hinge.position;
+		const panel = new THREE.Mesh(new THREE.BoxGeometry(.045,.49,.92).translate(on.x,on.y,on.z-.46), paint);
+		panel.position.copy(on).negate();
 		const handle = new THREE.Mesh(new THREE.BoxGeometry(.035,.036,.18), trim);
 		handle.position.set(Math.sign(x)*.034,.11,-.75);
 		hinge.add(panel, handle);

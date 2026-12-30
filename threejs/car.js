@@ -228,7 +228,7 @@ export class Car {
 		const both = input.left && input.right && input.last, digital = both ? (input.last === 'left' ? 1 : input.last === 'right' ? -1 : 0) : (input.left ? 1 : 0) - (input.right ? 1 : 0);
 		const steer = input.steer ?? digital, gas = input.up && !input.down, hand = !!input.handbrake;
 		// What it's carrying: how it pulls, stops, turns, holds the road, and its top speed
-		const { pull = 1, stop = 1, turn: bend = 1, hold: bite = 1, top = 1 } = this.load ?? {}, fastest = this.tune.maxSpeed * top;
+		const { pull = 1, stop = 1, turn: bend = 1, hold: bite = 1, top = 1 } = this.load ?? {}, bits = this.whole?.handling(), fastest = this.tune.maxSpeed * top;
 		this.wheel = this.wheel ?? 0; this.turn = this.turn ?? 0; this.loose = this.loose ?? 0;
 		// A key is all or nothing, so the wheel does what a thumb would: a tap nudges it, holding winds it on, slower the faster you're
 		// going, and the other way catches it at once. A stick already does that, so it's only smoothed
@@ -251,7 +251,7 @@ export class Car {
 
 		if (this.grounded) {
 			let a = 0;
-			if (gas && fs < fastest && !standing) a = lerp(this.tune.engineAccel * (1.42 - .5 * clamp(fs / this.tune.maxSpeed, 0, 1)), 18, spin) * pull * (.35 + .65 * this.foot);   // jumps off the line
+			if (gas && fs < fastest && !standing) a = lerp(this.tune.engineAccel * (1.42 - .5 * clamp(fs / this.tune.maxSpeed, 0, 1)), 18, spin) * pull * (.35 + .65 * this.foot) * (bits?.pull ?? 1);   // jumps off the line
 			if (input.down) a = fs > .5 ? -this.tune.brakeDecel * stop * (.3 + .7 * this.stamp) : fs > -this.tune.maxReverse ? -this.tune.engineAccel * 1.2 * pull : 0;
 			this.body.addForce({ x: fwd.x * a * mass, y: 0, z: fwd.z * a * mass }, true);
 			// Locked back wheels drag it to a stop
@@ -276,7 +276,7 @@ export class Car {
 		if (!hand && speed > 3) free -= Math.atan2(side, Math.abs(fs) + .5) * (steer ? 1.9 : 2.8);
 		const settle = !steer && !hand && L < .1 && fs > 5 ? this.assist?.(this, fwd) ?? 0 : 0;
 		this.turn += (lerp(held, free, spin) - this.turn) * (1 - Math.exp(-dt * lerp(18, hand ? 9 : 6, spin) * bend));
-		this.body.setAngvel({ x: 0, y: this.turn + settle + (this.tug ?? 0), z: 0 }, true);
+		this.body.setAngvel({ x: 0, y: this.turn + settle + (this.tug ?? 0) + (bits?.drift ?? 0) * clamp(fs / 14, -1, 1), z: 0 }, true);
 
 		// What the tyres are doing to the road: back pair, front pair
 		const brake = input.down && fs > 7 ? .75 : 0;

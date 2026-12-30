@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { spares } from './damage.js';
 
 // Only render state crosses this boundary. Never seek a physics body or fire
 // gameplay events while scrubbing. One contiguous allocation per frame.
@@ -8,8 +9,8 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 	const nodes = units?[units.air,units.rotor,units.beam,units.spot,units.van,units.strip,...extra]:[...extra], seats = [], parts = new Map();
 	for (const c of cars) {
 		const data=c.body80.userData;
-		nodes.push(c.group,c.lean,...c.wheels,...Object.values(data.panes));
-		for (const part of [...data.doors,...data.bumpers.values()]) {
+		nodes.push(c.group,c.lean,...c.wheels,...spares(c),...Object.values(data.panes));
+		for (const part of [...data.doors,...data.bumpers.values(),...Object.values(data.panels??{})]) {
 			nodes.push(part);
 			parts.set(part,c.body80);
 		}

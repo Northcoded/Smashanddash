@@ -105,6 +105,10 @@ A key is all or nothing, so `Car._slide` winds the wheel on the way a thumb woul
 
 Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Walls keep their full colour, and `OLD` in `kit.js` is the paint. `T` steps through the looks.
 
+## Falling apart
+
+`assembly.js` is the list of what's bolted to a car and how much each part takes. Doors and bumpers were already loose; now the hood, trunk lid, roof and wheels are too. A panel works loose and flaps first, then the next knock or the wind takes it. A car never loses its last two wheels, and never more than two parts in one knock. Missing wheels drag it to that side and slow it down; missing panels make it a touch quicker. `car80` cuts the panels out of the painted shell, `damage.js` throws them, `snapshots.js` records them, and a visit to the garage puts everything back. Upgrades are meant to go in the same list.
+
 ## Blood
 
 `wounds.js` decides how bad it is from how hard they were hit: a trip is a few drops, a car at speed is a burst, a pool and, some of the time, a fountain. `blood.js` does the rest.
