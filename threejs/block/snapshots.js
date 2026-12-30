@@ -3,7 +3,7 @@ import { spares } from './damage.js';
 
 // Only render state crosses this boundary. Never seek a physics body or fire
 // gameplay events while scrubbing. One contiguous allocation per frame.
-export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,scene,streaks,marks}) {
+export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,props,fleet,store,scene,streaks,marks}) {
 	const actors = [...people.crew,...people.police,...people.list];
 	const meshes = [...new Set(props.list.map(p=>p.mesh))];
 	const nodes = units?[units.air,units.rotor,units.beam,units.spot,units.van,units.strip,...extra]:[...extra], seats = [], parts = new Map();
@@ -21,7 +21,7 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 	const base = nodes.length*9 + seats.length*4;
 	const actorWidth = 53;
 	const width = dynamic.reduce((n,m)=>n+1+m.instanceMatrix.array.length+m.instanceMatrix.count*3,0) + base + actors.length*actorWidth + fleet.list.length*16 +
-		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 2 + (units?1:0);
+		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3 + (units?1:0);
 	const make = ()=>({ data:new Float32Array(width),time:0 });
 	function write(frame) {
 		const a=frame.data;
@@ -58,7 +58,7 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 		}
 		if(units) a[k++]=units.beam.scale.y;
 		for (const m of fixtures) a[k++]=+m.visible;
-		a[k++]=marks.n; a[k++]=streaks.n;
+		a[k++]=marks.n; a[k++]=streaks.n; a[k++]=clock.now;
 	}
 	const q=new THREE.Quaternion(), v=new THREE.Vector3(), seat={}, joints=new Float64Array(45);
 	function show(frame,next,t) {
@@ -112,7 +112,9 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 		if(units) { units.beam.scale.y=a[k]+(b[k]-a[k])*t; k++; }
 		for (const m of fixtures) m.visible=!!a[k++];
 		marks.geo.setDrawRange(0,Math.min(a[k++],marks.capacity)*6);
-		streaks.rewind(a[k]);
+		streaks.rewind(a[k++]);
+		// Explosions only need telling what time it is
+		clock.now=a[k]+(b[k]-a[k])*t;
 	}
 	function subject(frame,index,out,head=false) {
 		if (index<0) return false;
@@ -121,5 +123,9 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 		out.fromArray(frame.data,offset+(head?1:25));
 		return true;
 	}
-	return {make,write,show,subject,actors,yaw:(a,index)=>a.data[base+index*actorWidth+52]};
+	// Where one of the recorded objects was
+	const place=(frame,node,out)=>out.fromArray(frame.data,nodes.indexOf(node)*9);
+	// Where the traffic was
+	const traffic=frame=>fleet.list.map((c,i)=>{ const k=base+actors.length*actorWidth+i*16; return {x:frame.data[k+12],z:frame.data[k+14]}; });
+	return {make,write,place,traffic,show,subject,actors,yaw:(a,index)=>a.data[base+index*actorWidth+52]};
 }

@@ -32,8 +32,12 @@
 		#cardA { font-size: 54px; } #cardB { font-size: 24px; color: #ffc93c; margin-top: 10px; }
 		#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #06080d; font-size: 24px; z-index: 9; }
 		#hud { background:none } #crew { background:#111923bd; padding:6px 10px; border-radius:4px } #cash { font-size:28px } #bag { top:52px; font-size:16px } #toast { font-size:clamp(19px,3vw,34px) }
-			.watching #hud,.watching > button { display:none }
+			.watching #hud,.watching > button,.watching .yell,.watching #toast { display:none }
 		#replay { position:fixed; inset:auto 0 0; z-index:4; padding:18px 4vw; background:linear-gradient(transparent,#070b14ee 40%); font-size:14px }
+		#clip { position:fixed; left:4vw; bottom:5vh; z-index:4; pointer-events:none; text-shadow:0 2px 8px #000c; font-size:clamp(18px,2.4vw,30px); animation:clip .5s ease-out }
+		#clip small { display:block; margin-top:4px; font-size:12px; opacity:.6 }
+		@keyframes clip { from { opacity:0; translate:-12px 0 } }
+		#clip[hidden] { display:none }
 		#replayTitle { color:#ffca44; margin-right:12px }
 		#timeline { display:block; width:100%; accent-color:#ffca44; margin:12px 0; cursor:pointer }
 		#replay button { background:#192439; color:#fff; border:1px solid #ffffff40; font:inherit; padding:6px 10px; border-radius:4px; cursor:pointer }
@@ -78,6 +82,7 @@
 		<button id="facesOpen">Add faces</button>
 		<button id="gore">Blood: on</button>
 	</dialog>
+	<div id="clip" hidden><span id="clipTitle"></span><small>ANY KEY TO CARRY ON  •  V FOR CONTROLS</small></div>
 	<section id="replay" hidden aria-label="Replay controls">
 		<strong id="replayTitle"></strong><span id="moment"></span>
 		<input id="timeline" type="range" aria-label="Replay time" min="0" step="0.01">

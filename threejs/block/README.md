@@ -109,6 +109,10 @@ Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Wal
 
 `assembly.js` is the list of what's bolted to a car and how much each part takes. Doors and bumpers were already loose; now the hood, trunk lid, roof and wheels are too. A panel works loose and flaps first, then the next knock or the wind takes it. A car never loses its last two wheels, and never more than two parts in one knock. Missing wheels drag it to that side and slow it down; missing panels make it a touch quicker. `car80` cuts the panels out of the painted shell, `damage.js` throws them, `snapshots.js` records them, and a visit to the garage puts everything back. Upgrades are meant to go in the same list.
 
+## Explosions
+
+`blast.js` works every flame, spark and puff out from how long ago it started, on the graphics card. Nothing is stepped, so a replay only sets `blast.now`. Smoke waits its turn, so the whole column is laid down at the moment of the bang.
+
 ## Blood
 
 `wounds.js` decides how bad it is from how hard they were hit: a trip is a few drops, a car at speed is a burst, a pool and, some of the time, a fountain. `blood.js` does the rest.
@@ -123,7 +127,9 @@ Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Wal
 
 ## Instant replay
 
-Press V to replay the last five seconds of game time. This pauses the shared game for everyone. The director moves from overhead to street level, slows down the impact and follows the person who went flying. A reaction angle closes the shot. You can switch views or drag the timeline to pause and scrub.
+`director.js` films it: one camera waits at the scene while the car comes at it, time slows for the hit, then a single move round whoever came off worst. Highlights after a drop or a bust show nothing but a line of text, and any key moves on (V brings up the controls).
+
+Press V to replay the last ten seconds of game time. This pauses the shared game for everyone. The director moves from overhead to street level, slows down the impact and follows the person who went flying. A reaction angle closes the shot. You can switch views or drag the timeline to pause and scrub.
 
 | Action | Keyboard | Joined gamepad |
 | --- | --- | --- |
@@ -137,7 +143,7 @@ Press V to replay the last five seconds of game time. This pauses the shared gam
 
 The highest-scoring incident plays once at delivery. Hits less than 700 ms apart build a combo. A lone minor collision won't trigger an automatic replay. Skipping continues the payout screen. Restarting clears the recording.
 
-The recorder samples at up to 24 Hz and keeps two banks of 120 visual snapshots plus one live restore slot. It interpolates the main cars and character poses. Scrubbing never steps Rapier, replays dialogue or awards money. Transient particles are hidden, and lighting, vehicle dents and recycled decal slots can reflect the end of the clip. Replays stay in memory only.
+The recorder samples at up to 24 Hz and keeps two banks of 240 visual snapshots plus one live restore slot. It interpolates the main cars and character poses. Scrubbing never steps Rapier, replays dialogue or awards money. Transient particles are hidden, and lighting, vehicle dents and recycled decal slots can reflect the end of the clip. Replays stay in memory only.
 
 ## County Dispatch
 

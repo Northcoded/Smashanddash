@@ -51,16 +51,14 @@ function knockDown(p, vx, vy, vz) {
 }
 
 export function street(scene,world,people,effects,props,car,cops) {
-	const ignition=new Ignitions(), flashes=[];
+	const ignition=new Ignitions();
 	const detonate=p=>{
 		const at=new THREE.Vector3().copy(p.body.translation());
 		p.hidden=true;
 		p.body.setEnabled(false);
 		p.mesh.setMatrixAt(p.i,tmp.matrix.makeScale(0,0,0));
 		p.mesh.instanceMatrix.needsUpdate=true;
-		flashes.push({at,age:0});
-		effects.crashSparks(at);
-		effects.bits(at,new THREE.Vector3(0,5,0),28,0xff861e);
+		effects.bits(at,new THREE.Vector3(0,6,0),22,0x3a302c);
 		scatter(at,{x:3,z:2},'post',0xb72719);
 		for(const q of props.list) {
 			if(q.hidden || q===p || !close(at,q.center,6)) continue;
@@ -88,27 +86,6 @@ export function street(scene,world,people,effects,props,car,cops) {
 		mesh.frustumCulled = false;
 		scene.add(mesh);
 		return mesh;
-	}
-	const fire=batch(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({toneMapped:false}),4*9);
-	const colors=[0xfff5bb,0xff981b,0xe7410b,0x513e38,0x382f31].map(c=>new THREE.Color(c));
-	function burn(dt) {
-		fire.count=0;
-		for(let i=flashes.length-1;i>=0;i--) {
-			const f=flashes[i], t=(f.age+=dt)/.94;
-			if(t>=1) {flashes.splice(i,1);continue;}
-			for(let j=0;j<9;j++) {
-				const a=j*2.4, r=Math.sqrt(t)*(j%3)*.88;
-				tmp.position.copy(f.at);
-				tmp.position.x+=Math.cos(a)*r;
-				tmp.position.z+=Math.sin(a)*r;
-				tmp.position.y+=t*(2+j*.57);
-				tmp.scale.setScalar((.85+.14*(j%3))*Math.min(1,.35+t*8)*(1-t*t));
-				tmp.updateMatrix();
-				fire.setColorAt(fire.count,colors[Math.min(4,Math.floor(t*6+j%3*.34))]);
-				fire.setMatrixAt(fire.count++,tmp.matrix);
-			}
-		}
-		if(fire.count) fire.instanceMatrix.needsUpdate=fire.instanceColor.needsUpdate=true;
 	}
 	const pieces = batch(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial(),MAX);
 	const rubble = batch(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({roughness:.74}),MAX);
@@ -202,7 +179,6 @@ export function street(scene,world,people,effects,props,car,cops) {
 	}
 	function update(dt) {
 		ignition.step(dt,detonate);
-		if(flashes.length || fire.count) burn(dt);
 		if (!jets.length && !loose.length) return;
 		const live = people.everyone;
 		spray.count = 0;
@@ -269,9 +245,8 @@ export function street(scene,world,people,effects,props,car,cops) {
 	}
 	function reset() {
 		ignition.reset();
-		flashes.length=fire.count=0;
 		while (loose.length) drop(loose.length-1);
 		jets.length = rubble.count = pieces.count = spray.count = 0;
 	}
-	return {impact,update,reset,scatter,jolt,flatten,replayMeshes:[pieces,spray,rubble,fire]};
+	return {impact,update,reset,scatter,jolt,flatten,replayMeshes:[pieces,spray,rubble]};
 }

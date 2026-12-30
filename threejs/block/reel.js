@@ -1,7 +1,8 @@
 // Reuse the recording slots. Pin the winning clip by exchanging slots with
 // the spare bank, so a long chase never copies a whole movie in one frame.
+import { LEAD, TAIL } from './director.js';
 export class Reel {
-	constructor(make, capacity = 120) {
+	constructor(make, capacity = 240) {
 		this.ring = Array.from({length:capacity},make);
 		this.spares = Array.from({length:capacity},make);
 		this.reset();
@@ -40,7 +41,7 @@ export class Reel {
 		write(frame);
 		this.head = (i+1)%this.ring.length;
 		this.count = Math.min(this.count+1,this.ring.length);
-		if (this.pending && this.time-this.pending.time>=2.2) this.finish();
+		if (this.pending && this.time-this.pending.time>=TAIL) this.finish();
 	}
 	pinned(i) { return this.best?.pinned.has(this.ring[i]); }
 	recent() {
@@ -54,21 +55,21 @@ export class Reel {
 	}
 	finish() {
 		if (!this.pending || this.count<2) return;
-		const frames = this.recent().filter(f=>f.time>=this.pending.time-1.65);
+		const frames = this.recent().filter(f=>f.time>=this.pending.time-LEAD);
 		if (frames.length<2) return;
 		this.release();
 		this.best = {...this.pending,frames,pinned:new Set(frames)};
 		this.pending = null;
 	}
 	capture() {
-		const frames=this.recent().filter(f=>f.time>=this.time-3.2);
+		const frames=this.recent().filter(f=>f.time>=this.time-5);
 		if(frames.length<2) return null;
 		return {frames,time:frames.at(-1).time-.52,label:'Boxed in',capture:true};
 	}
 	clip(highlight) {
 		if (highlight) {
 			this.finish();
-			if (this.best?.score>=7 && this.best.frames.length>=12) return this.best;
+			if (this.best?.score>=9 && this.best.frames.length>=12) return this.best;
 			return null;
 		}
 		if (this.count<2) return null;

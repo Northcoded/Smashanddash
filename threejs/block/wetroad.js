@@ -43,6 +43,8 @@ export function wetRoad(look, rain, grain) {
 					pool=min(textureLod(clear,p,1.1).rgb,vec3(1.6))*.45+min(textureLod(clear,p+vec2(0.,.010),2.3).rgb,vec3(2.))*.30+texture2D(smear,p).rgb*.35;pool=pool*(.62+.62*graze)+film*.45+near*.05;
 					pool+=pool*r.z*1.1+texture2D(smear,q).rgb*r.z*.25;}
 				vec3 c=mix(film,pool,w.x);
+				// Down at street level a headlight's reflection would fill the picture. Bright stays bright, but not blinding
+				c/=1.+max(c.r,max(c.g,c.b))*5.*smoothstep(.34,.10,up);
 				gl_FragColor=vec4(c*strength*exp(-far*far*haze*haze),1.);}`,
 	});
 	m.material.uniforms.haze = { get value() { return look.scene.fog.density; } };

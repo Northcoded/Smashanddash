@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reel, sample } from './reel.js';
 import { snapshots } from './snapshots.js';
 import { shared } from '../materials.js';
+import { lens, pace, round, shotAt, stand } from './director.js';
 
 const angles = ['Director','Street','Overhead','Follow','Reaction'];
 const speeds = [1,.5,.25,2];
@@ -16,7 +17,8 @@ export function replay(options) {
 	const original=camera.clone(false), hole=new THREE.Vector4();
 	const previous=new Set();
 	let active=null, angle=0, speed=0, paused=false, time=0, start=0, stop=0;
-	let finish, visible, automatic=true;
+	let finish, visible, automatic=true, quiet=false, shown=0, post, was, held=0;
+	const aim=new THREE.Vector3(), path=[];
 	function event(label,value,pos,actor) {
 		if (active || !pos || car.group.position.distanceToSquared(pos)>42*42) return;
 		reel.event(label,value,pos,actor);
@@ -34,7 +36,8 @@ export function replay(options) {
 		const actor=[...people.police,...people.list].find(p=>p.out && p.mode==='limp' && p.pos.distanceToSquared(e.position)<.1);
 		event(actor?.kind==='cop'?'Officer down':'Clear the sidewalk',11,e.position,actor);
 	});
-	function begin(after,capture=false) {
+	// after: what happens when it's over. Highlights play by themselves with nothing on screen but a line of text, and any key moves on
+	function begin(after,capture=false,caption='') {
 		if (active) return;
 		const clip=capture ? reel.capture() : reel.clip(!!after);
 		if (!clip) { after?.(); return; }
@@ -45,13 +48,27 @@ export function replay(options) {
 		stop=clip.frames.at(-1).time;
 		speed=angle=0;
 		paused=false;
+		quiet=!!after;
+		shown=held=0;
+		was=undefined;
 		tape.write(live);
+		// Everywhere the car goes on the way in, to find a spot that sees it all
+		path.length=0;
+		const moment=clip.time ?? stop;
+		clip.frames.forEach((f,i)=>{ if(i%5===0 && f.time>moment-2.6 && f.time<moment+.3) path.push(tape.place(f,car.group,new THREE.Vector3())); });
+		if(!path.length) path.push(car.group.position.clone());
+		const scene=path.at(-1).clone();
+		if(clip.focus && !capture) scene.lerp(clip.focus,.5);
+		scene.y=.8;
+		post=new THREE.Vector3().copy(stand(path,scene,(a,b)=>!blocked(a,b,a.y,(b.y??0)+.8,.3),clip.frames.filter(f=>Math.abs(f.time-moment)<2.4).filter((f,i)=>i%16===0).flatMap(tape.traffic)));
 		original.copy(camera,false);
 		hole.copy(shared.uHole.value);
 		visible=hidden.map(m=>m.visible);
 		for (const m of hidden) m.visible=false;
 		controls.clear();
-		panel.hidden=false;
+		panel.hidden=quiet;
+		$('clip').hidden=!quiet;
+		$('clipTitle').textContent=caption || clip.label;
 		document.body.classList.add('watching');
 		$('moment').textContent=clip.label;
 		$('replayTitle').textContent=capture?'BUSTED  /  REPLAY':after?'JOB HIGHLIGHT':'INSTANT REPLAY';
@@ -67,6 +84,7 @@ export function replay(options) {
 		hidden.forEach((m,i)=>m.visible=visible[i]);
 		controls.clear();
 		panel.hidden=true;
+		$('clip').hidden=true;
 		document.body.classList.remove('watching');
 		const done=finish;
 		finish=null;
@@ -79,6 +97,15 @@ export function replay(options) {
 				automatic=!automatic;
 				options.say(automatic?'JOB HIGHLIGHTS ON':'JOB HIGHLIGHTS OFF');
 			} else return false;
+			return true;
+		}
+		if (quiet) {
+			// Keys still held from driving don't count, and neither does one let go of a moment too late
+			if (repeat || shown<.35) return true;
+			if (code!=='KeyV') { exit(); return true; }
+			quiet=false;
+			panel.hidden=false;
+			$('clip').hidden=true;
 			return true;
 		}
 		if (code==='ArrowLeft'||code==='ArrowRight') {
@@ -107,7 +134,8 @@ export function replay(options) {
 	}
 	function draw(dt) {
 		const delta=time-active.time;
-		const rate=speeds[speed]*(speed===0 && delta>-.13 && delta<.56 ? .32 : 1);
+		const rate=speeds[speed]*(speed===0 && active.time!==undefined ? active.capture ? 1-.6*THREE.MathUtils.smoothstep(delta,-.2,.2) : pace(delta) : 1);
+		shown+=dt;
 		if (!paused) {
 			if (time>=stop) { exit(); return; }
 			time=Math.min(stop,time+dt*rate);
@@ -115,7 +143,7 @@ export function replay(options) {
 		const [a,b,k]=sample(active.frames,time);
 		tape.show(a,b,k);
 		const beat=time-active.time;
-		const shot=angle || (active.capture ? (beat<-.9 ? 2 : 1) : active.time===undefined ? 3 : beat<-.35 ? 2 : beat<.18 ? 1 : beat<1.15 ? 3 : 4);
+		const shot=angle || (active.time===undefined || beat<-3.4 || beat>5 ? 3 : shotAt(active.capture ? -1 : beat));
 		const close=shot===4;
 		const actor=tape.subject(a,active.index,target,close);
 		if (actor && tape.subject(b,active.index,end,close)) target.lerp(end,k);
@@ -142,10 +170,18 @@ export function replay(options) {
 			if (actor) front.set(0,0,1).applyAxisAngle(camera.up,tape.yaw(a,active.index));
 			eye.copy(front).multiplyScalar(actor?3.1:6).add(new THREE.Vector3(.7,.85,0));
 		}
+		if (shot==='wait') eye.copy(post).sub(target);
+		if (shot==='round') eye.copy(round(post,target,beat)).sub(target);
 		eye.add(target);
-		if (blocked(eye,target,eye.y,target.y,.1)) eye.set(target.x, target.y+13,target.z+1);
+		// A camera has weight. It follows what it's filming instead of being nailed to it, except across a cut
+		const cut=was!==shot || paused || Math.abs(time-held)>.25;
+		was=shot; held=time;
+		aim.lerp(target,cut ? 1 : 1-Math.exp(-dt*(shot==='wait'?9:7)));
+		target.copy(aim);
+		if (!cut && shot!=='wait') eye.lerpVectors(camera.position,eye,1-Math.exp(-dt*6));
+		if (shot!=='wait' && blocked(eye,target,eye.y,target.y,.1)) eye.set(target.x, target.y+13,target.z+1);
 		camera.position.copy(eye);
-		camera.fov=close?32:48;
+		camera.fov=shot==='wait' ? THREE.MathUtils.lerp(cut?lens(eye.distanceTo(target)):camera.fov, lens(eye.distanceTo(target)), 1-Math.exp(-dt*4)) : close?32:shot==='round'?46:48;
 		camera.lookAt(target);
 		camera.updateProjectionMatrix();
 		camera.updateMatrixWorld();
@@ -153,11 +189,11 @@ export function replay(options) {
 		render(target,dt);
 		bar.value=time-start;
 		$('angle').textContent=angles[angle];
-		$('speed').textContent=rate+'×';
+		$('speed').textContent=rate.toFixed(2).replace(/\.?0+$/,'')+'×';
 		$('play').textContent=paused?'Play':'Pause';
 	}
 	return {reel,key,pads,draw,exit,event,get active(){return !!active;},
 		record:dt=>reel.record(dt,tape.write),
-		bust:done=>automatic?begin(done,true):done(),
-		drop:done=>automatic?begin(done):done()};
+		bust:(done,caption)=>automatic?begin(done,true,caption):done(),
+		drop:(done,caption)=>automatic?begin(done,false,caption):done()};
 }

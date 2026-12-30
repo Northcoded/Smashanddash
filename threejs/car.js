@@ -125,8 +125,9 @@ export class Car {
 		this.beamU = { strength: { value: 0 } };
 		const mat = new THREE.ShaderMaterial({
 			uniforms: this.beamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-			vertexShader: 'varying float d;varying vec3 n,v;void main(){d=-position.z/7.5;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
-			fragmentShader: 'uniform float strength;varying float d;varying vec3 n,v;void main(){float e=pow(clamp(abs(dot(n,v)),.0001,1.),1.6);gl_FragColor=vec4(vec3(1.,.86,.6)*pow(clamp(1.-d,.0001,1.),1.6)*e*strength,1.);}',
+			vertexShader: 'varying float d,into;varying vec3 n,v;void main(){d=-position.z/7.5;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);into=dot(normalize(normalMatrix*vec3(0.,0.,-1.)),v);gl_Position=projectionMatrix*p;}',
+			// Looking down the barrel of one you'd see layer on layer of it. Thin it out, or it's a white wall
+			fragmentShader: 'uniform float strength;varying float d,into;varying vec3 n,v;void main(){float e=pow(clamp(abs(dot(n,v)),.0001,1.),1.6);gl_FragColor=vec4(vec3(1.,.86,.6)*pow(clamp(1.-d,.0001,1.),1.6)*e*strength*(1.-.93*smoothstep(.35,.92,into)),1.);}',
 		});
 		const cone = new THREE.ConeGeometry(1.25, 7.5, 24, 1, true).translate(0, -3.75, 0).rotateX(Math.PI / 2);
 		for (const x of [-0.6, 0.6]) {
@@ -231,11 +232,12 @@ export class Car {
 		const { pull = 1, stop = 1, turn: bend = 1, hold: bite = 1, top = 1 } = this.load ?? {}, bits = this.whole?.handling(), fastest = this.tune.maxSpeed * top;
 		this.wheel = this.wheel ?? 0; this.turn = this.turn ?? 0; this.loose = this.loose ?? 0;
 		// A key is all or nothing, so the wheel does what a thumb would: a tap nudges it, holding winds it on, slower the faster you're
-		// going, and the other way catches it at once. A stick already does that, so it's only smoothed
+		// going, and the other way catches it at once. Letting go means letting go: anything the car does after that feels like somebody else's hands.
+		// A stick already does that, so it's only smoothed
 		const quick = clamp((Math.abs(fs) - 6) / 15, 0, 1), catching = steer * this.wheel < 0;
-		const ease = !this.eased ? (steer ? 6.5 : 9) : input.steer !== undefined ? 13 : catching ? 11 : steer ? (hand ? 8 : lerp(6.8, 4.1, quick)) : lerp(9, 6.5, quick);
+		const ease = !this.eased ? (steer ? 6.5 : 9) : input.steer !== undefined ? 13 : catching ? 11 : steer ? (hand ? 8 : lerp(6.4, 4.4, quick)) : 15;
 		this.wheel += clamp(steer - this.wheel, -ease * dt, ease * dt);
-		const turned = this.eased && input.steer === undefined ? this.wheel * (.42 + .58 * Math.abs(this.wheel)) : this.wheel;
+		const turned = this.eased && input.steer === undefined ? this.wheel * (.62 + .38 * Math.abs(this.wheel)) : this.wheel;
 		// Feet aren't switches either
 		this.foot = this.eased ? clamp((this.foot ?? 0) + (gas ? 7 : -12) * dt, 0, 1) : 1; this.stamp = this.eased ? clamp((this.stamp ?? 0) + (input.down ? 9 : -14) * dt, 0, 1) : 1;
 
@@ -270,12 +272,12 @@ export class Car {
 		}
 
 		// Turning: with the wheels gripping it follows the road speed; with the back loose the engine swings it round
-		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = turned * (2.55 - .7 * pace) * clamp(fs / 6, -1, 1) * bend;
+		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = turned * (this.eased ? 2.5 - .92 * pace : 2.55 - .7 * pace) * clamp(fs / 6, -1, 1) * bend;
 		let free = turned * (this.burning ? 3.15 : hand ? 3.5 * Math.min(1, speed / 7) : 2.7 * Math.min(1, speed / 5)) * bend;
 		// Off the handbrake the nose wants to follow where the car is really going, so a slide can be held or caught
 		if (!hand && speed > 3) free -= Math.atan2(side, Math.abs(fs) + .5) * (steer ? 1.9 : 2.8);
 		const settle = !steer && !hand && L < .1 && fs > 5 ? this.assist?.(this, fwd) ?? 0 : 0;
-		this.turn += (lerp(held, free, spin) - this.turn) * (1 - Math.exp(-dt * lerp(18, hand ? 9 : 6, spin) * bend));
+		this.turn += (lerp(held, free, spin) - this.turn) * (1 - Math.exp(-dt * lerp(this.eased && !steer ? 26 : 18, hand ? 9 : 6, spin) * bend));
 		this.body.setAngvel({ x: 0, y: this.turn + settle + (this.tug ?? 0) + (bits?.drift ?? 0) * clamp(fs / 14, -1, 1), z: 0 }, true);
 
 		// What the tyres are doing to the road: back pair, front pair

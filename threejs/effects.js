@@ -195,9 +195,9 @@ export class Effects {
 		}
 	}
 
-	scorch(at, size) {
+	scorch(at, size, y = 0) {
 		const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this.scorchMat);
-		m.position.set(at.x, 0.05 + this.scorches.length % 5 * 0.004, at.z);
+		m.position.set(at.x, y + 0.05 + this.scorches.length % 5 * 0.004, at.z);
 		m.rotation.y = Math.random() * 6;
 		this.scene.add(m);
 		this.scorches.push(m);

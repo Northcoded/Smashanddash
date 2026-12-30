@@ -35,7 +35,8 @@ export const NOISE = `
 export const TOGETHER = `
 	uniform sampler2D uContact;uniform sampler2D uGlow;uniform vec3 uSunDir;uniform vec3 uSunCol;
 	vec2 mapUv(vec3 w){return vec2(w.x/480.+.5,.5-w.z/480.);}
-	vec3 spill(vec3 w){return texture2D(uGlow,mapUv(w)).rgb*uNight*exp(-max(w.y,0.)*.3);}\n`;
+	// Lamps make pools, not a wash: the dim outer half of each falls away
+	vec3 spill(vec3 w){vec3 g=texture2D(uGlow,mapUv(w)).rgb;return g*mix(.30,1.,smoothstep(.12,.85,max(g.r,max(g.g,g.b))))*uNight*exp(-max(w.y,0.)*.3);}\n`;
 export const HAZE = (w) => `
 	#ifdef USE_FOG
 		{

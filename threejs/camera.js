@@ -32,13 +32,16 @@ export class ChaseCamera {
 		const turn = 1 - Math.exp(-(out ? 0.6 : 3.2) * dt);
 		if (car.tune?.slide && !out && !face) {
 			// In a slide, look where the car is going rather than where its nose points. In a doughnut, hold still and let it spin.
-			const v = car.body.linvel(), s = Math.hypot(v.x, v.z), f = car.forward(), L = car.loose ?? 0;
+			const v = car.body.linvel(), s = Math.hypot(v.x, v.z), f = car.forward(), L = car.loose ?? 0, slid = THREE.MathUtils.clamp((L - .26) / .34, 0, 1);   // the tail hanging out a little under power isn't a slide
 			const spinning = L > .4 && Math.abs(car.turn) > 1.2 && s < 10 || car.burning;
 			this.calm = (this.calm ?? 0) + ((spinning ? 1 : 0) - (this.calm ?? 0)) * (1 - Math.exp(-dt * (spinning ? 9 : 2.2)));
-			if (s > 6 && L > .05) f.lerp(new THREE.Vector3(v.x / s, 0, v.z / s), Math.min(1, L * 1.4));
+			if (s > 6 && slid) f.lerp(new THREE.Vector3(v.x / s, 0, v.z / s), slid);
 			const off = Math.atan2(this.dir.z * f.x - this.dir.x * f.z, this.dir.x * f.x + this.dir.z * f.z);
-			const rate = THREE.MathUtils.clamp(off * 3.4, -2.7, 2.7) * (1 - this.calm);
-			this.swing = (this.swing ?? 0) + (rate - (this.swing ?? 0)) * (1 - Math.exp(-11 * dt));
+			// Turn along with the car, not after it. A camera that only chases the nose is still swinging long after you've let go, and you end up
+			// steering against the camera. In a slide the nose isn't where you're going, so there it only chases
+			const along = (car.turn ?? 0) * .72 * (1 - slid);
+			const rate = THREE.MathUtils.clamp(along + off * 4, -2.9, 2.9) * (1 - this.calm);
+			this.swing = (this.swing ?? 0) + (rate - (this.swing ?? 0)) * (1 - Math.exp(-15 * dt));
 			this.dir.applyAxisAngle(UP, this.swing * dt);
 		} else this.dir.lerp(face ?? car.forward(), face ? 1 - Math.exp(-3 * dt) : turn).setY(0);
 		if (this.dir.lengthSq() < 0.01) this.dir.copy(car.forward());
@@ -52,15 +55,21 @@ export class ChaseCamera {
 		this.mid.lerp(out ? mid : carPos, out ? ease : 1 - Math.exp(-10 * dt));
 		this.spread += ((out ? spread : 0) - this.spread) * ease;
 
+		// Speed stretches the view up the road; the throttle leaves it behind a little and the brakes run it up the boot
+		const v = car.horizontalSpeed(), push = THREE.MathUtils.clamp((v - (this.was ?? v)) / Math.max(dt, .004), -30, 16); this.was = v;
+		this.rush = (this.rush ?? 0) + (THREE.MathUtils.clamp((v - 5) / 18, 0, 1) - (this.rush ?? 0)) * (1 - Math.exp(-2.2 * dt));
+		this.surge = (this.surge ?? 0) + (push - (this.surge ?? 0)) * (1 - Math.exp(-5 * dt));
+		const stretch = 2.6 * this.rush + this.surge * .085;
+
 		const at = (base, back, up) => base.clone().addScaledVector(this.dir, -back).setY(up);
 		// Room behind for something on a rope
 		this.tow = (this.tow ?? 0) + ((car.towing ? 1 : 0) - (this.tow ?? 0)) * (1 - Math.exp(-2.2 * dt)); const T = this.tow;
-		const lift = this.lift ?? 0, chase = at(carPos, CHASE.back - 9 * lift + 4.5 * T, CHASE.up + 11 * lift + 3 * T);   // lift: raised to see over a building
+		const lift = this.lift ?? 0, chase = at(carPos, CHASE.back - 1.2 + stretch - 9 * lift + 4.5 * T, CHASE.up + 11 * lift + 3 * T);   // lift: raised to see over a building
 		this.tight = (this.tight ?? 0) + ((close ? 1 : 0) - (this.tight ?? 0)) * ease;
 		const pull = this.spread * (WIDE.perSpread - 0.25 * this.tight);
 		const wide = at(this.mid, WIDE.back - 5 * this.tight + pull, WIDE.up - 7 * this.tight + pull);
 		const k = this.wide * this.wide * (3 - 2 * this.wide);
-		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 7 * lift - 4 * (this.calm ?? 0) - 5.5 * T).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
+		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 1 + 3 * this.rush - 7 * lift - 4 * (this.calm ?? 0) - 5.5 * T).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));
 		// A glance at something worth seeing, then back to the road
 		if (this.glance) { const g = this.glance; g.t += dt; if (g.t > g.time) this.glance = null; else look.lerp(g.at(), Math.sin(Math.PI * Math.min(1, g.t / g.time)) * g.much); }

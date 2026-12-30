@@ -50,6 +50,7 @@ import { Voices } from './voices.js';
 import { Banter, whereabouts, side } from './banter.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
+import { Blast } from './blast.js';
 import { Birds } from './birds.js';
 import { Rain } from './rain.js';
 import { wetRoad } from './wetroad.js';
@@ -62,10 +63,10 @@ const $ = (id) => document.getElementById(id);
 
 // ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
-	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x06122e, skyMid: 0x10306a, horizon: 0x2a6aa8, fog: 0x16365f, fogDensity: .0062, sun: 0x8fc0ff, sunIntensity: 2.3, sunDir: [-16, 26, 14], skyLight: 0x4f9cff, groundLight: 0x1c3a5c, fill: 2.0, env: .85, exposure: 1.4, shafts: .04, night: 1, reflect: 1.5, rain: true, bloom: .36, wet: 1, cool: [-.012, .012, .034], warm: [.012, .004, -.008], vivid: .42 }],
-	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x1f78dc, skyMid: 0x86c4f2, horizon: 0xdcefff, fog: 0xa9cdec, fogDensity: .0032, sun: 0xfff0d2, sunIntensity: 10.5, sunDir: [21, 19, -13], skyLight: 0x8fc2ff, groundLight: 0xc2a884, fill: 2.1, env: .55, exposure: 1.06, shafts: .35, bloom: .1, reflect: 0, wet: 0, cool: [-.006, .004, .018], warm: [.014, .006, -.012], vivid: .4 }],
-	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x2f6fd0, skyMid: 0xe9b490, horizon: 0xffdca6, fog: 0xc0aeb8, fogDensity: .0034, sun: 0xffc98a, sunIntensity: 10, sunDir: [-20, 13, 20], skyLight: 0x86b2ff, groundLight: 0x8a8078, fill: 2.0, env: .7, exposure: 1.0, shafts: 1.0, night: .5, bloom: .2, reflect: .55, wet: .55, cool: [-.006, .004, .022], warm: [.018, .006, -.012], vivid: .4 }],
-	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .85, rain: true, wet: .9 }],
+	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x06122e, skyMid: 0x10306a, horizon: 0x2a6aa8, fog: 0x0c213a, fogDensity: .0034, sun: 0x8fc0ff, sunIntensity: 1.5, sunDir: [-16, 26, 14], skyLight: 0x4f9cff, groundLight: 0x1c3a5c, fill: 1.05, env: .55, exposure: 1.38, shafts: .04, night: 1, reflect: .95, rain: true, bloom: .28, wet: 1, cool: [-.012, .008, .03], warm: [.012, .003, -.008], vivid: .5, deep: .04, snap: .65 }],
+	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x1f78dc, skyMid: 0x86c4f2, horizon: 0xdcefff, fog: 0xa9cdec, fogDensity: .0032, sun: 0xfff0d2, sunIntensity: 10.5, sunDir: [21, 19, -13], skyLight: 0x8fc2ff, groundLight: 0xc2a884, fill: 1.6, env: .5, exposure: 1.05, shafts: .3, bloom: .1, reflect: 0, wet: 0, cool: [-.006, .004, .018], warm: [.014, .006, -.012], vivid: .42, deep: .025, snap: .55 }],
+	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x2f6fd0, skyMid: 0xe9b490, horizon: 0xffdca6, fog: 0xc0aeb8, fogDensity: .0034, sun: 0xffc98a, sunIntensity: 10, sunDir: [-20, 13, 20], skyLight: 0x86b2ff, groundLight: 0x8a8078, fill: 1.4, env: .6, exposure: 1.02, shafts: .8, night: .5, bloom: .18, reflect: .5, wet: .55, cool: [-.006, .004, .022], warm: [.018, .006, -.012], vivid: .42, deep: .03, snap: .55 }],
+	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0055, sun: 0xdfe6ea, sunIntensity: 2.6, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.35, env: .65, exposure: 1.05, shafts: 0, night: .3, bloom: .16, reflect: .7, rain: true, wet: .9, cool: [-.008, .004, .02], warm: [.012, .004, -.008], vivid: .4, deep: .035, snap: .6 }],
 ];
 for (const [k, , t] of LOOKS) TIMES[k] = t;
 
@@ -438,7 +439,7 @@ Object.assign(copLight[0].shadow.camera, { near: .3, far: 26 }); copLight[0].sha
 // In high detail the two nearest street lamps throw real shadows
 const lampSpots = [0, 1].map(() => { const l = new THREE.SpotLight(0xffd6a0, 0, 24, 1.2, .55, 1.5); Object.assign(l.shadow.camera, { near: 1, far: 24 }); l.shadow.mapSize.setScalar(1024); l.shadow.bias = -.0006; l.shadow.normalBias = .07; scene.add(l, l.target); return l; });
 car.headlight.position.set(0, .5, -2.75); car.headlight.shadow.mapSize.setScalar(1024); Object.assign(car.headlight.shadow.camera, { near: .4, far: 34 }); car.headlight.shadow.bias = -.003; car.headlight.shadow.normalBias = .10;
-const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
+const mist = new Mist(scene), blast = new Blast(scene, mist.u), rain = new Rain(scene, mist.u, { low });
 
 // ---- People, signs, light
 const voices = new Voices();
@@ -707,7 +708,7 @@ function restart(keep) {
 	if (store) car.place(AX - 5.1, -24, Math.PI);
 	else car.place(-AX - 5.1, -24, Math.PI);
 	controls.clear(); slow = mega = wedged = 0; chase.glance = null; chase.shopSeen=false;
-	impactTime = recent.length = before.length = 0; marks.clear(); streaks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); mist.clear(); mend();
+	impactTime = recent.length = before.length = 0; marks.clear(); streaks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); blast.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
 	startFleetAway(); people.reset(); heist?.reset(); fillSeats();
 	state.at = null; goal('pickup');
@@ -724,7 +725,7 @@ function busted(reason) {
 		cutTo('BUSTED',reason,()=>restart(true));
 		$('damageReport').textContent=summary;
 		fade.hold=3.7;
-	});
+	}, 'BUSTED');
 }
 function cutTo(title, sub, fn) { $('damageReport').textContent=''; if (fade) return; fade = { t: 0, fn, done: false }; $('cardA').textContent = title; $('cardB').textContent = sub; $('fade').className = 'on'; }
 
@@ -776,6 +777,11 @@ function glanceAt(at,time,much) {
 for (const name of ['building.breached', 'building.collapse']) events.addEventListener(name, ({ detail: d }) => {
 	const big = d.kind === 'brick' ? 1 : d.kind === 'sign' ? .7 : .35, n = Math.round(3 + big * 8);
 	for (let i = 0; i < n; i++) mist.puff({ x: d.position.x + rnd() * 2, y: .5 + Math.random() * 1.8, z: d.position.z + rnd() * 3 }, { x: rnd() * 5, y: .5 + Math.random() * 1.3, z: rnd() * 5 }, { size: .4 + Math.random() * .4, grow: 1.7, life: 1 + Math.random() * 1.3, alpha: .16 + .2 * big, bright: 1.5, drag: 2.4 });
+});
+events.addEventListener('street.blast',({detail:{position:p}})=>{
+	blast.boom({x:p.x,y:Math.max(.5,p.y),z:p.z});
+	effects.scorch(p,8,onWalk(p.x,p.z)?.15:0);
+	chase.shake(.9*Math.max(0,1-Math.hypot(p.x-car.group.position.x,p.z-car.group.position.z)/45));
 });
 for(const name of ['building.collapse','street.blast']) events.addEventListener(name,({detail})=>{
 	const at=new V3().copy(detail.position);
@@ -1047,7 +1053,7 @@ function step(dt, present = true) {
 		}
 		if(car.damage.wheel>.45 && car.horizontalSpeed()>9 && Math.random()<.24)
 			effects.crashSparks(car.body80.localToWorld(new V3(car.damage.side*.86,.17,car.damage.front ? 1.52 : -1.42)));
-		for (const u of cops) if (u.on && u.dead) effects._spawn(effects.puffs, u.car.group.localToWorld(new V3(0, .8, -1.8)), new V3(.4, 2, .2), .5 + Math.random() * .4, 1.6, 0x55555c); }
+		for (const u of cops) if (u.on && u.dead) mist.puff(u.car.group.localToWorld(new V3(rnd() * .3, .9, -1.8)), { x: .5, y: 2.2, z: .2 }, { size: .4, grow: 2.2, life: 1.9, alpha: .5, bright: .4, drag: .8 }); }
 	if (!fade) {
 		people.update(dt, vehicles(), gossip, you, present || !!freeze);
 		heist?.update(dt, you, people.police);
@@ -1076,7 +1082,7 @@ function job(dt, p) {
 			const extra = cargo?.value ?? 0; state.cash += Math.round(state.bag) + extra; state.drops++; state.bag += extra;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
-			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? `${left.length ? `${left.join(' AND ')} HAD TO GET THE BUS  •  ` : ''}${state.drops%4===0?"SPREE COMPLETE  •  ":""}NEXT  ${nextJob(state.drops).name}  •  HEAT ${heatFor(state.drops)}` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }));
+			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? `${left.length ? `${left.join(' AND ')} HAD TO GET THE BUS  •  ` : ''}${state.drops%4===0?"SPREE COMPLETE  •  ":""}NEXT  ${nextJob(state.drops).name}  •  HEAT ${heatFor(state.drops)}` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); blast.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }), `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`);
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -1350,7 +1356,8 @@ function draw(dt, elapsed = dt) {
 	fleet.sync(seen, chase.focus.x, chase.focus.z);
 
 	pointers.forEach((m, i) => { const q = people.crew[i]; m.visible = q.out; if (q.out) { m.position.set(q.pos.x, Math.max(q.pos.y, q.f.p[1] - 1) + 2.5 + Math.sin(shared.uTime.value * 5) * .15, q.pos.z); m.rotation.y = shared.uTime.value * 2; m.material.color.setHex(q.cuffed || q.caught >= 1.1 && Math.sin(shared.uTime.value * 30) > 0 ? 0xff1b19 : q.seat ? q.f.look.inner : 0x63dcff).multiplyScalar(2.4); } });
-	effects.update(dt);
+	effects.update(dt); blast.update(dt);
+	const glare = blast.light(effects.flash.position); if (glare) { effects.flash.color.setHex(0xff8a3a); effects.flash.intensity = glare; }
 	// Rise over whatever is in the way, rather than staring at a roof
 	let rise = 1;
 	for (const l of [0, .35, .7]) { const b = 22 - 9 * l; if (!blocked({ x: p.x - chase.dir.x * b, z: p.z - chase.dir.z * b }, p, 15.5 + 11 * l, 1, .4)) { rise = l; break; } }
@@ -1527,7 +1534,7 @@ steadyShadowMaterials(scene);
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
 const replays = replay({
-	units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[]),...streaks.tapes],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	clock:blast,units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[]),...streaks.tapes],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
 	camera,controls,events,blocked,say,
 	hidden:[beam,roadArrows,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
 	render(target,dt) {
@@ -1537,7 +1544,13 @@ const replays = replay({
 		scene.updateMatrixWorld();
 		capture=reflections.next(dt,look.mirror?.visible,false);
 		streaks.render(renderer,look.mirror);
+		// Headlights pointing down the lens would bleach the wet road between here and there
+		const beam=car.headlight, was=beam.intensity, f=new V3(0,0,-1).applyQuaternion(car.group.quaternion), to=camera.position.clone().sub(car.group.position).normalize();
+		beam.intensity*=1-.93*THREE.MathUtils.smoothstep(f.dot(to),-.1,.6);
+		const glare=blast.light(effects.flash.position), lit=effects.flash.intensity;
+		effects.flash.intensity=glare;
 		look.render();
+		beam.intensity=was; effects.flash.intensity=lit;
 	}
 });
 restart(); setHigh(quality === 'high'); setLook(Number(params.get('look') ?? 0));
@@ -1601,7 +1614,7 @@ window.game = { streaks, walls, cargo, units, shops, banter, driveSound, callOut
 // A dress rehearsal behind the loading screen. Everything that only turns up mid-game (police, blood, rubble, hats, explosions) is drawn
 // once now, because the first time a thing is drawn the graphics card has to stop and work out how
 {
-	const was = [], white = new THREE.Color(1, 1, 1); for (const i of [0, 2, 3]) if (!chaos.replayMeshes[i].instanceColor) chaos.replayMeshes[i].setColorAt(0, white);
+	const was = [], white = new THREE.Color(1, 1, 1); for (const i of [0, 2]) if (!chaos.replayMeshes[i].instanceColor) chaos.replayMeshes[i].setColorAt(0, white);
 	scene.traverse((o) => { const drawn = o.isMesh || o.isPoints || o.isLine; if (o.isLight || !drawn && o.visible) return; was.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : 0]); if (!o.isLight) o.visible = true; if (drawn) o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
 	const n = streaks.n; streaks.stamp(0, 0, 0, .1, .1); streaks.wash = 1; streaks.render(renderer, look.mirror);
 	try { look.render(); } catch (e) { console.warn('rehearsal', e); }
