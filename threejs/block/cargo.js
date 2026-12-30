@@ -46,7 +46,7 @@ function vaultModel() {
 	return shadow(g);
 }
 
-export function makeCargo({ scene, world, car, effects, chaos, loose, floor, say }) {
+export function makeCargo({ scene, world, car, effects, chaos, loose, floor, say, blood }) {
 	const put = (g) => { scene.add(g); g.visible = false; return g; }, atm = put(atmModel()), crates = [0, 1, 2, 3, 4].map((k) => put(crateModel(k))), swan = swanModel(), vault = put(vaultModel()); put(swan.g);
 	const cord = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .035, 1, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc9b27c, roughness: .9 }), 14); cord.count = 0; cord.frustumCulled = false; cord.castShadow = true; scene.add(cord);
 	const solid = interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS), body = (shape, mass) => { const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, -30, 0).setLinearDamping(.25).setAngularDamping(1.4).setCcdEnabled(true)), c = world.createCollider(shape.setMass(mass).setFriction(.45).setRestitution(.18).setCollisionGroups(solid), b); b.setEnabled(false); return { body: b, collider: c }; };
@@ -118,7 +118,8 @@ export function makeCargo({ scene, world, car, effects, chaos, loose, floor, say
 			// Sparks off the road
 			S.spark = (S.spark ?? 0) - dt; if (S.spark <= 0 && box.group.position.y < 1.05 && Math.hypot(v.x, v.z) > 9) { S.spark = .16; effects.bits(at.copy(box.group.position).setY(.12), V(-v.x * .18, 1.6, -v.z * .18), 1, 0xffc46a); }
 		}
-		if (S.rolling > 0) { S.rolling -= dt; wheel.group.position.copy(wheel.body.translation()); const v = wheel.body.linvel(); if (Math.hypot(v.x, v.z) > 3) strike(wheel, v); if (S.rolling <= 0) wheel.body.setEnabled(false); }
+		if (S.state === 'aboard' && S.haul.kind === 'atm' && box.group.position.y < 1.2) blood?.roll(box, box.group.position.x, box.group.position.z, .42, 14);
+		if (S.rolling > 0) { S.rolling -= dt; blood?.roll(wheel, wheel.group.position.x, wheel.group.position.z, .13, 14); wheel.group.position.copy(wheel.body.translation()); const v = wheel.body.linvel(); if (Math.hypot(v.x, v.z) > 3) strike(wheel, v); if (S.rolling <= 0) wheel.body.setEnabled(false); }
 	}
 	// Puts the pictures where the things are. Call once the car's body has been posed
 	const local = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { car.lean.updateWorldMatrix(true, false); g.position.set(x, y, z).applyMatrix4(car.lean.matrixWorld); g.quaternion.setFromRotationMatrix(car.lean.matrixWorld).multiply(q.setFromEuler(new THREE.Euler(rx, ry, rz))); };

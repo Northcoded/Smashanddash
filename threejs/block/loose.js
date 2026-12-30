@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { brolly } from './figure.js';
 
 const lathe = (p, s = 12) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(Math.max(r, .0005), y)), s);
+const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const q = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([q.r, q.g, q.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 // shape, how many, how high its middle sits, bounce, how it falls (0 like a stone, 1 like paper)
 const KINDS = {
 	hat: [() => lathe([[.001, 0], [.20, -.005], [.205, .006], [.115, .02], [.105, .06], [.085, .12], [.001, .13]], 16), 14, .02, .25, .25],
@@ -11,13 +12,17 @@ const KINDS = {
 	brolly: [() => mergeGeometries([brolly().translate(0, -.5, 0), new THREE.CylinderGeometry(.011, .011, 1, 6).translate(0, -.05, 0)]), 8, .5, .1, .9],
 	bag: [() => new THREE.BoxGeometry(.18, .30, .30), 10, .09, .2, 0],
 	fruit: [() => new THREE.SphereGeometry(.062, 9, 7), 30, .062, .55, 0],
+	tooth: [() => new THREE.BoxGeometry(.034, .046, .026), 40, .02, .45, 0],
+	dentures: [() => mergeGeometries([[0x000000, 0], [1, 1]].flatMap(([, up]) => [paint(new THREE.TorusGeometry(.062, .02, 6, 14, Math.PI).rotateX(-Math.PI / 2).scale(1, 1, 1.15).translate(0, up ? .062 : .018, -.02), 0xd1626a), ...Array.from({ length: 9 }, (_, i) => { const a = (i + .5) / 9 * Math.PI; return paint(new THREE.BoxGeometry(.018, .022, .014).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * .062, up ? .046 : .034, -Math.sin(a) * .071 - .02), 0xf7f2e2); })])), 6, .0, .5, 0],
+	eye: [() => mergeGeometries([paint(new THREE.SphereGeometry(.05, 14, 10), 0xf3efe6), paint(new THREE.SphereGeometry(.0505, 12, 6, 0, 7, 0, .62), 0x3f86b8), paint(new THREE.SphereGeometry(.0512, 10, 5, 0, 7, 0, .30), 0x08080a)]), 8, .05, .78, 0],
+	wig: [() => mergeGeometries([new THREE.SphereGeometry(.125, 14, 8, 0, 7, 0, 1.75).scale(.95, .85, 1.12), new THREE.SphereGeometry(.07, 8, 6).scale(1.3, .6, 1).translate(0, .06, .10)]), 8, .03, .12, .55],
 	sheet: [() => new THREE.PlaneGeometry(.27, .13, 2, 1).rotateX(-Math.PI / 2), 90, .012, 0, 1],
 };
 export class Loose {
 	constructor(scene, floor) {
 		this.floor = floor; this.lots = {};
 		for (const [k, [shape, n, rest, bounce, drift]] of Object.entries(KINDS)) {
-			const mesh = new THREE.InstancedMesh(shape(), new THREE.MeshStandardMaterial({ roughness: .75, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: .0 }), n);
+			const form = shape(), mesh = new THREE.InstancedMesh(form, new THREE.MeshStandardMaterial({ vertexColors: !!form.attributes.color, roughness: k === 'eye' || k === 'dentures' ? .2 : .75, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: .0 }), n);
 			mesh.setColorAt(0, new THREE.Color(1, 1, 1)); mesh.castShadow = k !== 'sheet'; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false;
 			scene.add(mesh);
 			this.lots[k] = { mesh, rest, bounce, drift, items: Array.from({ length: n }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), c: new THREE.Color(), t: 0, size: 1 })), next: 0 };
@@ -47,6 +52,7 @@ export class Loose {
 				}
 				o.p.addScaledVector(o.v, dt);
 				if (o.p.y < ground) {
+					if (this.roll && l.rest > .015 && l.drift < .9) this.roll(o, o.p.x, o.p.z, Math.max(.03, l.rest * .8));
 					o.p.y = ground;
 					if (o.v.y < -1.2) { o.v.y *= -l.bounce; o.w.multiplyScalar(.6); } else o.v.y = 0;
 					const k = Math.exp(-dt * (l.bounce > .5 ? .9 : 7)); o.v.x *= k; o.v.z *= k;

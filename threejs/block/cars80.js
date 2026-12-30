@@ -85,9 +85,10 @@ function decal(text,w,h,fg,bg){const c=document.createElement('canvas');c.width=
 
 // Paint that has lived: shut lines between the panels, dust along the sills, road dirt behind the wheels, faded roof.
 const LINES={sedan:[1.0,-.28,-1.2],coupe:[.95,-.72,-1.3],wagon:[1.0,-.28,-1.2],cruiser:[1.0,-.28,-1.2]};
-export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind];m.onBeforeCompile=h=>{h.uniforms.uWet=world.uWet;h.uniforms.uTime=world.uTime;h.vertexShader='varying vec3 vO;varying vec3 vNO;varying float vId;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vNO=normal;vId=0.;\n#ifdef USE_INSTANCING\nvId=dentA.y;\n#endif');
- h.fragmentShader=`varying vec3 vO;varying vec3 vNO;varying float vId;float grime;
- uniform float uWet,uTime;float ph(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y);}
+export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind],gore=m.userData.gore={value:new THREE.Vector2()};m.onBeforeCompile=h=>{h.uniforms.uWet=world.uWet;h.uniforms.uTime=world.uTime;h.uniforms.uGore=gore;h.vertexShader='varying vec3 vO;varying vec3 vNO;varying float vId;varying float vGore;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vNO=normal;vId=0.;vGore=0.;\n#ifdef USE_INSTANCING\nvId=dentA.y;vGore=dentB.y;\n#endif');
+ h.fragmentShader=`varying vec3 vO;varying vec3 vNO;varying float vId;varying float vGore;float grime;
+ uniform float uWet,uTime;uniform vec2 uGore;float ph(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y);}
+ float sp(vec2 p,float d){float o=0.;for(int i=0;i<3;i++){float s=i==0?8.:i==1?21.:47.,k=i==0?.30:i==1?.55:.85;vec2 g=p*s+float(i)*7.3,c=floor(g),f=fract(g)-.5-(vec2(ph(c+3.1),ph(c+8.7))-.5)*.5;float r=(.09+.34*ph(c+5.3)*min(1.,d*1.4))*step(ph(c),d*k),w=(fwidth(g.x)+fwidth(g.y))*.7;o=max(o,mix(step(.001,r)*smoothstep(r+w*.5,r-w*.5,length(f)),d*k*.42,smoothstep(.45,1.3,w)));}return o;}
  float seam(float a,float b){float w=max(fwidth(a),.004);return 1.-smoothstep(.004,.004+w*1.2,abs(a-b));}\n`+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  ${kind==='cruiser'?'if(abs(vO.z+.12)<.87&&abs(vO.x)>.8)diffuseColor.rgb=vec3(.72,.70,.66);':''}
  {float side=step(.6,abs(vNO.x)),up=step(.6,vNO.y);vec2 u=side>.5?vO.zy:vO.xz;float n=pn(u*3.+vId*50.)*.6+pn(u*11.)*.4;
@@ -97,7 +98,10 @@ export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind];m.on
  grime=clamp(smoothstep(.75,.28,vO.y)*(.45+n*.7)+wheel*side*.4+up*smoothstep(.45,.8,n)*.22,0.,.85)*(.55+vId*.7);
  if(vO.z<${(K.base[0]-.03).toFixed(2)}&&vO.z>${(K.base[1]+.03).toFixed(2)}&&abs(vO.x)<.775&&vO.y<${(K.deck-.004).toFixed(3)}){diffuseColor.rgb=vec3(.035,.027,.022);ln=0.;grime=1.;}
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.085,.065),clamp(grime,0.,.8));diffuseColor.rgb*=1.-mix(.6,.34,up)*ln;diffuseColor.rgb*=mix(1.,.86+.24*n,up);
- float rust=smoothstep(.72,.8,pn(u*6.+vId*90.))*smoothstep(.6,.3,vO.y)*step(.35,vId);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.055,.02),rust*.8);grime=max(grime,rust);grime=max(grime,ln);}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor*(1.-.28*uWet),.85,grime);').replace('#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
+ float rust=smoothstep(.72,.8,pn(u*6.+vId*90.))*smoothstep(.6,.3,vO.y)*step(.35,vId);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.055,.02),rust*.8);grime=max(grime,rust);grime=max(grime,ln);
+ // x: up the front and over the bonnet, y: along the sills behind the wheels
+ if(uGore.x+uGore.y+vGore>.01){float f=smoothstep(.15,2.2,vO.z)*uGore.x,w=side*smoothstep(.75,.25,vO.y)*smoothstep(1.3,.2,min(abs(vO.z-.95),abs(vO.z+1.95)))*uGore.y,k=clamp(max(max(f,w),vGore*(.62+.5*up)),0.,1.);
+ vec2 q=side>.5?vO.zy:up>.5?vO.xz:vO.xy;float patch_=.55+.75*pn(q*2.3+3.);float on=max(sp(q,clamp(k*patch_,0.,1.)),smoothstep(1.02-k*.5,1.06-k*.5,pn(q*6.)*.6+pn(q*15.)*.4))*step(.01,k);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.007,.008),on*.95);grime*=1.-on;}}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor*(1.-.28*uWet),.85,grime);').replace('#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
  if(uWet>.3){float sd=step(.6,abs(vNO.x));vec2 u=(sd>.5?vO.zy:vO.xz)*34.;if(sd>.5)u.y+=floor(uTime*1.2+ph(vec2(floor(u.x),3.))*9.)*.0+uTime*mix(.2,2.4,ph(vec2(floor(u.x),7.)));vec2 c=floor(u),q=fract(u)-.5-(vec2(ph(c),ph(c+5.))-.5)*.5;float rr=.16+.22*ph(c+9.);if(sd>.5)q.y*=.45;float in1=step(length(q),rr)*step(.45,ph(c+2.))*(1.-smoothstep(.35,.9,fwidth(u.x)+fwidth(u.y)));
  vec3 bump=(sd>.5?vec3(0.,q.y,q.x):vec3(q.x,0.,q.y))/rr*in1;vec3 wn=normalize((viewMatrix*vec4(bump,0.)).xyz+1e-5);
  #ifdef USE_CLEARCOAT
@@ -129,7 +133,7 @@ function riders(kind,who){const K=KINDS[kind],sf=K.base[0]-1.02,sb=Math.max(sf-.
   if(i===0)for(const e of[-.14,.14]){const a=new THREE.Vector3(x+e*1.35,y-.28,z+.05),b=new THREE.Vector3(x+e,K.deck+.03,sf+.56),g=new THREE.CylinderGeometry(.032,.045,a.distanceTo(b),7);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize())).translate(...a.lerp(b,.5).toArray());add(g,w.top)}});
  const all=mergeGeometries(l);all.userData={from:[...from,all.attributes.position.count],place};return all}
 export function car80(kind,color,{number='',crew=null}={}){
- const G=cache[kind+'+']??=parts(kind,true),g=new THREE.Group(),M=materials(kind);M.paint=agedPaint(M.paint.clone(),kind);M.paint.color.set(color);g.userData.kind=kind;
+ const G=cache[kind+'+']??=parts(kind,true),g=new THREE.Group(),M=materials(kind);M.paint=agedPaint(M.paint.clone(),kind);M.paint.color.set(color);g.userData.kind=kind;g.userData.gore=M.paint.userData.gore.value;
  g.userData.tail=M.tail=M.tail.clone();g.userData.head=M.head=M.head.clone();
  const wheels=[];for(const[x,z]of[[-.79,1.52],[.79,1.52],[-.79,-1.42],[.79,-1.42]]){const w=new THREE.Group();w.name=z>0?'wheel-front':'wheel-back';w.position.set(x,.345,z);w.rotation.order='YXZ';g.add(w);wheels.push([w,x,z])}
  for(const[k,geo]of Object.entries(G)){if(['tyre','rim','bolt'].includes(k)){const P=geo.attributes.position;for(const[w,x,z]of wheels){const pos=[],nor=[],N=geo.attributes.normal;for(let i=0;i<P.count;i+=3){if(Math.sign(P.getX(i))!==Math.sign(x)||Math.sign(P.getZ(i))!==Math.sign(z))continue;for(let j=i;j<i+3;j++){pos.push(P.getX(j)-x,P.getY(j)-.345,P.getZ(j)-z);nor.push(N.getX(j),N.getY(j),N.getZ(j))}}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));const m=new THREE.Mesh(q,M[k]);m.castShadow=m.receiveShadow=true;w.add(m)}continue}
@@ -171,7 +175,7 @@ export class Fleet{
  }
  // at: where on the car it was hit. deep 0 to .4
  dent(c,at,deep){const d=c.d;d[4]=d[0];d[6]=d[2];d[7]=d[3];d[0]=at.x;d[2]=at.z;d[3]=deep}
- repair(){for(const c of this.list)for(const i of[0,2,3,4,6,7])c.d[i]=0}
+ repair(){for(const c of this.list)for(const i of[0,2,3,4,5,6,7])c.d[i]=0}
  set(c,matrix){c.matrix.copy(matrix)}
  // Packs the cars worth drawing to the front, nearest first; small trim only on the closest
  sync(seen,x,z){for(const lot of this.lots){const v=[];for(const c of lot.l){const e=c.matrix.elements,d=Math.hypot(e[12]-x,e[14]-z);if(seen(e[12],.7,e[14],3,d))v.push([d,c])}v.sort((p,q)=>p[0]-q[0]);let small=0,dr=0;

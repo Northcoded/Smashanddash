@@ -10,7 +10,7 @@ export class Controls {
 		this.commands = [this.keys, null, null, null];
 	}
 	clear() {
-		Object.assign(this.keys, blank());
+		Object.assign(this.keys, blank(), { last: undefined });
 		this.commands = [this.keys, null, null, null];
 	}
 	poll(pads, notify = () => {}) {
@@ -43,13 +43,15 @@ export class Controls {
 				notify(i, false);
 				continue;
 			}
-			const x = pad.axes[0], y = pad.axes[1];
+			const x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0;
 			const cmd = {
 				up: on(12) || y < -.35 || on(7), down: on(13) || y > .35 || on(6),
 				left: on(14) || x < -.32, right: on(15) || x > .32,
 				handbrake: on(2), action: edge(0), send: edge(3)
 			};
-			if (i === 0) for (const k in this.keys) cmd[k] ||= this.keys[k];
+			// The stick steers by degrees. Left is positive, the way the car counts it
+			if (Math.abs(x) > .14 && !on(14) && !on(15)) cmd.steer = -Math.sign(x) * ((Math.abs(x) - .14) / .86) ** 1.35;
+			if (i === 0) { for (const k in blank()) cmd[k] ||= this.keys[k]; if (this.keys.left || this.keys.right) { delete cmd.steer; cmd.last = this.keys.last; } }
 			this.commands[i] = cmd;
 		}
 		return this.commands;

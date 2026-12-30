@@ -118,9 +118,9 @@ const kit3=(n,tint,x,y,z,ry,sx=1,sy=1,sz=1)=>{for(const m of part[n]??(console.w
 // walls: scanned surface with soot at the base, damp under the roof and rain streaks
 const WM={};const wallMat=(k,tint,gain)=>WM[k+tint+gain]??=(()=>{const m=real(new THREE.MeshStandardMaterial({color:new THREE.Color(tint).multiplyScalar(gain),map:TX[k+'d']}),k,1.7);m.onBeforeCompile=h=>{Object.assign(h.uniforms,shared);h.vertexShader='varying vec3 vW;\n'+h.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvW=(modelMatrix*wq).xyz;');h.fragmentShader='varying vec3 vW;uniform float uTime;uniform float uNight;uniform float uWet;'+NOISE+TOGETHER+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float al=vW.x+vW.z;float big=n2(vec2(al*.16,vW.y*.2)),mid=n2(vec2(al*.8,vW.y*.55)),run=n2(vec2(al*3.1,vW.y*.13))*.6+n2(vec2(al*8.,vW.y*.22))*.4;
- diffuseColor.rgb*=mix(.62,1.22,big)*mix(.8,1.12,mid);diffuseColor.rgb*=mix(1.,mix(.42,1.05,smoothstep(.3,.62,run)),.55);
- diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,2.2,vW.y+mid*1.1));
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),mix(.42,.18,uNight));
+ diffuseColor.rgb*=mix(.82,1.16,big)*mix(.9,1.08,mid);diffuseColor.rgb*=mix(1.,mix(.55,1.05,smoothstep(.3,.62,run)),.45);
+ diffuseColor.rgb*=mix(.7,1.,smoothstep(.0,1.8,vW.y+mid*1.1));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),mix(.0,.0,uNight));
  totalEmissiveRadiance+=(diffuseColor.rgb*.95+.008)*spill(vW)*2.3+diffuseColor.rgb*uNight*vec3(.062,.066,.098);`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor*=mix(1.,mix(.95,.5,smoothstep(.35,.6,n2(vec2(vW.x+vW.z,vW.y*.35)*.9))),uWet);').replace('#include <fog_fragment>',HAZE('vW'));if(/^b[1-6]$/.test(k)) masonry(h);
  };m.customProgramCacheKey=()=> 'facade-'+k;return m})();
 // a 3 x 3 m wall panel with a window hole
@@ -143,7 +143,8 @@ const paperM=decalM(cv(512,256,(g,w,h)=>{for(let i=0;i<14;i++){g.save();g.transl
 const ghost=(a,b,c)=>decalM(cv(1024,512,(g,w,h)=>{g.fillStyle=c;g.fillRect(0,0,w,h);g.fillStyle='#e9dfc6';g.textAlign='center';g.font='900 150px Georgia, serif';g.fillText(a,512,210,960);g.font='700 84px Georgia, serif';g.fillText(b,512,380,900);g.globalCompositeOperation='destination-out';for(let i=0;i<9000;i++){g.fillStyle=`rgba(0,0,0,${R()*.5})`;g.fillRect(R()*w,R()*h,2+R()*14,1+R()*5)}for(let i=0;i<60;i++){g.fillStyle=`rgba(0,0,0,${R()*.3})`;g.beginPath();g.ellipse(R()*w,R()*h,20+R()*90,10+R()*40,0,0,7);g.fill()}}),.72);
 const ghosts=[ghost('KOVAL & SONS','TAILORS SINCE 1911','#27405a'),ghost('SUNNYSIDE','ICE COLD BEER','#6d2a22'),ghost('DELTA','CIGARS 5c','#2f4a34')];let gi=0;
 const acM=wallMat('c1',0x8d9496,2.1);
-const OLD={brickR:['b4',0xffd8c8,1.25,'small',0x9a9488],brickT:['b1',0xf2e2d0,1.7,'large',0x57524a],brickD:['b3',0xffe6da,2.6,'small',0x8d877c],cream:['p1',0xf4e6cc,1.35,'small',0x6b655c],pinkish:['p3',0xffe2cc,1.5,'large',0x7a7168],white:['b6',0xe8e0d2,1.7,'double',0x6c675f],sage:['p4',0xcfd8cc,1.15,'large',0x55564f],conc:['c1',0xf0e8dc,2.3,'large',0x5c5a56],conc2:['b2',0xffffff,1.5,'double',0x57534c]};
+// Painted the way real ones are: some bare brick, but also cream, seafoam, coral, white and blue, all a few years old
+const OLD={brickR:['b4',0xffc2ae,1.6,'small',0xc9c2b2],brickT:['b1',0xfff0dc,2.5,'large',0x8a8478],brickD:['b3',0xffd2a0,3.1,'small',0xb8ae9c],cream:['p1',0xffe6b8,1.8,'small',0x8f8676],pinkish:['p3',0xffb8a2,1.9,'large',0xa79c90],white:['b6',0xf6f8ff,2.7,'double',0x8d8a86],sage:['p4',0x9ad6c0,1.7,'large',0x7a8078],conc:['c1',0xe2ebf4,2.7,'large',0x7c7c7e],conc2:['b2',0x9cc0ea,2.4,'double',0x7c8088]};
 const styleName=new Map(Object.entries(S).map(([k,v])=>[v,k]));
 function oldBuilding(x0,x1,z0,z1,floors,name,o){
  const[tk,tint,gain,win,stone]=OLD[name],G=4.3,F=3,h=G+(floors-1)*F,w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,I=.3,W=wallMat(tk,tint,gain);

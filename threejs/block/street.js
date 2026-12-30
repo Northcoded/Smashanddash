@@ -45,6 +45,7 @@ const close = (a,b,r) => (a.x-b.x)**2 + (a.z-b.z)**2 < r*r;
 const eligible = p => p.mode === 'up' && !p.hop && !p.cuffed;
 function knockDown(p, vx, vy, vz) {
 	const v = {x:vx,y:vy,z:vz};
+	p.hurt = Math.min(13,Math.hypot(vx,vy,vz)*1.1);
 	if (p.r) { p.stand(); p.spill(v); }
 	p.flop(v,4,'seat');
 }

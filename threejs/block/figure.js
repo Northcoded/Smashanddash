@@ -245,18 +245,20 @@ export class Figures {
 		const patch = (m, look) => {
 			m.onBeforeCompile = (s) => {
 				Object.assign(s.uniforms, shared, FACES, { uBody });
-				s.vertexShader = head + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
+				s.vertexShader = head + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
 					.replace('#include <begin_vertex>', `vec3 transformed=skinned(fleshed(position,normal),1.);${look ? `
 						float S=part.x;int k=int(S+.5);vC=k<6?bodyAt(k).rgb:k==6?vec3(.80):k==7?vec3(.018):k==10?vec3(.75,.52,.14):vec3(.018,.028,.062);
-						float seed=bodyAt(3).w;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):mix(bodyAt(2).rgb*vec3(.72,.42,.40),vec3(.012,.001,.002),bodyAt(4).w);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
+						float seed=fract(bodyAt(3).w);vBl=floor(bodyAt(3).w)/8.;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):mix(bodyAt(2).rgb*vec3(.72,.42,.40),vec3(.012,.001,.002),bodyAt(4).w);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
 						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);if(k==12){vC=bodyAt(2).rgb;vInfo=vec3(S,bodyAt(5).w,bodyAt(4).w);}` : ''}`);
-				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;uniform float uTime,uNight;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC;float isFace=0.;
+				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;uniform float uTime,uNight;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vC;float isFace=0.;
 					if(vInfo.x>11.5){vec4 f=faceAt(vP.xy,vInfo.y,vInfo.z);if(f.a<=0.)discard;diffuseColor.rgb=mix(vC,f.rgb,f.a);isFace=1.;}
 					// Cloth: stripes, checks and knits, and creases that gather where it bends
 					float fine=smoothstep(.02,.006,fwidth(vP.y)),S=vInfo.x,w=vInfo.y;
 					if(S<1.5){if(S<.5){if(w>.5&&w<1.5)diffuseColor.rgb*=mix(1.,.45,step(.5,fract(vP.y*13.)));else if(w>1.5&&w<2.5)diffuseColor.rgb*=(.55+.45*step(.35,fract(vP.y*11.)))*(.6+.4*step(.35,fract((vP.x+vP.z)*11.)));}
 						float f=(n2(vec2(vP.x*9.+vP.z*7.,vP.y*26.))-.5)*(exp(-pow((vP.y-1.14)*6.,2.))+exp(-pow((vP.y-.5)*7.,2.))+.35)+(n2(vec2((vP.x+vP.z)*30.,vP.y*7.))-.5)*.5;diffuseColor.rgb*=1.+f*.5*mix(.5,1.,fine);}
-					else if(S>2.5&&S<3.5)diffuseColor.rgb*=.75+.5*n2(vec2(vP.x*70.,vP.z*40.+vP.y*12.));`)
+					else if(S>2.5&&S<3.5)diffuseColor.rgb*=.75+.5*n2(vec2(vP.x*70.,vP.z*40.+vP.y*12.));
+					// What they've been through. Soaks in from the collar down, in spots and runs
+					if(vBl>.01){float b=n2(vec2(vP.x*9.+vInfo.z*31.,vP.y*5.+vP.z*9.))*.55+n2(vec2(vP.x*27.,vP.y*17.+vP.z*21.+vInfo.z*9.))*.45,most=vBl*(.55+.35*exp(-pow((vP.y-1.42)*2.6,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.005,.006),smoothstep(1.-most,1.-most+.05,b+.12)*(isFace>.5?.75:.95));}`)
 					.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 					// Street light finds them the same way it finds the walls, and catches their edges
 					{vec3 near=spill(vW);float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
@@ -297,6 +299,8 @@ export class Figures {
 		const c = new THREE.Color(f.look.skin ?? 0x888888), on = n !== undefined; this.data.set(on ? tone : [c.r, c.g, c.b], f.at + 8); this.data[f.at + 23] = n ?? 0;
 		f.look.has = f.look.has.filter((h) => h !== 'face'); f.has.delete('face'); if (on) { f.look.has.push('face'); f.has.add('face'); } this.wear(f);
 	}
+	// How much blood is on them, 0 to 1. Rides along with the number that picks their patterns
+	stain(f, much) { const o = f.at + 15; this.data[o] = this.data[o] % 1 + Math.floor(Math.max(0, Math.min(1, much)) * 8); }
 	// After taking something off or putting it on
 	wear(f) { let m = 0; for (const h of f.has) m |= 1 << HAS[h]; this.data[f.at + 3] = m; }
 

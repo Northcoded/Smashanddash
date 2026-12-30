@@ -15,17 +15,17 @@ export class Springs {
 		this.push = (this.push ?? 0) + (right - (this.push ?? 0)) * Math.min(1, dt * 16); this.drive = (this.drive ?? 0) + (ahead - (this.drive ?? 0)) * Math.min(1, dt * 14);
 		for (let left = dt; left > 0; left -= 1 / 120) {
 			const h = Math.min(left, 1 / 120), spring = (key, to, rate, damp) => { const w = key + 'V'; this[w] += ((to - this[key]) * rate * rate - 2 * damp * rate * this[w]) * h; this[key] += this[w] * h; };
-			// Turning right throws the body left. Low damping: it should wobble when you straighten up
-			spring('roll', clamp(this.push * .0088 * (1 + sway), -.24, .24), 10.5 / soft, .26);
-			spring('pitch', clamp(this.drive * .0062, -.13, .11) + tail, 9.5 / soft, .28);
-			spring('heave', 0, 13 / soft, .2);
+			// Turning right throws the body left. One soft sway as you straighten up, and no more
+			spring('roll', clamp(this.push * .0072 * (1 + sway), -.20, .20), 10.5 / soft, .46);
+			spring('pitch', clamp(this.drive * .0046, -.10, .085) + tail, 9.5 / soft, .5);
+			spring('heave', 0, 13 / soft, .42);
 			// Past that, the inside wheels come up. Gravity brings them back with a bump
-			const over = Math.max(0, Math.abs(this.push) - (28 - 11 * sway)), want = Math.sign(this.push) * clamp(over * .021, 0, .3);
+			const over = Math.max(0, Math.abs(this.push) - (31 - 13 * sway)), want = Math.sign(this.push) * clamp(over * .021, 0, .3);
 			this.tipV += ((want - this.tip) * (Math.abs(want) > Math.abs(this.tip) ? 60 : 46) - this.tipV * 7) * h; this.tip += this.tipV * h;
 			if (!want && this.tip * this.tipV < 0 && Math.abs(this.tip) < .012) { if (Math.abs(this.tipV) > .35) this.heaveV -= .7; this.tip = this.tipV = 0; }
 			if (this.airV || this.air) {
 				this.airV -= 17 * h; this.air += this.airV * h;
-				if (this.air <= 0) { this.landed = Math.max(this.landed, -this.airV); this.heaveV -= -this.airV * .34; this.airV = -this.airV > 3 ? -this.airV * .28 : 0; this.air = 0; }
+				if (this.air <= 0) { this.landed = Math.max(this.landed, -this.airV); this.heaveV -= -this.airV * .24; this.airV = -this.airV > 4 ? -this.airV * .15 : 0; this.air = 0; }
 			}
 		}
 		this.roll = clamp(this.roll, -.32, .32); this.pitch = clamp(this.pitch, -.2, .2); this.heave = clamp(this.heave, -.13, .16);

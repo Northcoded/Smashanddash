@@ -2,7 +2,7 @@
 const clamp = x => Math.max(0, Math.min(1, x));
 const tau = Math.PI * 2;
 const rate = 24000;
-const loops = ['engine', 'load', 'road', 'tyres', 'city', 'siren', 'pass'];
+const loops = ['engine', 'load', 'road', 'tyres', 'city', 'siren', 'pass', 'hiss'];
 // These only exist as recordings. Silent until there are some, except an explosion, which borrows the crash
 const recorded = { rain: null, alarm: null, cash: null, cardoor: null, blast: 'crash', brick: 'crash', water: 'metal', fruit: 'wood', shutter: 'metal' };
 const hits = ['crash', 'metal', 'wood', 'plastic', 'window', 'glass', 'shelf', 'bumper', 'door', 'horn'];
@@ -45,6 +45,9 @@ function source(ctx, kind, seed) {
 		} else if (kind === 'tyres') {
 			phase += tau / rate * (910 + 87*Math.sin(13*t) + 31*Math.sin(47*t) + 330*bass);
 			y = (.31*Math.sin(phase) + .17*Math.sin(1.43*phase) + mid*.65 + .09*n) * (.8 + .18*Math.sin(33*t));
+		} else if (kind === 'hiss') {
+			// A garden hose with a thumb over it
+			y = (n-mid)*.62*(.8+.2*Math.sin(tau*31*t)) + mid*.22;
 		} else if (kind === 'road') y = bass * 1.7 + .12 * (n-mid);
 		else if (kind === 'city') y = rumble * (2.3 + .7*Math.sin(tau*t)) + .14*mid;
 		else if (kind === 'siren') {
@@ -165,7 +168,7 @@ export class DriveSound {
 		layer.stereo.pan.setTargetAtTime(pan, now, .08);
 	}
 	// alarm: where the shop's bell is, while it's ringing
-	update(car, wheel, police, wet, slow, traffic = [], alarm = null) {
+	update(car, wheel, police, wet, slow, traffic = [], alarm = null, spray = null) {
 		const v = this.v;
 		if (v.mode === 'off' || v.ctx?.state !== 'running') return this.clear();
 		this.kit?.unlock(v.ctx); this.warm();
@@ -192,6 +195,7 @@ export class DriveSound {
 		this.layer('city', loud*.078, 1);
 		this.layer('rain', wet ? loud*.15 : 0, 1);
 		this.layer('alarm', alarm ? loud*.42/(1+(v.ear.distanceTo(alarm)/16)**2) : 0, 1, alarm ? Math.max(-1,Math.min(1,v.side(alarm))) : 0);
+		this.layer('hiss', spray ? loud*.30*spray.level/(1+(v.ear.distanceTo(spray.at)/16)**2) : 0, 1.05+.35*(spray?.level??0), spray ? Math.max(-1,Math.min(1,v.side(spray.at))) : 0);
 		// Track the closest moving civilian car, with approach and recession.
 		let closest = null, dist = 19;
 		for (const other of traffic) {

@@ -58,7 +58,7 @@ export class Look {
 
 		this.lamps = [];
 		this.lampLights = Array.from({ length: LAMP_LIGHTS }, () => {
-			const l = new THREE.PointLight(0xffb45e, 0, 14, 1.8);
+			const l = new THREE.PointLight(0xffd6a0, 0, 14, 1.8);
 			scene.add(l);
 			return l;
 		});
@@ -101,16 +101,17 @@ export class Look {
 		// Final grade: cool shadows, warm highlights, a little contrast. Deliberately crisp: no grain, no motion blur, no lens blur.
 		// Done in the same go as the output, to save a trip over the whole picture.
 		this.grade = {
-			uniforms: { sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() } },
-			head: 'uniform vec3 sunCol;uniform vec3 sunAt;\n',
+			uniforms: { sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() }, cool: { value: new THREE.Vector3(-.003, 0, .010) }, warm: { value: new THREE.Vector3(.022, .008, -.022) }, vivid: { value: .07 } },
+			head: 'uniform vec3 sunCol;uniform vec3 sunAt;uniform vec3 cool,warm;uniform float vivid;\n',
 			body: `vec2 v=vUv;vec3 c=gl_FragColor.rgb;
 				// Warm haze washing in from the sun's side of the frame
 				float wash=pow(max(0.,1.-length((v-sunAt.xy)*vec2(1.,.75))*.78),2.)*sunAt.z;
 				c=1.-(1.-c)*(1.-sunCol*wash*.28);
 				float l=dot(c,vec3(.3,.59,.11));
-				c=mix(vec3(l),c,1.07);
+				// Wakes up dull colours and leaves the strong ones alone, so neon doesn't clip and skin doesn't glow
+				float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b));c=mix(vec3(l),c,1.+vivid*(1.-smoothstep(.1,.85,(hi-lo)/max(hi,.001))*.8));
 				c=mix(c,c*c*(3.-2.*c),.25);
-				c+=mix(vec3(-.003,.0,.010),vec3(.022,.008,-.022),smoothstep(.1,.8,l));
+				c+=mix(cool,warm,smoothstep(.1,.8,l));
 				c*=1.-.32*pow(length((v-.5)*vec2(1.1,.9))*1.2,3.);
 				gl_FragColor=vec4(c,1.);`,
 		};
@@ -271,10 +272,10 @@ export class Look {
 		this.hills?.color.setHex(t.hills);
 		shared.uSunDir.value.set(...t.sunDir).normalize();
 		shared.uSunCol.value.setHex(t.sun);
-		this.grade.uniforms.sunCol.value.setHex(t.sun);
+		this.grade.uniforms.sunCol.value.setHex(t.sun); this.grade.uniforms.cool.value.set(...(t.cool ?? [-.003, 0, .010])); this.grade.uniforms.warm.value.set(...(t.warm ?? [.022, .008, -.022])); this.grade.uniforms.vivid.value = t.vivid ?? .07;
 		if (this.mirror) this.mirror.material.uniforms.strength.value = t.reflect;
 		if (this.bulbs) {
-			this.bulbs.material.color.setHex(t.night ? 0xffc070 : 0xd8d8de).multiplyScalar(t.night ? 1 + 2 * t.night : 1);
+			this.bulbs.material.color.setHex(t.night ? 0xffdcb0 : 0xd8d8de).multiplyScalar(t.night ? 1 + 2 * t.night : 1);
 			this.pools.material.color.setHex(0xffa850).multiplyScalar(0.22 * t.night);
 			this.pools.visible = false;   // the baked glow lights the ground now
 			this.cones.visible = t.night > 0;

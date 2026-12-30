@@ -41,7 +41,7 @@ export class Banter {
 	// They stop. With no force, they finish what they're saying if they nearly have
 	cut(force = 0) {
 		const c = this.talk, live = this.live(), left = live ? 1 - this.v.progress(live) : 0;
-		if (live && (force > .3 || left > .2)) { this.v.stop(live, force); if (c && live === c.line) c.n--; }
+		if (live && (force > .3 || left > .2)) { this.v.stop(live, force); if (c && live === c.line && 1 - left < .6) c.n--; }
 		if (!c || c.cut) return; c.cut = this.now(); c.cuts++; const lines = this.v.chats[c.id].who;
 		// Barely started: nobody ever mentioned it. Finished: good
 		if (!c.n) { this.told.pop(); this._over(4); } else if (c.n >= lines.length) this._over();
@@ -61,7 +61,7 @@ export class Banter {
 		// What just happened comes first
 		const w = this.wants.filter((q) => q.at <= t && (t >= this.hush || q.weight > 4) && (!radio || q.weight > 4)).sort((a, b) => b.weight - a.weight)[0];
 		if (w) {
-			const line = w.what === 'answer' ? `answer-${w.id}` : LINE[w.what] ?? w.what, can = [0, 1, 2, 3].filter((k) => (w.seat === null || w.seat === k) && (people[k] || w.what !== 'answer' && outside[k]) && v.has(k, line));
+			const line = w.what === 'answer' ? `answer-${w.id}` : LINE[w.what] ?? w.what, can = [0, 1, 2, 3].filter((k) => (w.seat === null || w.seat === k) && (people[k] || w.what !== 'answer' && outside[k]) && v.has(k, line) && (w.weight > 4 || !v.fresh || v.fresh(k, line)));
 			const k = can.includes(w.first) && Math.random() < .7 ? w.first : pick(can.length > 1 ? can.filter((q) => q !== this.lastSeat) : can), inside = people[k], who = inside ?? outside[k];
 			if (!can.length) this.wants = this.wants.filter((q) => q !== w);
 			else if (inside ? !live || live.chat && w.weight > 1 : !v.busy('street')) {
@@ -86,10 +86,12 @@ export class Banter {
 		if (c.cut) {   // Once it's quiet again, somebody picks up where they left off
 			if (t - c.cut > 100 || c.cuts > 3) { this._over(); return; }
 			if (this.peace < 1.2 || !quiet || !people[next[0]]) return;
+			// They've only just done that. Let it go
+			if (t - (this.anyway ?? -99) < 50) { this._over(6); return; }
 			c.cut = 0; c.line = null;
 			// Only the punchline left? Then no warning. Just say it, as if nothing had happened
 			if (c.n === lines.length - 1) { c.at = t; return; }
-			this._say(people[next[0]], 'anyway'); c.at = 0; return;
+			this.anyway = t; this._say(people[next[0]], 'anyway'); c.at = 0; return;
 		}
 		if (!quiet) return; if (!c.at) c.at = t + .1;
 		if (!next) { this._over(); return; } if (!calm || !people[next[0]]) { this.cut(); return; }

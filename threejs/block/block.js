@@ -43,6 +43,7 @@ import { DriveSound } from './drive-sound.js';
 import { Auditions } from './auditions.js';
 import { SoundKit } from './sound-kit.js';
 import { Springs } from './springs.js';
+import { bend, Route, soon } from './route.js';
 import { makeCargo } from './cargo.js';
 import { HAULS } from './haul.js';
 import { Voices } from './voices.js';
@@ -61,9 +62,9 @@ const $ = (id) => document.getElementById(id);
 
 // ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
-	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x050a1c, skyMid: 0x0e1c44, horizon: 0x24407a, fog: 0x182748, fogDensity: .0085, sun: 0x7fa2ff, sunIntensity: 1.1, sunDir: [-16, 26, 14], skyLight: 0x4a68ae, groundLight: 0x2a2338, fill: 1.5, env: .6, exposure: 1.2, shafts: .04, night: 1, reflect: 1.15, rain: true, bloom: .32, wet: 1 }],
-	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x4f8fd6, skyMid: 0xb9d2e2, horizon: 0xe9dcc6, fog: 0xc3c6c6, fogDensity: .0040, sun: 0xfff1de, sunIntensity: 8.8, sunDir: [21, 19, -13], skyLight: 0xc6cbd2, groundLight: 0xb09a7c, fill: 1.75, env: .7, exposure: .98, shafts: .5, bloom: .1, reflect: 0, wet: 0 }],
-	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x35559c, skyMid: 0xe3a07c, horizon: 0xffcf94, fog: 0xa3908f, fogDensity: .0038, sun: 0xffad66, sunIntensity: 9.5, sunDir: [-20, 15, 20], skyLight: 0x9fb0ee, groundLight: 0x7c6a62, fill: 2.0, env: .75, exposure: 1.12, shafts: 1.2, night: .45, bloom: .2, reflect: 0, wet: 0 }],
+	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x06122e, skyMid: 0x10306a, horizon: 0x2a6aa8, fog: 0x16365f, fogDensity: .0062, sun: 0x8fc0ff, sunIntensity: 2.3, sunDir: [-16, 26, 14], skyLight: 0x4f9cff, groundLight: 0x1c3a5c, fill: 2.0, env: .85, exposure: 1.4, shafts: .04, night: 1, reflect: 1.5, rain: true, bloom: .36, wet: 1, cool: [-.012, .012, .034], warm: [.012, .004, -.008], vivid: .42 }],
+	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x1f78dc, skyMid: 0x86c4f2, horizon: 0xdcefff, fog: 0xa9cdec, fogDensity: .0032, sun: 0xfff0d2, sunIntensity: 10.5, sunDir: [21, 19, -13], skyLight: 0x8fc2ff, groundLight: 0xc2a884, fill: 2.1, env: .55, exposure: 1.06, shafts: .35, bloom: .1, reflect: 0, wet: 0, cool: [-.006, .004, .018], warm: [.014, .006, -.012], vivid: .4 }],
+	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x2f6fd0, skyMid: 0xe9b490, horizon: 0xffdca6, fog: 0xc0aeb8, fogDensity: .0034, sun: 0xffc98a, sunIntensity: 10, sunDir: [-20, 13, 20], skyLight: 0x86b2ff, groundLight: 0x8a8078, fill: 2.0, env: .7, exposure: 1.0, shafts: 1.0, night: .5, bloom: .2, reflect: .55, wet: .55, cool: [-.006, .004, .022], warm: [.018, .006, -.012], vivid: .4 }],
 	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0085, sun: 0xdfe6ea, sunIntensity: 1.7, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.9, env: .8, exposure: 1.0, shafts: 0, night: .3, bloom: .16, reflect: .85, rain: true, wet: .9 }],
 ];
 for (const [k, , t] of LOOKS) TIMES[k] = t;
@@ -271,6 +272,7 @@ class Props {
 				repaint();
 			}
 			if (!p.spent) chaos.impact(p);
+			if (p.center.y < p.half[1] + .4) streaks.roll(p, p.center.x, p.center.z, Math.min(.35, p.half[0] * .7), 6);
 			if (!p.hidden && p.spent) {
 				const t = p.center, v = p.body.linvel();
 				if (t.y < 1.9 && v.x*v.x + v.z*v.z > 14) {
@@ -316,7 +318,7 @@ for (const k of kerbs) {
 		const f = new V3(Math.sin(k.yaw), 0, Math.cos(k.yaw));
 		props.add('lamp', k.x, k.z, k.yaw, { lamp: heads.length });
 		heads.push(new V3(k.x + f.x * 2.5, 7.55, k.z + f.z * 2.5));
-		const g = { x: k.x + f.x * 2, z: k.z + f.z * 2, r: 12, color: 0xffb63c, power: .95 };
+		const g = { x: k.x + f.x * 2, z: k.z + f.z * 2, r: 12, color: 0xffdcae, power: .74 };
 		K.lights.push(g); lampGlow.push(g);
 		continue;
 	}
@@ -434,7 +436,7 @@ let freeze = 0;
 const copLight = [0xff2222, 0x2a55ff].map((c) => { const l = new THREE.PointLight(c, 0, 14, 1.6); scene.add(l); return l; });
 Object.assign(copLight[0].shadow.camera, { near: .3, far: 26 }); copLight[0].shadow.mapSize.setScalar(512); copLight[0].shadow.bias = -.014; copLight[0].shadow.normalBias = .06;
 // In high detail the two nearest street lamps throw real shadows
-const lampSpots = [0, 1].map(() => { const l = new THREE.SpotLight(0xffb45e, 0, 24, 1.2, .55, 1.5); Object.assign(l.shadow.camera, { near: 1, far: 24 }); l.shadow.mapSize.setScalar(1024); l.shadow.bias = -.0006; l.shadow.normalBias = .07; scene.add(l, l.target); return l; });
+const lampSpots = [0, 1].map(() => { const l = new THREE.SpotLight(0xffd6a0, 0, 24, 1.2, .55, 1.5); Object.assign(l.shadow.camera, { near: 1, far: 24 }); l.shadow.mapSize.setScalar(1024); l.shadow.bias = -.0006; l.shadow.normalBias = .07; scene.add(l, l.target); return l; });
 car.headlight.position.set(0, .5, -2.75); car.headlight.shadow.mapSize.setScalar(1024); Object.assign(car.headlight.shadow.camera, { near: .4, far: 34 }); car.headlight.shadow.bias = -.003; car.headlight.shadow.normalBias = .10;
 const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
 
@@ -495,7 +497,7 @@ K.flush(false);
 if (!classic) setDress(props);
 props.build();
 const chaos = street(scene,world,people,effects,props,car,cops);
-const cargo = store && makeCargo({ scene, world, car, effects, chaos, loose: people.loose, floor: (x, z) => onWalk(x, z) || Math.abs(x) > OUT || Math.abs(z) > OZ ? .15 : 0, say: (...a) => say(...a) });
+const cargo = store && makeCargo({ blood: { roll: (...a) => streaks.roll(...a) }, scene, world, car, effects, chaos, loose: people.loose, floor: (x, z) => onWalk(x, z) || Math.abs(x) > OUT || Math.abs(z) > OZ ? .15 : 0, say: (...a) => say(...a) });
 events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
 const garage = classic ? null : makeGarage(scene,fixed,near,walls);
 const shops=classic?[]:premises(scene,fixed,near,walls);
@@ -508,7 +510,10 @@ buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
 for (const l of K.lights) {
 	const s = K.signs.reduce((a, b) => (Math.hypot(b.pos.x - l.x, b.pos.z - l.z) < Math.hypot(a.pos.x - l.x, a.pos.z - l.z) ? b : a), K.signs[0]);
-	if (s && Math.hypot(s.pos.x - l.x, s.pos.z - l.z) < 3) l.color = '#' + signGlow(s.pick).getHexString();
+	if (s && Math.hypot(s.pos.x - l.x, s.pos.z - l.z) < 3) {
+		// Neon wins on a wet night: full colour, and it reaches the road
+		const c = signGlow(s.pick), hsl = c.getHSL({}); const lime = hsl.h > .09 && hsl.h < .22; c.setHSL(lime ? .085 : hsl.h, hsl.s > .15 ? lime ? .9 : 1 : hsl.s, Math.min(.62, Math.max(.52, hsl.l))); l.color = '#' + c.getHexString(); l.power *= 1.35; l.r *= 1.5;
+	}
 }
 const paintGlow = bakeGlow(K.lights);
 let dirty = false;
@@ -533,8 +538,18 @@ if (look.mirror) {
 }
 
 const marks = new TyreMarks(scene);
-const streaks = new Blood(scene);
+const streaks = new Blood(scene, { world, near, low: quality === 'low', floor: (x, z) => onWalk(x, z) ? inRoom2(x, z) ? .18 : .15 : 0 });
 people.street.streaks = streaks;
+people.loose.roll = (o, x, z, half) => streaks.roll(o, x, z, half, 3);
+streaks.stain = (f, much) => people.figures.stain(f, much);
+// Ordinary buildings are drawn a little behind their colliders. The shops aren't
+streaks.inset = (p, n) => inRoom2(p.x - n.x * .6, p.z - n.z * .6) || inRoom2(p.x + n.x * .6, p.z + n.z * .6) ? 0 : .27;
+function inRoom2(x, z) { return store && x > 2.8 && x < 25 && Math.abs(z - MID) < 7.7 || garage && x < -2.8 && x > -25 && Math.abs(z - MID) < 7.7 || shops.some((s) => s.site.inside({ x, z })); }
+// The front of whichever car did it wears the evidence, until the rain gets it off
+const gory = (id) => [car, ...cops.map((u) => u.car)].find((c) => c.body === id)?.body80.userData.gore;
+streaks.onto = (x, z, dx, dz, far, s) => { for (const c of fleet.list) { const e = c.matrix.elements, a = e[12] - x, b = e[14] - z, along = a * dx + b * dz, off = Math.abs(a * dz - b * dx); if (along > .5 && along < far + 1.5 && off < 1.6 + along * .75) c.d[5] = Math.min(.95, c.d[5] + (.6 + s * .6) * (1 - along / (far + 3)) * (1 - off / (3.5 + along))); } };
+streaks.touched = (id, fast) => { const g = typeof id === 'string' && (id[0] === 'c' ? cops[+id[1]]?.car : car)?.body80.userData.gore; if (g) g.y = Math.min(1, g.y + fast * .006); };
+for (const name of ['building.breached', 'store.broken']) events.addEventListener(name, ({ detail }) => streaks.unmark(detail.position));
 
 // Where to go: a ring of light turning on the road, with a slim shaft above it to spot from far off
 const beamU = { c: { value: new THREE.Color() }, t: shared.uTime, uNight: shared.uNight }, beam = new THREE.Group();
@@ -638,6 +653,7 @@ function mend(full = true) {
 	losses.panes=losses.parts=losses.breaches=0;
 	cargo?.clear(); car.springs.reset();
 	wreckage.reset();
+	for (const c of [car, ...cops.map((u) => u.car)]) c.body80.userData.gore?.set(0, 0);
 	guidance.reset();
 	freeze = 0;
 	if (full) {
@@ -720,7 +736,7 @@ addEventListener('keydown', (e) => {
 		return;
 	}
 	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
-	if (KEYS[e.code]) { input[KEYS[e.code]] = true; e.preventDefault(); }
+	if (KEYS[e.code]) { input[KEYS[e.code]] = true; if (!e.repeat) input.last = KEYS[e.code]; e.preventDefault(); }
 	if (e.repeat || fade) return;
 	if (auditions && e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
 		const actor = people.crew[Number(e.code.at(-1)) - 1];
@@ -744,6 +760,7 @@ addEventListener('blur', () => { controls.clear(); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); SHARPEST = ceiling(); resizeView(); resolution.reset(); });
 
 // Tidy up the last few degrees when the car is already nearly in line with its road. Kept gentle: it must never feel like the game is steering
+car.eased = true;
 car.assist = (c, f) => {
 	const p = c.group.position, z = Math.abs(f.z) > Math.abs(f.x), mid = z ? Math.sign(p.x) * AX : Math.sign(p.z) * SZ;
 	if (Math.abs((z ? p.x : p.z) - mid) > H) return 0;
@@ -898,7 +915,7 @@ function tyres(dt) {
 		c.group.localToWorld(corner.set(x, 0, z));
 		const walk = onWalk(corner.x,corner.z);
 		marks.wheel(id,corner.x,corner.z,k,walk ? .185 : .032);
-		if (c === car) streaks.roll(id,corner.x,corner.z,walk);
+		streaks.roll(id,corner.x,corner.z);
 	};
 	for (const [i, x] of [-.77, .77].entries()) {
 		const [rear, front] = car.scrub ?? [0, 0];
@@ -967,6 +984,8 @@ function step(dt, present = true) {
 	props.update(dt);
 	wreckage.update(dt);
 	walls?.step(dt);
+	streaks.update(dt, shared.uWet.value * (look.t?.rain ? 1 : .35));
+	for (const c of [car, ...cops.map((u) => u.car)]) { const g = c.body80.userData.gore; if (g?.x || g?.y) { const k = dt * (look.t?.rain ? .02 : .004); g.x = Math.max(0, g.x - k); g.y = Math.max(0, g.y - k * 2); } }
 	if (garage && !fade) {
 		store.spans.step(dt,near,chaos);
 		garage.spans.step(dt,near,chaos);
@@ -1233,6 +1252,21 @@ function direct(dt) {
 	banter.tick(dt, { people: inCar(), outside: onFoot(), calm: !busy, start: !chased && !dispatch.queue.length && !(state.phase === 'pickup' && state.at?.distanceTo(p) < 12), been: state.drops > 0 || state.phase === 'run' });
 }
 let astray = 0, nearest = 1e9;
+// ---- Showing the way
+const satnav = new Route(), SIGNS = { ahead: 'M12 2 21 21 12 16.5 3 21Z', right: 'M4 22V12.5C4 8.4 7.4 6 11 6h3V1.6L22.6 8.6 14 15.6V11h-2.6C9.6 11 9 11.8 9 13.2V22Z', around: 'M19 22V9.5C19 5 16 2.4 12 2.4S5 5 5 9.5V13H1.4L7.6 21l6.2-8H9.8V9.6c0-1.8.7-2.6 2.2-2.6s2.2.8 2.2 2.6V22Z' }; SIGNS.left = SIGNS.right;
+let leg = { turn: null, distance: 0 }, shown = null, guided = 0;
+// Arrows on the road, running round the corner you want
+const roadArrows = new THREE.InstancedMesh(new THREE.ShapeGeometry(new THREE.Shape([[0, 1], [1.05, -.25], [1.05, -.95], [0, .25], [-1.05, -.95], [-1.05, -.25]].map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }), 9);
+roadArrows.setColorAt(0, new THREE.Color()); roadArrows.frustumCulled = false; roadArrows.renderOrder = .97; roadArrows.layers.set(1); roadArrows.visible = false; scene.add(roadArrows);
+const chevron = new THREE.Object3D(), tone = new THREE.Color();
+function showWay(dt) {
+	const p = car.group.position; if (!state.at || fade) { roadArrows.visible = false; return; } leg = satnav.plan(p, car.forward(), state.at);
+	const on = leg.turn && leg.corner && !heist?.robbing && state.phase !== 'loading' && leg.distance < 60 + car.horizontalSpeed() * 1.5; guided += ((on ? 1 : 0) - guided) * Math.min(1, dt * 6); if (on) guide = bend(leg);
+	roadArrows.visible = guided > .02 && !!guide; if (!roadArrows.visible) return; const t = shared.uTime.value * 1.6;
+	guide.forEach((q, i) => { chevron.position.set(q.x, .062, q.z); chevron.rotation.set(0, q.yaw, 0); chevron.scale.setScalar(.95); chevron.updateMatrix(); roadArrows.setMatrixAt(i, chevron.matrix); const k = .5 + .9 * Math.max(0, 1 - Math.abs(((t * 9 - i) % 9 + 9) % 9 - 1.5) / 2.2); roadArrows.setColorAt(i, tone.setHex(state.phase === 'run' ? 0xffb52e : 0x4dff92).multiplyScalar(k)); });
+	roadArrows.instanceMatrix.needsUpdate = roadArrows.instanceColor.needsUpdate = true; roadArrows.material.opacity = guided * .85;
+}
+let guide = null;
 function navigate(dt) {
 	if (!state.at || state.phase === 'loading') return; const p = car.group.position, d = Math.hypot(state.at.x - p.x, state.at.z - p.z), v = car.horizontalSpeed();
 	astray = d < nearest - .5 || v < 6 ? 0 : astray + dt; nearest = astray > 0 ? Math.min(nearest, d) : d;
@@ -1259,6 +1293,7 @@ const SORRY = ['WATCH IT!', 'EXCUSE ME!', 'HE WAS NEARLY HOME', 'THAT WILL SMART
 function gossip(what, who, c, force) {
 	if (what==='hit' || what==='ride' || what==='bowled' || what==='boing')
 		replays.event(what==='ride'?'Hood ornament':what==='boing'?'Trampoline':'Strike!',8,who.pos,who);
+	if (['hit', 'ride', 'bowled'].includes(what) && force > 7) { const g = gory(c?.id); if (g) g.x = Math.min(1, g.x + .22 + force * .012); }
 	// What they have to say about it
 	if ((c?.you || c?.tow) && who.kind !== 'crew' && ['hit', 'bowled', 'ride'].includes(what)) banter.remark(who.mascot ? 'hotdog' : 'person', { beat: .9 });
 	if (['hit', 'off', 'bowled', 'trip'].includes(what)) voices.say(who, 'fly');
@@ -1295,7 +1330,7 @@ function draw(dt, elapsed = dt) {
 	// Cars ride up on the pavement, and hop if they hit the kerb at speed
 	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) {
 		const v = c.body.linvel(), up = onWalk(c.group.position.x, c.group.position.z), fast = c.horizontalSpeed(), S = c.springs;
-		if (up !== c.kerbed) { if (c.kerbed !== undefined && fast > 5) S.kick(up ? 1 + fast * .17 : fast * .09, (Math.random() - .5) * 1.4, fast * .035); c.kerbed = up; }
+		if (up !== c.kerbed) { if (c.kerbed !== undefined && fast > 5) S.kick(up ? .5 + fast * .105 : fast * .05, (Math.random() - .5) * .8, fast * .02); c.kerbed = up; }
 		c.high = (c.high ?? 0) + ((up ? .15 : 0) - (c.high ?? 0)) * Math.min(1, dt * 14);
 		S.step(dt, v, c.forward(), c.load ?? undefined); S.pose(c.lean, c.wheels, c.high); if (c === car && S.landed > 4) cargo?.hit(.2 + S.landed * .04, v);
 		if (S.landed > 2.2) {
@@ -1384,11 +1419,12 @@ function draw(dt, elapsed = dt) {
 	scene.updateMatrixWorld();
 	capture = reflections.next(elapsed,look.mirror?.visible,high);
 	if (capture === 'car') reflectLive(car.group.position);
+	showWay(elapsed); streaks.draw(); streaks.render(renderer, look.mirror);
 	if (stages) look.render(card); else look.render();
 	direct(voices.real ?? dt); voices.update(dt, camera, chase.focus);
 	if (voices.mode === 'off' || !voices.ctx || replays.active || fade) dispatch.clear();
 	else dispatch.tick(elapsed, voices.live.length > 0 || banter.urgent);
-	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic, heist?.alert && state.phase !== 'pickup' ? BELL : null);
+	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic, heist?.alert && state.phase !== 'pickup' ? BELL : null, streaks.spray > .02 ? { level: streaks.spray, at: streaks.sprayAt } : null);
 	hud();
 }
 function labelText(id, value) {
@@ -1429,9 +1465,12 @@ function hud() {
 	}
 	labelText('goal',goal);
 	if ($('way').hidden) return;
-	const to = wayTo(p, state.at);
-	const a = Math.atan2(to.x - p.x, to.z - p.z) - Math.atan2(chase.dir.x, chase.dir.z);
-	$('arrow').style.transform = `rotate(${-a}rad)`; labelText('dist',`${Math.round(d)}m`);
+	// The next turn, from as far off as you like, and how far away it is. On the last stretch, where the place itself is
+	const go = leg, turning = go.turn, close = turning && turning !== 'around' && soon(go.distance, car.horizontalSpeed());
+	const to = turning ? null : go.lost ? wayTo(p, state.at) : state.at, a = to ? Math.atan2(to.x - p.x, to.z - p.z) - Math.atan2(chase.dir.x, chase.dir.z) : 0;
+	const shape = SIGNS[turning ?? 'ahead']; if (shape !== shown) { shown = shape; $('arrowShape').setAttribute('d', shape); }
+	$('arrow').style.transform = turning === 'left' ? 'scaleX(-1)' : `rotate(${-a}rad)`; $('way').classList.toggle('soon', !!close);
+	labelText('dist', turning === 'around' ? 'TURN ROUND' : `${Math.round(turning ? go.distance : d)}m`); labelText('then', turning && turning !== 'around' ? `${Math.round(go.total)}m to go` : '');
 	$('way').style.opacity = d < 4.5 || heist?.robbing ? 0 : 1; $('way').style.color = state.phase === 'run' ? '#ffc93c' : '#6dff9d';
 }
 
@@ -1488,15 +1527,16 @@ steadyShadowMaterials(scene);
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
 const replays = replay({
-	units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[])],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[]),...streaks.tapes],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
 	camera,controls,events,blocked,say,
-	hidden:[beam,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
+	hidden:[beam,roadArrows,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
 	render(target,dt) {
 		K.cull(target);
 		fleet.sync((x,y,z,r,d)=>d<90,target.x,target.z);
 		look.sky.position.copy(camera.position);
 		scene.updateMatrixWorld();
 		capture=reflections.next(dt,look.mirror?.visible,false);
+		streaks.render(renderer,look.mirror);
 		look.render();
 	}
 });
@@ -1537,6 +1577,9 @@ function pauseGame(guide=false) {
 }
 $('pauseOpen').onclick=()=>pauseGame();
 $('resume').onclick=()=>menu.close();
+const goreButton=$('gore'), goreLabel=()=>{ goreButton.textContent=`Blood: ${streaks.on?'on':'off'}`; goreButton.setAttribute('aria-pressed',streaks.on); };
+goreButton.onclick=()=>{ streaks.set(!streaks.on); goreLabel(); };
+goreLabel();
 menu.onclose=()=>{
 	if(faces.open || menu.open) return;
 	window.game.paused=false;
@@ -1554,5 +1597,15 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { streaks, walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+// A dress rehearsal behind the loading screen. Everything that only turns up mid-game (police, blood, rubble, hats, explosions) is drawn
+// once now, because the first time a thing is drawn the graphics card has to stop and work out how
+{
+	const was = [], white = new THREE.Color(1, 1, 1); for (const i of [0, 2, 3]) if (!chaos.replayMeshes[i].instanceColor) chaos.replayMeshes[i].setColorAt(0, white);
+	scene.traverse((o) => { const drawn = o.isMesh || o.isPoints || o.isLine; if (o.isLight || !drawn && o.visible) return; was.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : 0]); if (!o.isLight) o.visible = true; if (drawn) o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
+	const n = streaks.n; streaks.stamp(0, 0, 0, .1, .1); streaks.wash = 1; streaks.render(renderer, look.mirror);
+	try { look.render(); } catch (e) { console.warn('rehearsal', e); }
+	for (const [o, visible, culled, count] of was) { o.visible = visible; o.frustumCulled = culled; if (o.isInstancedMesh) o.count = count; }
+	if (!n) streaks.clear();
+}
 $('loading').remove();

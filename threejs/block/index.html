@@ -13,7 +13,12 @@
 		#bag { top: 64px; right: 28px; font-size: 20px; color: #ffc93c; }
 		#goal { top: 20px; left: 0; right: 0; text-align: center; font-size: clamp(14px, 2vw, 24px); }
 		#goal.bad { color: #ff5a48; }
-		#way { top: 54px; left: 50%; width: 80px; margin-left: -40px; text-align: center; transition: opacity .2s; }
+		#way { top: 54px; left: 50%; width: 120px; margin-left: -60px; text-align: center; transition: opacity .2s; }
+		#then { display: block; font-size: 12px; opacity: .72; }
+		#arrow { transition: margin .2s; }
+		#way.soon #arrow { margin-bottom: 21px; transform-origin: 50% 0; animation: turn .5s ease-in-out infinite alternate; }
+		@keyframes turn { from { scale: 1.15; } to { scale: 1.55; } }
+		@media (prefers-reduced-motion: reduce) { #way.soon #arrow { animation: none; scale: 1.35; } }
 		#arrow { display: block; margin: 0 auto; width: 34px; height: 34px; }
 		#toast { top: 26%; left: 0; right: 0; text-align: center; font-size: 42px; opacity: 0; }
 		#toast.bad { color: #ff5a48; }
@@ -71,6 +76,7 @@
 			<div id="keys">WASD / Arrows · Drive or walk<br>Space · Handbrake<br>E / A · Exit, board or rescue<br>G / Y · Send crew<br>Start · Join a seat<br>V · Replay &nbsp; B · Highlights<br>D-pad / IJKL · Passenger shouts directions<br>T · Lighting &nbsp; R · Restart<br><span id="detail"></span></div>
 		</details>
 		<button id="facesOpen">Add faces</button>
+		<button id="gore">Blood: on</button>
 	</dialog>
 	<section id="replay" hidden aria-label="Replay controls">
 		<strong id="replayTitle"></strong><span id="moment"></span>
@@ -85,7 +91,7 @@
 	<div id="loading">Building the block...</div>
 	<div id="hud">
 		<div id="goal"></div>
-		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span></div>
+		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path id="arrowShape" d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span><small id="then"></small></div>
 		<div id="spree"></div><div id="cash"></div><div id="bag"></div><div id="toast"></div>
 		<div id="crew"></div>
 		<div id="fps"></div>

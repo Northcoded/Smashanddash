@@ -88,7 +88,7 @@ export class Voices {
 	// A line for the occasion, not one of the last few heard
 	_line(p, what) {
 		const all = this.who[this.voiceOf(p).name].clips, kind = this.mode === 'clean' && all.some((c) => c.k === `clean-${what}`) ? `clean-${what}` : what, l = all.filter((c) => c.k === kind), name = (c) => written(c, 0, true);
-		const heard = this.last[what] ??= [], fresh = l.filter((c) => !heard.includes(name(c))), c = pick(fresh.length ? fresh : l); if (c) { heard.push(name(c)); if (heard.length > 4) heard.shift(); } return c;
+		const heard = this.last[what] ??= [], fresh = l.filter((c) => !heard.includes(name(c))), ago = (q) => this.saidAt?.get(q) ?? -1e9, c = this.saidAt && l.length ? pick((fresh.length ? fresh : l).slice().sort((a, b) => ago(a) - ago(b)).filter((q, i, all) => ago(q) === ago(all[0]))) : pick(fresh.length ? fresh : l); if (c) { (this.saidAt ??= new Map()).set(c, this.clock ?? 0); heard.push(name(c)); if (heard.length > 4) heard.shift(); } return c;
 	}
 	// Where their voice comes from
 	_spot(p, lane = 'street') {
@@ -130,6 +130,8 @@ export class Voices {
 	busy(lane) { return this._busy(lane); }
 	get solo() { return this._busy('mega') || this.queue.length > 0 || this.live.some((v) => v.way && !v.cut && v.t < v.c.d / v.rate); }
 	progress(v) { return Math.min(1, v.t * v.rate / v.c.d); }
+	// Anything left for them to say about it that we haven't just heard? A good line's only good once
+	fresh(seat, what, rest = 300) { return !!this.who?.[this.cast.crew[seat]]?.clips.some((c) => c.k === what && this.clock - (this.saidAt?.get(c) ?? -1e9) > rest); }
 	speak(p, what) { return this._speak(p, what, 'car'); }
 	// Stopped mid-word. Hit hard enough, they're caught on the vowel they were saying, and it turns into a yell
 	stop(v, force = 0) {

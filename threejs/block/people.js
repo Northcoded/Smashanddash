@@ -133,12 +133,10 @@ class Person {
 			this.balance.reset();
 		}
 		this.incident = null;
-		const blood = this.cast.street.streaks;
-		blood?.wheels.delete(this);
-		if (blood && this.pos.y <= this.cast.floor(this.pos.x,this.pos.z)+.2 && (l>1 || v.y>2)) {
-			blood.splat(this.pos,v.x,v.z,Math.max(4,l),this.cast.floor(this.pos.x,this.pos.z));
-			this.doll.nextSplat = .18;
-		}
+		// A trip is a trip. Whatever threw them says how hard, by leaving it in hurt
+		const force = this.hurt ?? Math.min(3.6, l*.55); this.hurt = undefined; this.smear = null;
+		const bad = this.cast.street.streaks?.hurt(this, v, force);
+		if (bad?.bit) this.cast.lose(this, v);
 		this.mode = 'limp'; this.act = null; this.rest = 0; this.acted = 0; this.star = !!this.r && !((this.shows ?? 0) % 2) && Math.random() < .7; this.ham = this.r && !this.star && Math.random() < .4; this.falls = (this.falls ?? 0) + 1;
 	}
 	// Puts the points where the pose says
@@ -322,13 +320,22 @@ export class People {
 	// Everyone back on their feet and about their business, with their hats on
 	reset() {
 		this.cells.reset(); this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.balance?.reset(); p.recoil = p.scared = p.nerve = 0; p.vel.set(0, 0, 0); p.want.panic = 0; }
-		for (const p of [...this.list, ...this.police, ...this.crew]) { p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
+		for (const p of [...this.list, ...this.police, ...this.crew]) { p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); p.bleed = p.puddle = p.stained = 0; p.smear = p.hurt = undefined; this.figures.stain(p.f, 0); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
+	}
+	// Something else comes off. Never the same thing twice running
+	lose(p, v) {
+		if (this.street.streaks?.on === false) return; const f = p.f, at = new THREE.Vector3(f.p[HEAD * 3], f.p[HEAD * 3 + 1], f.p[HEAD * 3 + 2]), fly = (k, up = 3) => new THREE.Vector3(v.x * k + rnd() * 3, up + Math.random() * 2.5, v.z * k + rnd() * 3);
+		const hair = ['short', 'long', 'bun'].find((h) => f.has.has(h)), all = ['teeth', 'dentures', 'eye', ...(hair && p.kind !== 'crew' ? ['wig', 'wig'] : [])].filter((k) => k !== this.lastBit), what = this.lastBit = pick(all), L = this.loose;
+		if (what === 'teeth') for (let i = 0; i < 4 + Math.random() * 4; i++) L.drop('tooth', at, fly(.3 + Math.random() * .6), pick([0xf4eedd, 0xeadfc0, 0xf4eedd, 0xd9a92e]), 20, .9 + Math.random() * .5);
+		else if (what === 'dentures') L.drop('dentures', at, fly(.6, 4), 0xffffff, 22, 1.25);
+		else if (what === 'eye') L.drop('eye', at, fly(.75, 3.5), 0xffffff, 22, 1.2);
+		else { L.drop('wig', at, fly(.35, 5), f.look.hair ?? 0x3a2416, 22, p.size); f.has.delete(hair); f.has.add('bald'); this.figures.wear(f); }
 	}
 	// Someone leaves a car the quick way. at: their seat. v: how the car was moving
 	throwOut(p, at, v, yaw, style) {
 		p.out = true; p.mode = 'up'; p.mood = null; p.stay = .5; p.falls = 0; for (const k in p.w) p.w[k] = p.want[k] = 0;
 		p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); this.figures.wear(p.f);
-		p.pos.copy(at).setY(at.y - .4); p.yaw = yaw; p.stand(); p.flop(v, 5 + Math.random() * 4, style ?? p.balance?.role.flight ?? pick(['windmill', 'run', 'seat', 'starfish'])); p.vel.set(0, 0, 0);
+		p.pos.copy(at).setY(at.y - .4); p.yaw = yaw; p.stand(); p.hurt = Math.max(9, Math.hypot(v.x, v.z)); p.flop(v, 5 + Math.random() * 4, style ?? p.balance?.role.flight ?? pick(['windmill', 'run', 'seat', 'starfish'])); p.vel.set(0, 0, 0);
 		return p;
 	}
 
@@ -352,6 +359,8 @@ export class People {
 			p.update(dt, env);
 			if (p.mode === 'up' && !p.hop && !p.cuffed) { this._watch(p, moving, dt, tell, live); }
 			if (p.mode !== 'up') continue;
+			// Blood on the ground is slippery
+			if (!p.hop && !p.cuffed && this.street.streaks?.walk(p)) { p.stay = .5 + Math.random() * .4; p.stand(); p.flop({ x: p.vel.x * 1.25, y: 2.5, z: p.vel.z * 1.25 }, -3.4, 'seat'); tell('trip', p); continue; }
 			if (p.kind === 'cop') this._copper(p, dt, you, tell); else if (p.kind === 'crew') this._mate(p, dt, you, tell); else this._stroller(p, dt, wet, you, tell);
 		}
 		// Bowling: anyone sent flying takes out whoever's in the way
@@ -419,7 +428,7 @@ export class People {
 				if (speed < 3.5) { p.pos.x += c.fz * Math.sign(s) * dt * 3; p.pos.z -= c.fx * Math.sign(s) * dt * 3; continue; }
 				// Up and over. The faster you were going, the sillier it gets
 				const up = (4.4 + speed * .23) * (Math.random() < .3 ? 1.5 : .85 + Math.random() * .3), v = { x: c.vx * .78 + c.fz * s * 2.5, y: up, z: c.vz * .78 - c.fx * s * 2.5 };
-				p.stay = .5 + Math.random() * .9; p.stand(); p.spill(v);
+				p.stay = .5 + Math.random() * .9; p.stand(); p.spill(v); p.hurt = speed;
 				// Some would rather hang on
 				const ride = c.you && speed > 6 && (a > 0 || p.kind==="cop") && !live.some((o) => o.mode === 'limp' && o.doll.grip) && Math.random() < (p.kind==='cop' ? .68 : .3); p.by = c;
 				if (p.kind==='cop') emit('police.incident',{kind:ride?'ride':'medic',officerId:p.badge,position:point(p.pos)});

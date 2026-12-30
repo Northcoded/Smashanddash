@@ -93,11 +93,29 @@ Subscribe through `events.js`. The following notifications include a world-space
 | `crew.slipped` | `crewId` identifying the passenger who lost their grip |
 | `police.collision` | No additional fields |
 
-## Cartoon blood
+## Finding the way
 
-Grounded knockdowns leave a directional splat immediately, including when an officer shoulders a shopper aside. Hard landings can add a second, larger splat on asphalt or pavement. Sliding paints a streak that breaks at each bounce. Drive through the puddle to pick it up on individual getaway tyres and carry it for about five metres. Rain and successful drops leave the marks in place. Restarting or getting busted clears them.
+`route.js` measures everything along the loop of streets, so the next turn is known from the far end of the road. The sign at the top shows that turn and how far off it is, grows about three seconds before it, and arrows run round the corner on the road. It sticks to its choice when both ways are about the same, and only says to turn round when that's really quicker. `route.test.mjs` drives every job to every other.
 
-The camera draws one batch of up to 256 splats and one strip mesh for up to 2,048 smear segments. Both recycle their oldest entries and stay out of the reflection passes. Tyre rubber has its own budget and fades as usual.
+## Steering
+
+A key is all or nothing, so `Car._slide` winds the wheel on the way a thumb would when `car.eased` is set: a tap nudges, holding builds, slower at speed, and the other way catches at once. With both held, the last one pressed wins. Gamepads send `steer`, from -1 to 1. Police cars still use the old switches.
+
+## Light
+
+Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Walls keep their full colour, and `OLD` in `kit.js` is the paint. `T` steps through the looks.
+
+## Blood
+
+`wounds.js` decides how bad it is from how hard they were hit: a trip is a few drops, a car at speed is a burst, a pool and, some of the time, a fountain. `blood.js` does the rest.
+
+- **On the ground** it's all one picture of the town seen from above that says how deep it is at each spot. Drops, pools, smears, tyres and shoes are stamped into it, so puddles merge. A stamp can also push blood aside, which is how tyres cut through a pool. `stamp()` adds to it, `depth(x, z)` reads it roughly.
+- **Things react to it.** Call `roll(id, x, z, halfWidth, stain)` for anything that rolls or drags and `walk(person)` for anyone on foot. Tyres throw it up and leave tracks, shoes leave prints, bins, fruit, the cash machine and the vault door drag it about, the surface ripples, and running through a deep patch can put someone on their back.
+- **Rain** thins it out, and pools on the road find their way to the gutter.
+- **On walls** it runs down. Breaking the wall takes it away. Cars wear it on the front and sills until the rain gets it off, and people wear it until the run restarts.
+- **Loose bits:** teeth, dentures, a glass eye or a wig, from `People.lose()`.
+- **Replays** rewind the ground by drawing the stamps up to that moment into a second picture.
+- **Off switch:** Pause, Blood. It's remembered. Hats and shopping still fly.
 
 ## Instant replay
 

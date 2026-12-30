@@ -20,7 +20,7 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 	const base = nodes.length*9 + seats.length*4;
 	const actorWidth = 53;
 	const width = dynamic.reduce((n,m)=>n+1+m.instanceMatrix.array.length+m.instanceMatrix.count*3,0) + base + actors.length*actorWidth + fleet.list.length*16 +
-		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3 + (units?1:0);
+		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 2 + (units?1:0);
 	const make = ()=>({ data:new Float32Array(width),time:0 });
 	function write(frame) {
 		const a=frame.data;
@@ -57,7 +57,7 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 		}
 		if(units) a[k++]=units.beam.scale.y;
 		for (const m of fixtures) a[k++]=+m.visible;
-		a[k++]=marks.n; a[k++]=streaks.n; a[k]=streaks.next;
+		a[k++]=marks.n; a[k++]=streaks.n;
 	}
 	const q=new THREE.Quaternion(), v=new THREE.Vector3(), seat={}, joints=new Float64Array(45);
 	function show(frame,next,t) {
@@ -110,8 +110,8 @@ export function snapshots({extra=[],units,dynamic,people,cars,props,fleet,store,
 		}
 		if(units) { units.beam.scale.y=a[k]+(b[k]-a[k])*t; k++; }
 		for (const m of fixtures) m.visible=!!a[k++];
-		for (const batch of [marks,streaks]) batch.geo.setDrawRange(0,Math.min(a[k++],batch.capacity)*6);
-		streaks.splats.count=Math.min(a[k],streaks.splats.instanceMatrix.count);
+		marks.geo.setDrawRange(0,Math.min(a[k++],marks.capacity)*6);
+		streaks.rewind(a[k]);
 	}
 	function subject(frame,index,out,head=false) {
 		if (index<0) return false;
