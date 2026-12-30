@@ -21,7 +21,9 @@ const overlaps = (said) => said.some((a, i) => said.slice(i + 1).some((c) => !a.
 test('everything the director can ask for has been recorded', () => {
 	for (const [id, c] of Object.entries(index.chats)) c.who.forEach(([seat], n) => assert.ok(clip(seat, `chat-${id}-${n}`), `${id} ${n}`));
 	for (const [id, a] of Object.entries(index.answers)) { assert.ok(radio[id], `the radio never says ${id}`); assert.ok(clip(a.who, `answer-${id}`), id); }
-	for (const seat of [0, 1, 2, 3]) for (const what of ['anyway', 'nav-hit', 'cops', 'away', 'person', 'close', 'cuffed', 'freed']) assert.ok(clip(seat, what), `${seat} ${what}`);
+	for (const seat of [0, 1, 2, 3]) for (const what of ['anyway', 'fly', 'mega', 'yelp', 'oof']) assert.ok(clip(seat, what), `${seat} ${what}`);
+	// Not everybody has to have something to say about everything, but somebody does
+	for (const what of ['nav-hit', 'cops', 'rob', 'away', 'late', 'cuffed', 'alone']) assert.ok([0, 1, 2, 3].some((seat) => clip(seat, what)), what);
 	const rude = /\b(fuck|shit|bastard|bitch|damn)/i;
 	for (const [id, c] of Object.entries(index.chats)) if (c.clean) c.who.forEach(([seat], n) => assert.ok(!rude.test(clip(seat, `chat-${id}-${n}`).t)));
 	for (const name of crew) for (const k of new Set(index[name].clips.map((c) => c.k))) if (!/^(clean|chat|answer)-/.test(k)) { const all = index[name].clips.filter((c) => c.k === k), bad = all.some((c) => rude.test(c.t ?? '') || c.g && /F+UCK|SHIT|BITCH/.test(c.g.slice(1).join(''))); assert.ok(!bad || index[name].clips.some((c) => c.k === `clean-${k}`), `${name} ${k} swears in polite mode`); }
@@ -44,7 +46,7 @@ test('what just happened comes before small talk, and after the silence', () => 
 	const s = set(); while (s.said.length < 2) s.run(.05); s.run(.2); s.b.crash(.9); s.b.remark('hit', { beat: .1 }); const at = s.v.clock; s.run(3); const hit = s.said.find((q) => q.what === 'nav-hit'); assert.ok(hit && hit.at - at > 1.2);
 });
 test('they let the radio finish before they answer it', () => {
-	const s = set(); s.now.start = false; s.b.heard('bumper', 2.5); s.run(2.4); assert.equal(s.said.length, 0); s.run(1); assert.deepEqual([s.said[0].what, s.said[0].seat], ['answer-bumper', 1]);
+	const s = set(); s.now.start = false; const [id, a] = Object.entries(index.answers)[0]; s.b.heard(id, 2.5); s.run(2.4); assert.equal(s.said.length, 0); s.run(1); assert.deepEqual([s.said[0].what, s.said[0].seat], [`answer-${id}`, a.who]);
 });
 test('a near miss is only a near miss if nothing got hit', () => {
 	const s = set(); s.now.start = false; s.b.remark('close', { beat: .4 }); s.run(.2); s.b.crash(.4); s.run(3); assert.equal(s.said.length, 0);

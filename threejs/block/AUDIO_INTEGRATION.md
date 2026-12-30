@@ -133,6 +133,8 @@ a passing car moving across the speakers and silence on replay entry.
 
 After changing `crew.py`, run `python3 threejs/tools/crew.py` to check it, then `python3 threejs/tools/voices.py MODEL_FOLDER silas vern rafe perry` to record it for free. `movie_voices.py --crew` records the same script with ElevenLabs.
 
+The crew in the game now are the ElevenLabs ones, and they're not finished: five conversations, most radio answers, and what they say about near misses, people and where the police are haven't been recorded. The director leaves out whatever's missing. To finish, once there are credits: Actions, Movie voices, `crew`. Uncut recordings are on the `movie-voices-kept` branch, so nothing is paid for twice. Don't delete it. Don't run `voices.py` for the crew now, or it'll replace them with the free voices.
+
 ## Audio direction for Claude
 
 The goal is four amateurs trying to sound competent while the world falls apart around them. Give players enough quiet to hear the consequences. A hubcap tipping over after everyone stops screaming can carry the whole joke.
