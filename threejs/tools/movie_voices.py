@@ -134,10 +134,16 @@ def letters(r, said, length):
     ch = ''.join(c[:1] or ' ' for c in a.get('characters', [])); i = ch.rfind(said)
     if i >= 0: return a['character_start_times_seconds'][i:i + len(said)], a['character_end_times_seconds'][i:i + len(said)]
     n = len(said); return [length * k / n for k in range(n)], [length * (k + 1) / n for k in range(n)]
+# The quietest moment between two lines. The timings are only good to about a tenth of a second
+def hush(x, end, start):
+    a, b = max(0, int((min(end, start) - .09) * FS)), min(len(x), int((max(end, start) + .11) * FS)); w = 360; loud = [(sum(v * v for v in x[i:i + w:3]), i) for i in range(a, max(a + 1, b - w), 90)]; low = min(l for l, _ in loud)
+    quiet = [i for l, i in loud if l <= low * 2 + 2000]; return (quiet[len(quiet) // 2] + w // 2) / FS
+# Cuts checked by ear, or by speech recognition, where the timings were wrong. Kept with the recordings
+def cuts(): return json.load(open(kept('cuts.txt'))) if os.path.exists(kept('cuts.txt')) else {}
 def clip(name, kind, q, how, page):
     _, whole, o = page; r, _ = take(name, whole, how); slow = kind.endswith('mega'); x = pcm(base64.b64decode(r['audio_base64'])); said = spoken(q); S, E = letters(r, whole, len(x) / FS)
     if whole != said:   # this line's share of the recording
-        n = len(said); before = E[o - 2] if o else 0; after = S[o + n + 1] if o + n + 1 < len(S) else len(x) / FS; a, b = max(before, S[o] - .12), min(after, E[o + n - 1] + .35); x = x[int(a * FS):int(b * FS)]; S, E = [t - a for t in S[o:o + n]], [t - a for t in E[o:o + n]]
+        n = len(said); a = max(hush(x, E[o - 2], S[o]) if o else 0, S[o] - .15); b = min(hush(x, E[o + n - 1], S[o + n + 1]) if o + n + 1 < len(S) else len(x) / FS, E[o + n - 1] + .45); key = os.path.basename(saved(name, whole, how))[:-5] + ':' + str(o); a, b = cuts().get(key, (a, b)); x = x[int(a * FS):int(b * FS)]; S, E = [t - a for t in S[o:o + n]], [t - a for t in E[o:o + n]]
     # Cut to the noise itself
     top = max(map(abs, x), default=1) or 1; loud = [i for i in range(0, len(x), 60) if abs(x[i]) > top * .035]; a = max(0, (loud[0] if loud else 0) - 480); b = min(len(x), (loud[-1] if loud else len(x)) + 1400); x = x[a:b]; S = [max(0, t - a / FS) for t in S]; E = [max(0, t - a / FS) for t in E]
     if slow:   # like a tape with a thumb on it, until the last word
