@@ -8,9 +8,13 @@ on:
       task:
         type: choice
         description: What to do
-        options: [price, try, crew, everyone]
+        options: [price, try, crew, some, everyone]
         default: price
         required: true
+      only:
+        type: string
+        description: For some, which kinds of line, such as mega,yelp
+        default: ''
       confirm:
         description: Yes, spend ElevenLabs credits
         type: boolean
@@ -29,12 +33,15 @@ jobs:
       VOICES_KEEP: ${{ github.workspace }}/../voices-kept
     steps:
       - uses: actions/checkout@v4
+      # Kept on a branch, not in the Actions cache: that can fail quietly, and then everything's paid for twice
       - name: Lines already recorded
-        uses: actions/cache/restore@v4
-        with:
-          path: ../voices-kept
-          key: movie-voices-${{ github.run_id }}
-          restore-keys: movie-voices-
+        run: |
+          mkdir -p "$VOICES_KEEP"
+          if git ls-remote --exit-code origin movie-voices-kept; then
+            git fetch -q origin movie-voices-kept
+            git archive FETCH_HEAD | tar x -C "$VOICES_KEEP"
+          fi
+          ls "$VOICES_KEEP" | wc -l
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Price
@@ -49,19 +56,19 @@ jobs:
         env:
           ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
         run: python3 threejs/tools/movie_voices.py --try --yes
+      - name: Some
+        if: inputs.task == 'some'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+          ONLY: ${{ inputs.only }}
+        run: python3 threejs/tools/movie_voices.py --crew --only "$ONLY" --yes
       - name: Record
         if: inputs.task == 'crew' || inputs.task == 'everyone'
         env:
           ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
           WHO: ${{ inputs.task == 'crew' && '--crew' || '' }}
         run: python3 threejs/tools/movie_voices.py $WHO --yes
-      - name: Keep what was recorded, even if it stopped half way
-        if: always() && inputs.task != 'price'
-        uses: actions/cache/save@v4
-        with:
-          path: ../voices-kept
-          key: movie-voices-${{ github.run_id }}
-      - name: Keep the uncut recordings on a branch too, so a bad cut never means paying again
+      - name: Keep the uncut recordings, even if it stopped half way
         if: always() && inputs.task != 'price'
         run: |
           cd "$VOICES_KEEP"

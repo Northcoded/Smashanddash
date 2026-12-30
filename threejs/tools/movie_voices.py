@@ -5,6 +5,8 @@
     python3 movie_voices.py --crew    records the four of them and puts them in the game. Everybody else stays as they are
     python3 movie_voices.py --crew --full    every spare version of every line too. Without it, the crew fit in a free account's monthly credits
     python3 movie_voices.py           records everybody
+    python3 movie_voices.py --crew --only mega,yelp    records just the goes with these kinds of line in, and puts nothing in the game
+    python3 movie_voices.py --crew --have    records nothing. Puts in the game whatever there is so far, and leaves out the rest
     python3 movie_voices.py --redo rafe     forgets one character and makes them up again
     python3 movie_voices.py --price         says how much there is to record, and stops
 
@@ -168,12 +170,17 @@ def main():
     if trial:   # what's recorded here is used again by --crew, so listening first costs nothing extra
         for n, l in work.items(): one = next(book[n][how, spoken(q)][1] for k, q, how in l if k.startswith('chat-')); two = next(book[n][how, spoken(q)][1] for k, q, how in l if k == 'fly'); work[n] = [q for q in l if book[n][q[2], spoken(q[1])][1] in (one, two)]; book[n] = {k: v for k, v in book[n].items() if v[1] in (one, two)}
     todo = {(n, whole, how) for n, l in book.items() for how, whole, _ in l.values() if not os.path.exists(saved(n, whole, how))}
+    if '--only' in arg:
+        want = arg[arg.index('--only') + 1].split(','); todo = {(n, book[n][how, spoken(q)][1], how) for n, l in work.items() for k, q, how in l if k in want} & todo
+    if '--have' in arg:   # nobody answers with a line they haven't got, and no conversation has a hole in it
+        todo = set(); work = {n: [q for q in l if os.path.exists(saved(n, book[n][q[2], spoken(q[1])][1], q[2]))] for n, l in work.items()}
     if todo:
         print(f'{sum(map(len, work.values()))} lines to record in {len(todo)} goes, {sum(len(a) + len(b) + 1 for _, a, b in todo):,} characters counting the stage directions. That comes out of your ElevenLabs credits.')
         if '--price' in arg: return
         if '--yes' not in arg and input('Go ahead? [y/N] ').strip().lower() != 'y': sys.exit('Nothing recorded.')
         KEY = os.environ.get('ELEVENLABS_API_KEY') or getpass.getpass('ElevenLabs API key (it stays hidden): ').strip()
         for n, whole, how in sorted(todo, key=lambda q: -len(q[1])): take(n, whole, how)   # the big ones first, in case the credits run out
+    if '--only' in arg: print('Recorded. Nothing in the game has changed.'); return
     index = {'cast': PARTS, 'chats': crew.chats(), 'answers': crew.answers()}; everything = array.array('h'); made = {}
     for name, lines in work.items():
         track, clips = array.array('h', bytes(4800)), []
@@ -181,6 +188,7 @@ def main():
             print(f'\r{name}: {i + 1} of {len(lines)}   ', end='', flush=True); c, x = clip(name, kind, q, how, book[name][how, spoken(q)]); c.update(a=round(len(track) / FS, 3), d=round(len(x) / FS, 3)); clips.append(c); track += x + array.array('h', bytes(3840))
         print(); index[name] = {'high': CAST[name].get('high', 0), 'shy': 1 if name in crew.CREW else CAST[name].get('shy', 0), 'clips': crew.politely(clips)}; made[name] = track; everything += track + array.array('h', bytes(FS))
     if trial: p = os.path.abspath('movie-voices-try.ogg'); ogg(everything, p); print(f'Have a listen: {p}\nLike them? Run this again without --try.'); return
+    got = {c['k'] for n in crew.CREW for c in index[n]['clips']}; index['chats'] = {k: c for k, c in index['chats'].items() if all(f'chat-{k}-{i}' in got for i in range(len(c['who'])))}; index['answers'] = {k: c for k, c in index['answers'].items() if f'answer-{k}' in got}
     # Only touch the game once every last line is in
     new = OUT + '.new'; shutil.rmtree(new, ignore_errors=True)
     if four: shutil.copytree(OUT, new); old = json.load(open(os.path.join(OUT, 'index.json'))); index = {**old, **index, 'cast': {**old.get('cast', PARTS), 'crew': PARTS['crew']}}

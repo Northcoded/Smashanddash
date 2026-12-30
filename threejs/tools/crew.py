@@ -141,6 +141,7 @@ def chats():
 def answers(): return {k: {'who': SEAT[q[0]], **({} if rude(q) else {'clean': 1})} for k, q in ANSWERS.items()}
 def politely(clips):
     """The lines without swearing again, under their polite name. Same recording, so it costs nothing"""
+    have = {c['k'] for c in clips}; clips = clips + [{**c, 'k': c['k'] + '-again'} for c in clips if c['k'].startswith('go-') and c['k'] + '-again' not in have and not c['k'].endswith('-again')]
     kinds = {c['k'] for c in clips}; words = lambda c: c.get('t') or ''
     swears = {c['k'] for c in clips if rude(words(c))}
     out = clips + [{**c, 'k': 'clean-' + c['k']} for c in clips if c['k'] in swears and not c['k'].startswith(('clean-', 'chat-', 'answer-')) and 'clean-' + c['k'] not in kinds and not rude(words(c))]
