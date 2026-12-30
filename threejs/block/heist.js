@@ -25,7 +25,8 @@ export class Heist {
 		this.timer = this.site.seconds;
 		this.alert = false;
 		this.trapped = 0;
-		for (const p of this.crew) Object.assign(p, { use: new UseWindow(), cash: 0, target: null, cuffed: false, caught: 0, grace: 0, hop: 0, jump: null });
+		this.hauled = false;
+		for (const p of this.crew) Object.assign(p, { use: new UseWindow(), cash: 0, haul: false, target: null, cuffed: false, caught: 0, grace: 0, hop: 0, jump: null });
 	}
 	get robbing() { return this.state.phase === 'rob'; }
 	get humansOut() { return this.crew.filter(p => p.out && this.controls.commands[p.seat]); }
@@ -56,6 +57,8 @@ export class Heist {
 		for (const p of this.crew) p.target = null;
 	}
 	deposit(p) {
+		// The shop's big prize goes on the car, not in the bag
+		if (p.haul) { p.haul = false; this.hauled = true; this.hooks.aboard(p); }
 		if (!p.cash) return;
 		this.state.bag += p.cash;
 		emit('loot.loaded', { crewId: p.seat, amount: p.cash, total: this.state.bag });
@@ -84,7 +87,7 @@ export class Heist {
 			if (!p.out && car.speed >= 2.5) continue;
 			if (!p.out) {
 				// Give a stranded driver a deliberate exit after the alarm.
-				if (cmd.send && this.robbing && this.alert && this.state.bag && !this.humansOut.length &&
+				if (cmd.send && this.robbing && this.alert && (this.state.bag || this.hauled) && !this.humansOut.length &&
 					this.crew.some(q=>q.out) && !this.crew.some(q=>q.hop)) {
 					this.leave();
 					break;
@@ -123,7 +126,7 @@ export class Heist {
 		if (cmd) {
 			p.target = null;
 			const f = +cmd.up - +cmd.down, r = +cmd.right - +cmd.left;
-			const speed = (p.cash ? 6.9 : 7.2) / Math.max(1, Math.hypot(f, r));
+			const speed = (p.haul ? 5.4 : p.cash ? 6.9 : 7.2) / Math.max(1, Math.hypot(f, r));
 			const ease = 1 - Math.exp(-dt * (f || r ? 25 : 38));
 			p.vel.x += ((dir.x * f - dir.z * r) * speed - p.vel.x) * ease;
 			p.vel.z += ((dir.z * f + dir.x * r) * speed - p.vel.z) * ease;
@@ -146,9 +149,11 @@ export class Heist {
 				return true;
 			}
 		}
-		if (!this.robbing || p.cash) return false;
+		if (!this.robbing || p.cash || p.haul) return false;
 		if (!p.target || p.target.taken) {
-			p.target = this.loot.find(s => !s.safe && !s.taken && !this.crew.some(q => q.out && q.target === s));
+			// Vern goes for the big prize, unless a player's already on it
+			const big = this.hooks.haul && p.seat === 1 && this.loot.find(s => s.safe && !s.taken && !this.humansOut.some(q => distance(q.pos, s) < 3));
+			p.target = big || this.loot.find(s => !s.safe && !s.taken && !this.crew.some(q => q.out && q.target === s));
 		}
 		if (!p.target) return false;
 		const to = this.site.way(p.pos, p.target) ?? p.target;
@@ -165,11 +170,11 @@ export class Heist {
 				this.hooks.say('ALARM! GET BACK TO THE CAR', true);
 			}
 			const safe = this.loot.find(s => s.safe);
-			const opener = players.find(p => free(p) && !safe.taken && distance(p.pos, safe) < 1.35);
+			const opener = this.crew.find(p => free(p) && (this.controls.commands[p.seat] || p.target === safe) && !safe.taken && distance(p.pos, safe) < 1.35);
 			this.safeTime = opener ? Math.min(this.site.hold, this.safeTime + dt) : 0;
 			for (const p of this.crew) {
 				if (!free(p)) continue;
-				const bundle = this.loot.find(s => !s.taken && (s.safe ? p === opener && this.safeTime >= this.site.hold : distance(p.pos, s) < 1.1));
+				const bundle = !p.haul && this.loot.find(s => !s.taken && !(p.target?.safe && !s.safe) && (s.safe ? p === opener && this.safeTime >= this.site.hold : distance(p.pos, s) < 1.1));
 				if (bundle && !bundle.safe && this.site.delay) {
 					bundle.work=(bundle.work??0)+dt;
 					if(bundle.work<this.site.delay) continue;
@@ -177,14 +182,15 @@ export class Heist {
 				if (bundle) {
 					bundle.taken = true;
 					p.target = null;
-					p.cash += bundle.amount;
+					if (bundle.safe && this.hooks.haul) { if (this.hooks.haul(p, bundle.amount)) this.hauled = true; else p.haul = true; }
+					else p.cash += bundle.amount;
 					emit('loot.grabbed', { crewId: p.seat, amount: bundle.amount, safe: !!bundle.safe, position: point(p.pos) });
 				}
 				if (byCar(p, car) && this.hooks.clear(p.pos, car.pos)) this.deposit(p);
 			}
 			// Cash can cross the sill before the person carrying it.
-			if (this.state.bag && !this.crew.some(p => p.out)) this.leave();
-			else if (!players.length && !this.crew.some(p => p.out) && !this.state.bag && !this.alert) {
+			if ((this.state.bag || this.hauled) && !this.crew.some(p => p.out)) this.leave();
+			else if (!players.length && !this.crew.some(p => p.out) && !this.state.bag && !this.hauled && !this.alert) {
 				this.reset();
 				this.state.phase = 'pickup';
 				this.hooks.beam(true);

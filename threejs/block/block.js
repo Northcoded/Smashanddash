@@ -41,6 +41,9 @@ import { Faces } from './faces.js';
 import { DriveSound } from './drive-sound.js';
 import { Auditions } from './auditions.js';
 import { SoundKit } from './sound-kit.js';
+import { Springs } from './springs.js';
+import { makeCargo } from './cargo.js';
+import { HAULS } from './haul.js';
 import { Voices } from './voices.js';
 import { Banter, whereabouts, side } from './banter.js';
 import { People } from './people.js';
@@ -418,6 +421,7 @@ function makeCar(kind, color, opts) {
 	g.traverse((m) => { if (m.isMesh && !m.userData.xray) m.renderOrder = 2; });   // all of it draws after its outline
 	c.lean.children.filter((m) => m.geometry?.type === 'BoxGeometry' && m.material === c.tailMat).forEach((m) => { m.visible = false; });
 	c.bar?.forEach((b) => { b.bulb.scale.set(1, .6, .8); b.bulb.position.set(b.side * .34, kinds[kind].H - .14, .32); b.halo.position.copy(b.bulb.position).setY(b.bulb.position.y + .1); });
+	c.springs = new Springs();
 	return c;
 }
 const car = makeCar('coupe', 0xb8240e, { tune: { slide: true } });
@@ -489,10 +493,13 @@ K.flush(false);
 if (!classic) setDress(props);
 props.build();
 const chaos = street(scene,world,people,effects,props,car,cops);
+const cargo = store && makeCargo({ scene, world, car, effects, chaos, loose: people.loose, floor: (x, z) => onWalk(x, z) || Math.abs(x) > OUT || Math.abs(z) > OZ ? .15 : 0, say: (...a) => say(...a) });
 events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
 const garage = classic ? null : makeGarage(scene,fixed,near);
 const shops=classic?[]:premises(scene,fixed,near);
-for(const shop of shops) store.replayParts.push(shop.roof,...shop.tokens);
+for(const shop of shops) store.replayParts.push(...shop.replayParts);
+// The real thing stands where the gold box used to
+if (cargo) { store.loot[3].children[0].visible = false; for (const shop of shops) shop.tokens[3].children.find((m) => m !== shop.tokens[3].userData.ring).visible = false; }
 if (garage) store.replayParts.push(...garage.parts);
 buildSigns(K.stage, K.signs, K.cutaway);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
@@ -626,12 +633,14 @@ function sendCops() {
 }
 function mend(full = true) {
 	losses.panes=losses.parts=losses.breaches=0;
+	cargo?.clear(); car.springs.reset();
 	wreckage.reset();
 	guidance.reset();
 	freeze = 0;
 	if (full) {
 		store?.reset(near);
 		garage?.reset();
+		for(const shop of shops) shop.reset();
 		props.reset();
 	}
 	car.damage={radiator:0,wheel:0,exhaust:0};
@@ -900,6 +909,7 @@ function tyres(dt) {
 const underShop = p=>p.x>0 && p.x<27 && Math.abs(p.z-MID)<8.2;
 function strikeBuildings(c,velocity,actor) {
 	const p=c.group.position;
+	for(const shop of shops) if(distance(p,shop.site)<21) shop.smash(world,c,velocity,effects,chaos,actor);
 	if(Math.abs(p.z-MID)>11 || Math.abs(p.x)>29) return;
 	if(p.x>0) store.smash(world,c,velocity,near,effects,chaos,actor);
 	else garage.smash(world,c,velocity,effects,chaos,actor);
@@ -918,7 +928,8 @@ function step(dt, present = true) {
 	wheel = held ? { handbrake: true } : controls.commands[0];
 	car.update(wheel, dt);
 	wedged = !held && !((car.loose ?? 0) > .2) && (wheel.up || wheel.down) && car.horizontalSpeed() < 1.5 ? wedged + dt : 0;
-	if (wedged > .55) { wedged = 0; const f = car.forward().multiplyScalar(wheel.up ? 9 : -8); car.body.setLinvel({ x: f.x, y: 0, z: f.z }, true); }
+	if (wedged > .55) { wedged = 0; const f = car.forward().multiplyScalar(wheel.up ? 9 : -8); car.body.setLinvel({ x: f.x, y: 0, z: f.z }, true); v.x = f.x; v.z = f.z; }
+	cargo?.step(dt);
 	for (const u of cops) if (u.on) driveCop(u, dt);
 	// Traffic keeps to its lane until somebody hits it
 	// One Rapier read per vehicle. Self has zero distance ahead.
@@ -952,6 +963,7 @@ function step(dt, present = true) {
 		garage.spans.step(dt,near,chaos);
 		strikeBuildings(car,v,'getaway');
 		for(const u of cops) if(u.on) strikeBuildings(u.car,u.entrySpeed,'police');
+		cargo?.after(dt, (o, speed) => strikeBuildings(o, speed, 'cargo'));
 	}
 	for (const c of fleetList) {
 		const sleeping=c.body.isSleeping();
@@ -1033,7 +1045,7 @@ function job(dt, p) {
 		if (state.hold > 2.6) { state.bag = Math.round(state.bag); say('COPS! MAKE THE DROP', true); sendCops(); emit('police.heatChanged',{currentLevel:1,previousLevel:0}); goal('run'); }
 	} else if (state.phase === 'run') {
 		if (there && speed < 9 && !heist?.humansOut.length) {
-			state.cash += Math.round(state.bag); state.drops++;
+			const extra = cargo?.value ?? 0; state.cash += Math.round(state.bag) + extra; state.drops++; state.bag += extra;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
 			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? `${left.length ? `${left.join(' AND ')} HAD TO GET THE BUS  •  ` : ''}${state.drops%4===0?"SPREE COMPLETE  •  ":""}NEXT  ${nextJob(state.drops).name}  •  HEAT ${heatFor(state.drops)}` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }));
@@ -1095,6 +1107,7 @@ function vehicles() {
 		const t=c.contact;
 		if (Math.abs(t.x-f.x)<=75 && Math.abs(t.z-f.z)<=75) all.push(t);
 	}
+	const towed = cargo?.contact(0); if (towed) all.push(towed);
 	return all;
 }
 const you = {
@@ -1109,6 +1122,7 @@ const you = {
 const route = (a, b) => !blocked(a,b,1,1,.5) ? b : heist.site.way(a,b) ?? wayTo(a,b);
 const heist = store && new Heist(people.crew, controls, state, {
 	say, route, clear: (a, b) => !blocked(a, b, 1, 1, .1),
+	haul: (p, amount) => cargo.take(p, heist.site, amount), aboard: (p) => cargo.aboard(p),
 	beam: on => { beam.visible = on; },
 	alarm: () => { sendCops(); emit('police.heatChanged', { previousLevel: 0, currentLevel: state.heat }); },
 	escape: () => {
@@ -1129,7 +1143,7 @@ const heist = store && new Heist(people.crew, controls, state, {
 	}
 });
 if (heist) {
-	you.loadedSpeed = q => heist.site.id==="liquor" && q.cash ? 4.4 : 7.6;
+	you.loadedSpeed = q => q.haul ? 5 : heist.site.id==="liquor" && q.cash ? 4.4 : 7.6;
 	you.steer = (q, dt, walls) => heist.steer(q, you, chase.dir, dt, walls);
 	you.way = p => route(p, you.pos);
 	you.pursuit = cop => {
@@ -1183,7 +1197,10 @@ events.addEventListener('police.heatChanged', ({ detail: e }) => { if (e.current
 events.addEventListener('crew.arrested', ({ detail: e }) => banter.remark('cuffed', { seat: e.crewId }));
 events.addEventListener('crew.rescued', ({ detail: e }) => banter.remark('freed', { seat: e.crewId, beat: .2 }));
 // The bigger the crash, the longer the silence, and the calmer whoever breaks it
-events.addEventListener('vehicle.crash', ({ detail: e }) => { banter.crash(Math.min(1, e.impactSpeed / 14), e.impactSpeed > 10.9); banter.remark('hit', { odds: .6, beat: .1, first: e.impactSpeed > 10 ? 0 : null }); });
+events.addEventListener('vehicle.crash', ({ detail: e }) => { cargo?.hit(Math.min(1, e.impactSpeed / 14), before[0] ?? car.body.linvel()); banter.crash(Math.min(1, e.impactSpeed / 14), e.impactSpeed > 10.9); banter.remark('hit', { odds: .6, beat: .1, first: e.impactSpeed > 10 ? 0 : null }); });
+events.addEventListener('cargo.loaded', ({ detail: e }) => banter.remark(`cargo-${e.kind}`, { beat: 1.2 }));
+events.addEventListener('cargo.hit', () => banter.remark('cargo-hurt', { beat: .5, odds: .6 }));
+events.addEventListener('cargo.lost', () => banter.remark('cargo-gone', { beat: .9 }));
 // What the crew can see out of the windows
 function lookAround(dt) {
 	const p = car.group.position, f = car.forward(), v = car.horizontalSpeed();
@@ -1234,7 +1251,7 @@ function gossip(what, who, c, force) {
 	if (what==='hit' || what==='ride' || what==='bowled' || what==='boing')
 		replays.event(what==='ride'?'Hood ornament':what==='boing'?'Trampoline':'Strike!',8,who.pos,who);
 	// What they have to say about it
-	if (c?.you && who.kind !== 'crew' && ['hit', 'bowled', 'ride'].includes(what)) banter.remark(who.mascot ? 'hotdog' : 'person', { beat: .9 });
+	if ((c?.you || c?.tow) && who.kind !== 'crew' && ['hit', 'bowled', 'ride'].includes(what)) banter.remark(who.mascot ? 'hotdog' : 'person', { beat: .9 });
 	if (['hit', 'off', 'bowled', 'trip'].includes(what)) voices.say(who, 'fly');
 	if (what === 'ride') voices.say(who, 'fly'); if (what === 'dive' || what === 'yelp') voices.say(who, 'dive');
 	if (what === 'rant' && Math.random() < .8) voices.say(who, 'rant'); if (what === 'mumble' && Math.random() < .4) voices.say(who, 'dive');
@@ -1266,7 +1283,18 @@ function draw(dt, elapsed = dt) {
 	const braking = (wheel.down && car.forwardSpeed > .5) || wheel.handbrake;
 	car.body80.userData.tail.emissiveIntensity = braking ? 4 : n > .2 ? 1.2 : 0; car.body80.userData.head.emissiveIntensity = n > .2 ? 3 : 0;
 	// Cars ride up a little on the pavement
-	for (const c of [car, ...cops.map((u) => u.car)]) c.lean.position.y += ((onWalk(c.group.position.x, c.group.position.z) ? .15 : 0) - c.lean.position.y) * Math.min(1, dt * 14);
+	// Cars ride up on the pavement, and hop if they hit the kerb at speed
+	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) {
+		const v = c.body.linvel(), up = onWalk(c.group.position.x, c.group.position.z), fast = c.horizontalSpeed(), S = c.springs;
+		if (up !== c.kerbed) { if (c.kerbed !== undefined && fast > 5) S.kick(up ? 1 + fast * .17 : fast * .09, (Math.random() - .5) * 1.4, fast * .035); c.kerbed = up; }
+		c.high = (c.high ?? 0) + ((up ? .15 : 0) - (c.high ?? 0)) * Math.min(1, dt * 14);
+		S.step(dt, v, c.forward(), c.load ?? undefined); S.pose(c.lean, c.wheels, c.high); if (c === car && S.landed > 4) cargo?.hit(.2 + S.landed * .04, v);
+		if (S.landed > 2.2) {
+			const q = c.group.position; for (let i = 0; i < 6; i++) mist.puff({ x: q.x + rnd() * 2, y: .1, z: q.z + rnd() * 3 }, { x: rnd() * 5, y: .5, z: rnd() * 5 }, { size: .2, grow: 1.2, life: .4, alpha: .16, bright: 1.6, drag: 3 });
+			if (c === car) { chase.shake(Math.min(.35, S.landed * .05)); emit('vehicle.landed', { speed: S.landed, position: point(q) }); }
+		}
+	}
+	if (cargo) { if (state.phase === 'pickup' || heist.robbing) cargo.show(heist.site, heist.loot[3]); cargo.draw(dt); }
 	const lead = cops.filter((u) => u.on && !u.dead).sort((a, b) => a.car.group.position.distanceTo(p) - b.car.group.position.distanceTo(p))[0];
 	for (const u of cops) if (u.on) { u.car.animate(dt, {}, 0); if (!u.dead) u.car.siren(dt, n); else for (const b of u.car.bar) { b.halo.scale.setScalar(.01); b.bulb.material.color.setHex(0x1a1a1e); } u.car.body80.userData.head.emissiveIntensity = n > .2 && !u.dead ? 3 : 0; }
 	copLight.forEach((l, i) => { l.intensity = lead && lead.car.bar[i].on ? 10 + 55 * n : 0; if (lead) l.position.copy(lead.car.group.position).setY(2.6); });
@@ -1362,16 +1390,16 @@ function hud() {
 	const p = car.group.position, d = Math.hypot(p.x - state.at.x, p.z - state.at.z);
 	if(heist) labelText('spree',`${state.drops%4+1}/4   ${heist.site.name}   •   HEAT ${heatFor(state.drops)}`);
 	labelText('cash',`$${Math.round(state.cash).toLocaleString()}`);
-	labelText('bag',state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '');
+	labelText('bag',[state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '', cargo?.label].filter(Boolean).join('   +   '));
 	let goal = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : 'GET THE BAG TO THE GOLD LIGHT';
 	$('goal').className = state.bust > .3 ? 'bad' : '';
 	if (heist) {
 		const onFoot = heist.humansOut;
 		const near = onFoot.some(q => distance(q.pos, p) < 3.2 && !q.hop);
-		const site=heist.site, bonus=(site.id==='bank'?'VAULT':'SAFE')+' +$'+site.loot[3].amount;
+		const site=heist.site, prize=HAULS[site.id], bonus=prize.name+' +$'+site.loot[3].amount;
 		let label;
 		if (state.phase === 'pickup') label = d < 4.5 ? car.horizontalSpeed() < 2.5 ? 'E / A  GET OUT   •   G / Y  SEND CREW' : 'STOP AT '+site.name : 'PULL UP AT '+site.name;
-		if (heist.robbing) label = heist.safeTime ? 'OPENING SAFE  ' + Math.floor(100 * heist.safeTime/site.hold) + '%' : heist.loot[3].taken ? 'BACK TO THE CAR' : site.task+'  •  '+bonus;
+		if (heist.robbing) label = heist.safeTime ? prize.task+'  ' + Math.floor(100 * heist.safeTime/site.hold) + '%' : heist.loot[3].taken ? 'BACK TO THE CAR' : site.task+'  •  '+bonus;
 		if (onFoot.length && !heist.robbing) label = 'REGROUP AT THE CAR';
 		if (near) label = heist.robbing && !heist.loot[3].taken ? 'E / A  BOARD   •   '+bonus : 'E / A  GET BACK IN';
 		if (people.crewOut.some(q => q.cuffed)) label = 'E / A  RESCUE NEAR CUFFS';
@@ -1386,7 +1414,7 @@ function hud() {
 		if (label && state.bust<=.3) goal = label;
 		$('goal').hidden = !prompt && !help && !critical;
 		$('crew').hidden = !heist.robbing && !help && !critical && !controls.seats.some(i => i !== null);
-		$('bag').hidden = !state.bag;
+		$('bag').hidden = !state.bag && !cargo?.value;
 		$('way').hidden = state.phase !== 'run' && state.phase!=='pickup' && !help;
 		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('   '));
 	}
@@ -1451,7 +1479,7 @@ steadyShadowMaterials(scene);
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
 const replays = replay({
-	units,dynamic:chaos.replayMeshes,people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	units,extra:cargo?.nodes??[],dynamic:cargo?[...chaos.replayMeshes,cargo.cord]:chaos.replayMeshes,people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
 	camera,controls,events,blocked,say,
 	hidden:[beam,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
 	render(target,dt) {
@@ -1517,5 +1545,5 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

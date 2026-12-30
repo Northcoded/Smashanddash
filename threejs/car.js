@@ -151,8 +151,8 @@ export class Car {
 			if (w.name.includes('front')) w.rotation.y = this.steerShown;
 		}
 		const pace = Math.min(1, Math.abs(this.forwardSpeed) / 15);
-		this.lean.rotation.z += (-steer * 0.09 * pace - (this.loose ?? 0) * (this.turn ?? 0) * .028 - this.lean.rotation.z) * ease;
-		this.lean.rotation.x += ((braking ? -0.035 : input.up ? 0.025 : 0) * pace + (this.burning ? .028 : 0) - this.lean.rotation.x) * ease;
+		if (!this.springs) { this.lean.rotation.z += (-steer * 0.09 * pace - (this.loose ?? 0) * (this.turn ?? 0) * .028 - this.lean.rotation.z) * ease;
+		this.lean.rotation.x += ((braking ? -0.035 : input.up ? 0.025 : 0) * pace + (this.burning ? .028 : 0) - this.lean.rotation.x) * ease; }
 		this.headlight.intensity = 170 * night;
 		this.beamU.strength.value = 0.4 * night;
 		this.brakeGlow.intensity = braking ? 16 : 5 * night;
@@ -225,13 +225,17 @@ export class Car {
 		const t = this.body.translation();
 		this.grounded = this.world.castRay(new RAPIER.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 }), this.tune.groundRayLength, true, undefined, undefined, this.collider) !== null;
 		const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0), gas = input.up && !input.down, hand = !!input.handbrake;
+		// What it's carrying: how it pulls, stops, turns, holds the road, and its top speed
+		const { pull = 1, stop = 1, turn: bend = 1, hold: bite = 1, top = 1 } = this.load ?? {}, fastest = this.tune.maxSpeed * top;
 		this.wheel = this.wheel ?? 0; this.turn = this.turn ?? 0; this.loose = this.loose ?? 0;
 		const ease = steer ? 6.5 : 9;
 		this.wheel += clamp(steer - this.wheel, -ease * dt, ease * dt);
 
 		// How far the back has let go, 0 to 1. Grip comes back gradually, so a slide ends in a sweep, not a snap.
 		const powering = gas && steer && this.loose > .3 && steer * this.turn > 0;
-		const want = hand ? 1 : powering ? .66 : 0;
+		// Flat out in a corner the tail hangs out a little by itself. It's not a slide, but you can feel one coming
+		const lively = steer && gas && fs > 9 ? .24 * clamp((fs - 9) / 7, 0, 1) * Math.abs(this.wheel) : 0;
+		const want = hand ? 1 : powering ? .66 : lively;
 		this.loose += clamp(want - this.loose, -(steer ? 1.6 : 2.1) * dt, 7 * dt);
 		const L = this.loose, spin = Math.min(1, L * 1.5);
 		this.burning = hand && gas && this.grounded;
@@ -239,31 +243,32 @@ export class Car {
 
 		if (this.grounded) {
 			let a = 0;
-			if (gas && fs < this.tune.maxSpeed && !standing) a = lerp(this.tune.engineAccel, 17.5, spin);
-			if (input.down) a = fs > .5 ? -this.tune.brakeDecel : fs > -this.tune.maxReverse ? -this.tune.engineAccel * .5 : 0;
+			if (gas && fs < fastest && !standing) a = lerp(this.tune.engineAccel * (1.42 - .5 * clamp(fs / this.tune.maxSpeed, 0, 1)), 18, spin) * pull;   // jumps off the line
+			if (input.down) a = fs > .5 ? -this.tune.brakeDecel * stop : fs > -this.tune.maxReverse ? -this.tune.engineAccel * 1.2 * pull : 0;
 			this.body.addForce({ x: fwd.x * a * mass, y: 0, z: fwd.z * a * mass }, true);
 			// Locked back wheels drag it to a stop
-			const drag = standing ? 6 : hand && !gas ? Math.min(9, speed * 4) : 0;
+			// A handbrake turn keeps most of its speed, so it throws you round the corner instead of parking you in it
+			const drag = standing ? 6 : hand && !gas ? Math.min(steer ? 1.2 : 10, speed * 4) : 0;
 			if (drag && speed > .05) this.body.addForce({ x: -v.x / speed * drag * mass, y: 0, z: -v.z / speed * drag * mass }, true);
 			// A corner taken flat out scrubs off speed
-			const over = Math.max(0, fs - 11.5) * Math.abs(this.wheel) * 3.2 * (1 - spin);
+			const over = Math.max(0, fs - 12.5) * Math.abs(this.wheel) * 2.5 * (1 - spin);
 			this.body.addForce({ x: -fwd.x * over * mass, y: 0, z: -fwd.z * over * mass }, true);
 			// A doughnut that wanders off is no fun: lean against wherever the circle has been drifting
 			const way = 1 - Math.exp(-dt * 1.1), w = this.wander ??= { x: 0, z: 0 };
 			if (this.burning && steer) { w.x += (v.x - w.x) * way; w.z += (v.z - w.z) * way; this.body.addForce({ x: -w.x * 3 * mass, y: 0, z: -w.z * 3 * mass }, true); } else w.x = w.z = 0;
 			const grip = 2.5 + (this.tune.grip - 2.5) * (1 - L) ** 1.9;
-			const hold = Math.min(1, lerp(90, hand ? 15 : 30, spin) / Math.max(.01, lat * grip));   // sliding rubber can only push back so hard
+			const hold = bite * Math.min(1, lerp(90, hand ? 15 : 30, spin) / Math.max(.01, lat * grip)) * (this.springs?.flying ? .2 : 1);   // sliding rubber can only push back so hard
 			this.body.addForce({ x: -latX * grip * hold * mass, y: 0, z: -latZ * grip * hold * mass }, true);
 		}
 
 		// Turning: with the wheels gripping it follows the road speed; with the back loose the engine swings it round
-		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = this.wheel * (2.5 - .75 * pace) * clamp(fs / 6, -1, 1);
-		let free = this.wheel * (this.burning ? 3.15 : hand ? 2.7 * Math.min(1, speed / 7) : 2.7 * Math.min(1, speed / 5));
+		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = this.wheel * (2.55 - .7 * pace) * clamp(fs / 6, -1, 1) * bend;
+		let free = this.wheel * (this.burning ? 3.15 : hand ? 3.5 * Math.min(1, speed / 7) : 2.7 * Math.min(1, speed / 5)) * bend;
 		// Off the handbrake the nose wants to follow where the car is really going, so a slide can be held or caught
 		if (!hand && speed > 3) free -= Math.atan2(side, Math.abs(fs) + .5) * (steer ? 1.9 : 2.8);
 		const settle = !steer && !hand && L < .1 && fs > 5 ? this.assist?.(this, fwd) ?? 0 : 0;
-		this.turn += (lerp(held, free, spin) - this.turn) * (1 - Math.exp(-dt * lerp(18, 6, spin)));
-		this.body.setAngvel({ x: 0, y: this.turn + settle, z: 0 }, true);
+		this.turn += (lerp(held, free, spin) - this.turn) * (1 - Math.exp(-dt * lerp(18, hand ? 9 : 6, spin) * bend));
+		this.body.setAngvel({ x: 0, y: this.turn + settle + (this.tug ?? 0), z: 0 }, true);
 
 		// What the tyres are doing to the road: back pair, front pair
 		const brake = input.down && fs > 7 ? .75 : 0;

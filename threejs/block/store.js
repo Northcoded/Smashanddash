@@ -228,6 +228,6 @@ export function makeStore(scene, fixed, lights) {
 		spans.breakSupport(hit,actor);
 		return hit;
 	}
-	return { boxes, update, smash, fragile, spans, reset(walls){restore(fragile,walls); spans.reset();},
+	return { boxes, loot, update, smash, fragile, spans, reset(walls){restore(fragile,walls); spans.reset();},
 		replayParts:[shell,...spans.parts,...fragile.flatMap(item=>[item.part,item.cracks]),...loot] };
 }

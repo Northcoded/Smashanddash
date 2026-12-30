@@ -100,6 +100,8 @@ export class Balance {
 		for (const a of q.arms) arm(a, [2.07, .55, 1.27, 1.12], panic);
 		arm(left, [.1, .36, .33, .12], Math.min(1, load * 2));
 		if (p.seat === 3) arm(right, [1.12, .85, .47, .16], load);
+		// Something enormous, over their head
+		if (p.haul) { q.lean -= .06; for (const a of q.arms) arm(a, [2.95, .22, .18, .05], 1); }
 		if (p.hop) {
 			const dive = Math.sin(Math.PI * clamp(p.hop - 1));
 			q.lean = mix(q.lean, 1.35, dive);

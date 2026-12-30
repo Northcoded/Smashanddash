@@ -50,7 +50,7 @@ SWEARS = [('Oh', 'F', 'U', 'CK'), ('', 'SH', 'I', 'T'), ('What the', 'F', 'U', '
 MILD = [('Oh', 'CR', 'U', 'MBS'), ('Holy', 'M', 'O', 'LY'), ('', 'N', 'O', '')]
 YELPS = ['Aah!', 'Fuck!', 'Waah!', 'Shit!', 'Eek!']; YELPS_CLEAN = ['Aah!', 'Waah!', 'Eek!']
 
-HOW = {'fly': '[screaming]', 'freed': '[relieved]', 'late': '[impatient]', 'tada': '[breathless]', 'cool': '[breathless]', 'alone': '[deadpan]'}
+HOW = {'fly': '[screaming]', 'freed': '[relieved]', 'late': '[impatient]', 'tada': '[breathless]', 'cool': '[breathless]', 'alone': '[deadpan]', 'cargo': '[excited]'}
 FULL = '--full' in sys.argv; RARE = ('bow', 'jelly', 'faint', 'there-left', 'there-right', 'cool', 'clean-mega')   # nobody misses these
 def ours(name, c):
     L = []

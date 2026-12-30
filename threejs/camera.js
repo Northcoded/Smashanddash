@@ -53,12 +53,14 @@ export class ChaseCamera {
 		this.spread += ((out ? spread : 0) - this.spread) * ease;
 
 		const at = (base, back, up) => base.clone().addScaledVector(this.dir, -back).setY(up);
-		const lift = this.lift ?? 0, chase = at(carPos, CHASE.back - 9 * lift, CHASE.up + 11 * lift);   // lift: raised to see over a building
+		// Room behind for something on a rope
+		this.tow = (this.tow ?? 0) + ((car.towing ? 1 : 0) - (this.tow ?? 0)) * (1 - Math.exp(-2.2 * dt)); const T = this.tow;
+		const lift = this.lift ?? 0, chase = at(carPos, CHASE.back - 9 * lift + 4.5 * T, CHASE.up + 11 * lift + 3 * T);   // lift: raised to see over a building
 		this.tight = (this.tight ?? 0) + ((close ? 1 : 0) - (this.tight ?? 0)) * ease;
 		const pull = this.spread * (WIDE.perSpread - 0.25 * this.tight);
 		const wide = at(this.mid, WIDE.back - 5 * this.tight + pull, WIDE.up - 7 * this.tight + pull);
 		const k = this.wide * this.wide * (3 - 2 * this.wide);
-		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 7 * lift - 4 * (this.calm ?? 0)).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
+		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 7 * lift - 4 * (this.calm ?? 0) - 5.5 * T).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));
 		// A glance at something worth seeing, then back to the road
 		if (this.glance) { const g = this.glance; g.t += dt; if (g.t > g.time) this.glance = null; else look.lerp(g.at(), Math.sin(Math.PI * Math.min(1, g.t / g.time)) * g.much); }

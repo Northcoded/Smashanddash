@@ -99,6 +99,10 @@ export class DriveSound {
 		on('building.collapse', ()=>'crash', ()=>1);
 		on('store.broken', e => e.kind, () => .85);
 		on('street.blast', ()=>'blast', ()=>1);
+		on('cargo.hit', e=>({swan:'glass',crates:'window',atm:'metal'})[e.kind], e=>e.kind==='atm'?.35+.6*e.force:.9);
+		on('cargo.lost', e=>e.kind==='swan'?'window':'crash', ()=>.8);
+		on('cargo.loaded', ()=>'bumper', ()=>.7);
+		on('vehicle.landed', ()=>'metal', e=>clamp(e.speed/12));
 		on('loot.grabbed', ()=>'cash', ()=>.7);
 		on('crew.exited', ()=>'cardoor', ()=>.6);
 		on('crew.aboard', ()=>'cardoor', ()=>.6);

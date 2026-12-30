@@ -10,6 +10,7 @@ const pick = (l) => l[Math.floor(Math.random() * l.length)];
 const KINDS = {
 	cuffed: [5, 1, 0], freed: [5, 1.5, 0], cops: [4, 2.5, 0], rob: [4, 1, 0], away: [4, 6, 0], late: [4, 1, 12], hit: [4, 2.2, 28], alone: [3, 4, 60], passed: [3, 2, 18],
 	lost: [3, 2, 60], fast: [2, .6, 40], hotdog: [3, 2.5, 30], person: [2, 2.5, 30], close: [2, .9, 28], 'cops-left': [2, .8, 22], 'cops-right': [2, .8, 22], 'cops-behind': [2, .8, 30], 'there-left': [2, 1, 30], 'there-right': [2, 1, 30],
+	'cargo-atm': [4, 3, 0], 'cargo-crates': [4, 3, 0], 'cargo-swan': [4, 3, 0], 'cargo-vault': [4, 3, 0], 'cargo-hurt': [3, 2, 14], 'cargo-gone': [4, 3, 0],
 };
 const LINE = { hit: 'nav-hit', lost: 'nav-lost', fast: 'nav-fast' };   // named before there was a director
 // What makes a subject come up

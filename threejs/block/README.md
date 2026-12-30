@@ -148,3 +148,16 @@ cruisers, a wreck and a borrowed car. The other buttons inject individual events
 Gameplay uses police.incident with kind and officerId, plus partnerId for
 joint incidents. Mistakes and wreck count persist through drops. Inspect
 window.game.dispatch and window.game.cops for current totals and tactics.
+
+## Cargo and handling
+
+Each shop has one big prize, and it goes on the car instead of in the bag. `haul.js` holds the rules and `cargo.js` draws it and moves it. Vern fetches it unless a player gets there first.
+
+- **Quick Stop: an ATM on a rope.** It swings out on corners and breaks whatever it hits, spilling cash each time. It never gets stuck: if a wall's in the way, it comes through.
+- **Last Call: five crates on the roof.** `Stack` leans them with the car's sideways pull. Corner too hard and they go one at a time.
+- **Lustre Jewels: a crystal swan.** Every crash takes some of its value.
+- **Union Bank: the vault door.** Heavy: slow to pull away and slow to stop. A flat-out crash knocks it off and it rolls away.
+
+What a load does to the driving is `load` in `HAULS`. The getaway car's handling is `_slide` in `../car.js`. `springs.js` moves the body on its suspension: roll, dive, two wheels, hops over kerbs. It's only for show. The physics body only turns, so the car can't end up on its roof.
+
+Shopfronts, shelves and counters in all four shops break. The side and back walls don't.

@@ -28,6 +28,7 @@ LINES = {
         'alone': ['Finally. Some quiet.', 'Vern? Rafe? Perry? Good.', 'I should do this fucking job alone.'],
         'close': ['Plenty of room.', 'He knew I was coming.'], 'person': ['He walked into us.', 'He will want to ice that.'], 'hotdog': ['That was lunch.'],
         'passed': ['I am parking. This is how I park.'],
+        'cargo-atm': ['It is behind us. Do not brake.'], 'cargo-crates': ['Corners are now a moral question.'], 'cargo-swan': ['Nobody breathe.'], 'cargo-vault': ['We have stolen the door. Just the door.'], 'cargo-hurt': ['That was four hundred dollars. I counted.', 'I heard that. My wallet heard that.'], 'cargo-gone': ['We will tell people it was smaller.'],
     },
     'vern': {
         'fly': [('OH JEEZ, OH', 'F', 'U', 'CK', 'fuck!', 1.2, None), ('HOLY', 'SH', 'I', 'T', 'shit!', 1.2, None), ('MY', 'H', 'I', 'P', 'hip!', 1.0, None)],
@@ -48,6 +49,7 @@ LINES = {
         'close': ['Sorry! Go ahead! Sorry!', 'I saw what he had for lunch!'], 'person': ["Sorry, hon! Is he up? He's up!", "Oh, shit, that's my dentist!"], 'hotdog': ['Aw, not the hot dog fella!'],
         'cops-left': ['Police on the left! Wave, everybody!'], 'cops-right': ['Police on the right! Act natural!'], 'cops-behind': ["They're right behind us! Should we signal?"],
         'there-left': ["There's the store! On your left!"], 'there-right': ["There's the store! On your right!"], 'passed': ['Oh. You drove right past it.', "That was it! That was the fucking store!"],
+        'cargo-atm': ['Oh, she tows real nice!', "It's gaining on us! It's a fucking cash machine and it's gaining on us!"], 'cargo-crates': ['Easy on the turns, hon, that is my whole weekend up there!'], 'cargo-swan': ["Isn't she pretty? I'm gonna call her Linda."], 'cargo-vault': ['I think I pulled something. I think I pulled everything.'], 'cargo-hurt': ['Oh, no! Linda!', 'Aw, that was the good stuff!'], 'cargo-gone': ["Well, shit. We had a good run.", 'Aw, geez. Bye, sweetheart.'],
     },
     'rafe': {
         'fly': [('NOT THE', 'H', 'AI', 'R', 'hair!', 1.2, None), ('', 'F', 'U', 'CK', 'fuck!', 1.4, None), ('WHAT THE', 'F', 'U', 'CK', 'fuck!', 1.15, None)],
@@ -67,6 +69,7 @@ LINES = {
         'close': ['I felt him in my hair!', 'He wanted to be close to me. They all do.'], 'person': ['He is fine! He is dancing!', 'He saw my face and fell. It happens.'], 'hotdog': ['I have never felt so hungry. Or so guilty.'],
         'cops-left': ['On your left! An ugly car!'], 'cops-right': ['On your right! Do not look! Okay, look!'], 'cops-behind': ['They are admiring my behind!'],
         'passed': ['You drove past it! You were looking at me!'],
+        'cargo-atm': ['It follows me. They always follow me.'], 'cargo-crates': ['Gentle! Like you are driving my mother! My drunk mother!'], 'cargo-swan': ['Finally. Something as beautiful as me.'], 'cargo-vault': ['Why is the front of the car in the sky?'], 'cargo-hurt': ['Its face! You broke its fucking face!', 'That is coming out of your share!'], 'cargo-gone': ['I cannot look. Tell me when I am rich again.'],
     },
     'perry': {
         'fly': [('I HAVE', 'K', 'I', 'DS', 'kids!', 1.2, None), ('SON OF A', 'B', 'I', 'TCH', 'bitch!', 1.1, None), ('OH', 'F', 'U', 'CK', 'fuck!', 1.3, None)],
@@ -86,6 +89,7 @@ LINES = {
         'close': ['Jesus! I saw his fillings!', 'My whole life just flashed! It was mostly the lawn!'], 'person': ["Is he dead? He's standing! He's standing!", 'We are so fucking sued!'], 'hotdog': ['We hit a fucking hot dog!', 'That was a hot dog! With legs!'],
         'cops-left': ['Cops! Left! My left! Your left!'], 'cops-right': ['Cops! Right side! Oh, God, he saw me!'], 'cops-behind': ['Behind us! Right fucking behind us!', "Behind us! He's reading our plate!"],
         'there-left': ['There! Left! The big sign!'], 'there-right': ['There! Right! The big sign!'], 'passed': ['You missed it! How do you miss a whole store!'],
+        'cargo-atm': ['Why is it on a rope? Who approved the rope?'], 'cargo-crates': ["There's booze on the roof! We're a drink driving pun!"], 'cargo-swan': ["Nobody hit anything! Nobody fucking hit anything!", 'It is worth more than my house! Slow down!'], 'cargo-vault': ["The brakes aren't braking! The brakes are a suggestion!"], 'cargo-hurt': ['Our bonus! That was our bonus!', 'I had plans for that bit!'], 'cargo-gone': ['It is fine. It is only everything we had.'],
     },
 }
 

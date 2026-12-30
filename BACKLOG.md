@@ -20,12 +20,12 @@ Tone: Fun with Dick and Jane. Ordinary broke people who are terrible at crime an
 Rule: the joke comes from the physics and the players, never from a cutscene. It must stay readable and quick to recover from.
 
 Picked, in this order:
-1. **ATM on a rope.** Tow it behind the car and it swings out on corners. The ATM does the smashing: buildings, cars, cops, street furniture. The rope only pulls. Everything passes through it, so it never snags on a lamp post or wraps round a building.
+1. (Done, at Quick Stop) **ATM on a rope.** Tow it behind the car and it swings out on corners. The ATM does the smashing: buildings, cars, cops, street furniture. The rope only pulls. Everything passes through it, so it never snags on a lamp post or wraps round a building.
 2. (Done on the block) **A little cash flies out when you crash.** Only sometimes, and only a small amount. It's a gag, not a penalty.
 3. **Running dive** into the moving car. Miss and you slide along the road.
 4. (Started: thrown out of wrecked cars, chase on foot, trip over) **Clumsy cops.** They slip, tackle each other and end up on your bonnet.
 5. **Blooper replay.** The run's best tumble in slow motion on the results screen.
-6. **Big loot, at some shops only.** A safe, a sofa, a giant fish. Takes two people and swings about.
+6. (Done: crates, a crystal swan and a vault door, see block/haul.js) **Big loot, at some shops only.** A safe, a sofa, a giant fish. Takes two people and swings about.
 
 Maybe later: awful disguises, hanging out of the window, slapstick shops, silly awards.
 
