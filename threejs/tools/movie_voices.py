@@ -49,17 +49,17 @@ MILD = [('Oh', 'CR', 'U', 'MBS'), ('Holy', 'M', 'O', 'LY'), ('', 'N', 'O', '')]
 YELPS = ['Aah!', 'Fuck!', 'Waah!', 'Shit!', 'Eek!']; YELPS_CLEAN = ['Aah!', 'Waah!', 'Eek!']
 
 HOW = {'fly': '[screaming]', 'freed': '[relieved]', 'late': '[impatient]', 'tada': '[breathless]', 'cool': '[breathless]', 'alone': '[deadpan]'}
-FULL = '--full' in sys.argv; RARE = ('bow', 'jelly', 'faint', 'there-left', 'there-right', 'clean-mega')   # nobody misses these
+FULL = '--full' in sys.argv; RARE = ('bow', 'jelly', 'faint', 'there-left', 'there-right', 'cool', 'clean-mega')   # nobody misses these
 def ours(name, c):
     L = []
     for kind, l in crew.LINES[name].items():
         if not FULL:   # a couple of versions each, and always one that's fit for polite mode
             if kind in RARE: continue
-            most = 3 if kind == 'rant' else 1 if kind.startswith(('go-', 'cops-')) or kind in ('hotdog', 'person', 'close', 'nav-fast', 'nav-lost') else 2; clean = [q for q in l if isinstance(q, str) and not crew.rude(q)]
+            most = 3 if kind == 'rant' else 1 if kind.startswith(('go-', 'cops-')) or kind in ('hotdog', 'person', 'close', 'nav-fast', 'nav-lost', 'freed', 'late', 'passed', 'dive') else 2; clean = [q for q in l if isinstance(q, str) and not crew.rude(q)]
             l = l[:most] if kind.endswith('fly') or kind.endswith('-again') or any(q in clean for q in l[:most]) else l[:most - 1] + clean[:1]
         k = kind.replace('clean-', '').split('-')[0]; how = f"[{c['chat']}]" if kind == 'anyway' else HOW.get(k, f"[shouting][{c['how']}]")
         for q in l: L.append((kind, q if isinstance(q, str) else (q[0].capitalize(), *q[1:4]), how))
-    L += [('oof', t, '[winded]') for t in ('Oof!', 'Ow!')] + [('yelp', t, '[startled scream]') for t in YELPS[:3]] + [('clean-yelp', t, '[startled scream]') for t in YELPS_CLEAN[:2]]
+    L += [('oof', t, '[yelping]') for t in ('Oof!', 'Ow!')] + [('yelp', t, '[yelping]') for t in YELPS[:2]] + [('clean-yelp', t, '[yelping]') for t in YELPS_CLEAN[:1]]
     L += [('mega', [('A', 'A', 'H'), ('F', 'U', 'CK'), ('SH', 'I', 'T'), ('F', 'U', 'CK')], '[screaming in terror]'), ('clean-mega', [('N', 'O', ''), ('CR', 'U', 'MBS'), ('N', 'O', '')], '[screaming in terror]')][:2 if FULL else 1]
     return L + [(k, t, f"[{c['chat']}]") for k, t in crew.talk(name)]
 # Everything one character says, as (kind, plain text or a held line, direction)
@@ -78,7 +78,7 @@ def script(name):
     for i in (0, 1): L.append(('clean-fly', MILD[(n + i) % 3], '[screaming][falling from a height]'))
     L.append(('clean-dive', 'Whoa!', '[shouting]')); 
     return L
-word = lambda a, b, z, n=5: a + b * n + z
+word = lambda a, b, z, n=5: a + (b[0] * (n * len(b) - 1) + b[1:] if len(set(b)) > 1 else b * n) + z   # HAAAAIR, not HAIAIAIAIR
 def spoken(q):
     if isinstance(q, str): return q
     if isinstance(q, list): return '! '.join(word(*w) for w in q[:-1]) + '! ' + ''.join(q[-1]) + '!'
@@ -173,6 +173,7 @@ def main():
         if '--price' in arg: return
         if '--yes' not in arg and input('Go ahead? [y/N] ').strip().lower() != 'y': sys.exit('Nothing recorded.')
         KEY = os.environ.get('ELEVENLABS_API_KEY') or getpass.getpass('ElevenLabs API key (it stays hidden): ').strip()
+        for n, whole, how in sorted(todo, key=lambda q: -len(q[1])): take(n, whole, how)   # the big ones first, in case the credits run out
     index = {'cast': PARTS, 'chats': crew.chats(), 'answers': crew.answers()}; everything = array.array('h'); made = {}
     for name, lines in work.items():
         track, clips = array.array('h', bytes(4800)), []
