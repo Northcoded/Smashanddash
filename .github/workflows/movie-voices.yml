@@ -35,6 +35,8 @@ jobs:
           path: ../voices-kept
           key: movie-voices-${{ github.run_id }}
           restore-keys: movie-voices-
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Price
         run: for who in --try --crew ''; do python3 threejs/tools/movie_voices.py $who --price; done
       - name: Stop unless the box is ticked
@@ -42,9 +44,6 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
         run: '[[ "$CONFIRM" == true ]] || { echo "Tick the box to spend credits."; exit 1; }'
-      - name: Tools
-        if: inputs.task != 'price'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: The crew, to listen to
         if: inputs.task == 'try'
         env:
@@ -62,6 +61,18 @@ jobs:
         with:
           path: ../voices-kept
           key: movie-voices-${{ github.run_id }}
+      - name: Keep the uncut recordings on a branch too, so a bad cut never means paying again
+        if: always() && inputs.task != 'price'
+        run: |
+          cd "$VOICES_KEEP"
+          rm -rf .git
+          git init -q -b movie-voices-kept
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm 'Uncut recordings'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" movie-voices-kept
+          rm -rf .git
       - uses: actions/upload-artifact@v4
         if: inputs.task == 'try'
         with:
