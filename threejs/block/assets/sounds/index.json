@@ -2,6 +2,31 @@
  "alarm": [
   "alarm-1.ogg"
  ],
+ "blast": [
+  "blast-1.ogg",
+  "blast-2.ogg",
+  "blast-3.ogg"
+ ],
+ "brick": [
+  "brick-1.ogg",
+  "brick-2.ogg",
+  "brick-3.ogg"
+ ],
+ "bumper": [
+  "bumper-1.ogg",
+  "bumper-2.ogg",
+  "bumper-3.ogg"
+ ],
+ "cardoor": [
+  "cardoor-1.ogg",
+  "cardoor-2.ogg",
+  "cardoor-3.ogg"
+ ],
+ "cash": [
+  "cash-1.ogg",
+  "cash-2.ogg",
+  "cash-3.ogg"
+ ],
  "city": [
   "city-1.ogg"
  ],
@@ -10,8 +35,34 @@
   "crash-2.ogg",
   "crash-3.ogg"
  ],
+ "door": [
+  "door-1.ogg",
+  "door-2.ogg",
+  "door-3.ogg"
+ ],
+ "fruit": [
+  "fruit-1.ogg",
+  "fruit-2.ogg"
+ ],
+ "glass": [
+  "glass-1.ogg"
+ ],
+ "horn": [
+  "horn-1.ogg",
+  "horn-2.ogg",
+  "horn-3.ogg"
+ ],
+ "metal": [
+  "metal-1.ogg",
+  "metal-2.ogg"
+ ],
  "pass": [
   "pass-1.ogg"
+ ],
+ "plastic": [
+  "plastic-1.ogg",
+  "plastic-2.ogg",
+  "plastic-3.ogg"
  ],
  "rain": [
   "rain-1.ogg"
@@ -19,10 +70,35 @@
  "road": [
   "road-1.ogg"
  ],
+ "shelf": [
+  "shelf-1.ogg",
+  "shelf-2.ogg",
+  "shelf-3.ogg"
+ ],
+ "shutter": [
+  "shutter-1.ogg",
+  "shutter-2.ogg",
+  "shutter-3.ogg"
+ ],
  "siren": [
   "siren-1.ogg"
  ],
  "tyres": [
   "tyres-1.ogg"
+ ],
+ "water": [
+  "water-1.ogg",
+  "water-2.ogg",
+  "water-3.ogg"
+ ],
+ "window": [
+  "window-1.ogg",
+  "window-2.ogg",
+  "window-3.ogg"
+ ],
+ "wood": [
+  "wood-1.ogg",
+  "wood-2.ogg",
+  "wood-3.ogg"
  ]
 }

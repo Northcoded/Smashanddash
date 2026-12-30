@@ -95,7 +95,9 @@ auditions artifact into threejs/block/assets/auditions/ to play it locally.
 
 ### Recorded sound effects
 
-`sound-kit.js` loads what's listed in `assets/sounds/index.json`, in one or more versions, and never plays the same version of a hit twice running. Anything not listed falls back to the built-in sound in `drive-sound.js`, so the set can grow a piece at a time. Rain, the shop alarm, cash and car doors exist only as recordings and are silent until there's one.
+`sound-kit.js` loads what's listed in `assets/sounds/index.json`, in one or more versions, and never plays the same version of a hit twice running. Anything not listed falls back to the built-in sound in `drive-sound.js`, so the set can grow a piece at a time. Rain, the shop alarm, cash and car doors have no built-in version, so removing their recordings makes them silent.
+
+Everything is recorded except `engine` and `load`. `glass` (car side windows) has only one good take and `metal` and `fruit` have two, so those are the first to add to.
 
 - To add files from anywhere, name them like `crash-1.mp3` and run `python3 threejs/tools/sounds.py --take FOLDER`. It trims, evens out loudness, hides the join in loops and writes `credits.json`.
 - To record the whole list with the key stored on GitHub: Actions, Sound effects, Run workflow.

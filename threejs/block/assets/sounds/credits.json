@@ -10,6 +10,156 @@
   "made": "2026-12-29"
  },
  {
+  "file": "blast-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "Kjs8HbFIScMQTe0kDvsQ",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Huge fuel explosion, chest shaking deep boom, whoosh of fire, metal debris clattering down, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "blast-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "liwT7fCHrcm9u8Zy4yMW",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Huge fuel explosion, chest shaking deep boom, whoosh of fire, metal debris clattering down, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "blast-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "78OiqTRes4slOTicHcn4",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Huge fuel explosion, chest shaking deep boom, whoosh of fire, metal debris clattering down, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "brick-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "UGT2WNNux4lO1cf1F1eZ",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Brick wall smashed through, heavy masonry crack, bricks tumbling and thudding down, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "brick-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "1p5wcUnflV5YF84p9RRI",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Brick wall smashed through, heavy masonry crack, bricks tumbling and thudding down, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "brick-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "XrpJxErHofkKnKYLBxDO",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Brick wall smashed through, heavy masonry crack, bricks tumbling and thudding down, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "bumper-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "DNpa5eWtzHhhC1irQvZT",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Steel car bumper dropping onto asphalt, loud double clank, then a scraping skid, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "bumper-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "1UMlzXAeGHIT9bYqgCdy",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Steel car bumper dropping onto asphalt, loud double clank, then a scraping skid, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "bumper-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "f5b1Y8wTDytQs8yUJdtE",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Steel car bumper dropping onto asphalt, loud double clank, then a scraping skid, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "cardoor-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "6aH3fnUCKaZw0WieuKdc",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Heavy old car door slamming shut, solid metallic clunk, close, dry, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "cardoor-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "ZdIFdXp88DJKDyPLelbF",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Heavy old car door slamming shut, solid metallic clunk, close, dry, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "cardoor-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "2LEiKSej6EBl1eXMUCq9",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Heavy old car door slamming shut, solid metallic clunk, close, dry, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "cash-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "WKzEpZhiMadIYM58Vau3",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Thick bundle of banknotes stuffed quickly into a canvas bag, short crisp papery rustle, close, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "cash-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "nf4avwEVkGWiWOYaLJEC",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Thick bundle of banknotes stuffed quickly into a canvas bag, short crisp papery rustle, close, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "cash-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "cLGLPcQRmDeh6yiUiv3n",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Thick bundle of banknotes stuffed quickly into a canvas bag, short crisp papery rustle, close, no music.",
+  "made": "2026-12-29"
+ },
+ {
   "file": "city-1.ogg",
   "source": "ElevenLabs sound effects",
   "licence": "made on the ElevenLabs free plan: check commercial use before release",
@@ -50,6 +200,116 @@
   "made": "2026-12-29"
  },
  {
+  "file": "door-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "tb1KzqFslwE2e75KG3mS",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Car door wrenched off its hinges, tearing metal, then slapping flat onto asphalt, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "door-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "7b6MyUs7d1J3qYSZsjpG",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Car door wrenched off its hinges, tearing metal, then slapping flat onto asphalt, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "door-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "drBC3k2U7q7Zjb6MyZ3X",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Car door wrenched off its hinges, tearing metal, then slapping flat onto asphalt, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "fruit-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "VPVEkg5vybEmx0WqiR9l",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Dozens of apples and melons tumbling onto pavement, soft thuds and wet squashes, rolling, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "fruit-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "QumvdDc2zMJUKwvXBVhj",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Dozens of apples and melons tumbling onto pavement, soft thuds and wet squashes, rolling, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "glass-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "3Pc6Gg436S00Mt5c8YT7",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Car side window popping into small cubes, short crunchy burst, a few bits scattering, dry, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "horn-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "LYT6RY5747wpyBidhpHL",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Angry honk from an old American sedan, loud two-tone car horn, short, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "horn-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "mNJgy4NJolIrPRc8UaUB",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Angry honk from an old American sedan, loud two-tone car horn, short, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "horn-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "7JkOKDO6d3Q5DBm8xnsm",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Angry honk from an old American sedan, loud two-tone car horn, short, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "metal-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "GPoQQn4PnKEd9OF3xhSs",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Steel lamp post struck hard, deep hollow clang with a wobbling ring, short, dry, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "metal-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "6sSQy8OE3m2CQdNBEG0i",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Steel lamp post struck hard, deep hollow clang with a wobbling ring, short, dry, no music.",
+  "made": "2026-12-29"
+ },
+ {
   "file": "pass-1.ogg",
   "source": "ElevenLabs sound effects",
   "licence": "made on the ElevenLabs free plan: check commercial use before release",
@@ -57,6 +317,36 @@
   "id": "5gdqVY1Qd2usPK2GWXim",
   "model": "eleven_text_to_sound_v3",
   "prompt": "Old sedan rolling at steady speed on wet asphalt, tyre hiss and low engine hum, constant level, no fade, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "plastic-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "60mRy7qXwbPsWxDtHr0o",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Big empty plastic bin knocked flying, hollow bonk, then skittering across asphalt, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "plastic-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "XMPoV0bXa56SVYjM6Xu4",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Big empty plastic bin knocked flying, hollow bonk, then skittering across asphalt, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "plastic-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "dHUKyRY8nMVrrc2yWdk0",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Big empty plastic bin knocked flying, hollow bonk, then skittering across asphalt, no music.",
   "made": "2026-12-29"
  },
  {
@@ -80,6 +370,66 @@
   "made": "2026-12-29"
  },
  {
+  "file": "shelf-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "tmat3LRiBCUd2FKeEnAp",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Metal supermarket shelf crashing over, tin cans and jars spilling everywhere, one can rolling away, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "shelf-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "Gcm9D6Upz295aZUyb5jJ",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Metal supermarket shelf crashing over, tin cans and jars spilling everywhere, one can rolling away, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "shelf-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "k93wjnSsUx754GGpbXwz",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Metal supermarket shelf crashing over, tin cans and jars spilling everywhere, one can rolling away, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "shutter-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "UfXpVuCtg5OdyspG9yVn",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Corrugated steel roller shutter smashed through, loud thin metal crash and rattling slats, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "shutter-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "edzgoF3CvnzaUIUHf1ET",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Corrugated steel roller shutter smashed through, loud thin metal crash and rattling slats, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "shutter-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "whySmcVz8PJdlSbSvbrD",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Corrugated steel roller shutter smashed through, loud thin metal crash and rattling slats, no music.",
+  "made": "2026-12-29"
+ },
+ {
   "file": "siren-1.ogg",
   "source": "ElevenLabs sound effects",
   "licence": "made on the ElevenLabs free plan: check commercial use before release",
@@ -97,6 +447,96 @@
   "id": "n10Cc5eMwGaRiUCCFl5g",
   "model": "eleven_text_to_sound_v3",
   "prompt": "Car tyres skidding on asphalt, sustained fierce rubber squeal with gritty low scrub, steady level, no engine, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "water-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "Eg0i81Ck3cdutEJ3Eqvg",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Fire hydrant snapped off, metal clunk then a burst of high pressure water, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "water-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "rxl8JwedprlAFyrgFndK",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Fire hydrant snapped off, metal clunk then a burst of high pressure water, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "water-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "7XnPz6yJfS9mcLM74L51",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Fire hydrant snapped off, metal clunk then a burst of high pressure water, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "window-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "wzkT44KZ9yku5pCgFKXj",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Large plate glass shop window bursting, bright sharp shatter, heavy shards falling and tinkling on pavement, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "window-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "Gokf6dAwV59k8M4hUtdr",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Large plate glass shop window bursting, bright sharp shatter, heavy shards falling and tinkling on pavement, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "window-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "sk783721FjMsEzT7uejt",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Large plate glass shop window bursting, bright sharp shatter, heavy shards falling and tinkling on pavement, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "wood-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "2V3WuTN3Jok2nyDf42yT",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Wooden crate smashed apart, sharp dry crack, planks clattering on concrete, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "wood-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "28fsW9R46UX2ESjtFacd",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Wooden crate smashed apart, sharp dry crack, planks clattering on concrete, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "wood-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "VNuPLP5kh0RYSVb56F60",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Wooden crate smashed apart, sharp dry crack, planks clattering on concrete, no music.",
   "made": "2026-12-29"
  }
 ]
