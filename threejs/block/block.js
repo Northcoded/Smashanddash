@@ -707,6 +707,7 @@ addEventListener('keydown', (e) => {
 	if (e.code === 'KeyE') input.action = true;
 	if (e.code === 'KeyG') input.send = true;
 	if (e.code === 'KeyR') restart();
+	if (POINT[e.code]) callOut(1, POINT[e.code]);
 	if (e.code === 'KeyM') say({ on: 'AUDIO ON', clean: 'VOICES ON, POLITE', off: 'AUDIO OFF' }[voices.next()]);
 	if (e.code === 'KeyM' && voices.mode === 'off') { dispatch.clear(); driveSound.clear(); }
 	if (e.code === 'KeyF') faces.show(true);
@@ -827,8 +828,15 @@ function driveCop(u, dt) {
 	if (face < .75 && c.horizontalSpeed() > patrol[u.driver].brake) { cmd.up = false; cmd.down = true; }
 	if (!rush && p.distanceTo(you) < 7 && car.horizontalSpeed() < 2) { cmd.up = false; cmd.down = c.forwardSpeed > 1; }
 	u.stuck = c.horizontalSpeed() < 1.2 && cmd.up ? u.stuck + dt : 0;
-	if (u.stuck > .8) { u.back = .9; u.stuck = 0; }
-	if (u.back > 0) { u.back -= dt; Object.assign(cmd, { up: false, down: true, left: cmd.right, right: cmd.left }); }
+	// Nosed into something: back off with the wheel turned, collect yourself, then go round it. The other way next time.
+	// The pause is on purpose. It's the gap you get away through
+	if (u.stuck > .8) { u.stuck = 0; u.back = 3.1; u.way = -(u.way ?? 1); }
+	if (u.back > 0 && !recovery) {
+		u.back -= dt; const left = u.way > 0;
+		if (u.back > 1.9) Object.assign(cmd, { up: false, down: true, left, right: !left, handbrake: false });
+		else if (u.back > .9) Object.assign(cmd, { up: false, down: false, handbrake: true });
+		else Object.assign(cmd, { up: true, down: false, left: !left, right: left });
+	}
 	if (u.blockTime>0) Object.assign(cmd,{up:false,down:false,handbrake:true});
 	if(recovery) {
 		u.stuck=u.back=0;
@@ -1133,14 +1141,21 @@ if (heist) {
 // Once in a while a really big one stops the world: everything crawls, and so does the swearing
 const MEGA = 3.6; let mega = 0, megaWait = 6;
 const huge = (lost) => lost > 13.5 && megaWait <= 0 && Math.random() < .65;
-const driver = { out: true, get pos() { return car.group.position; }, get f() { const p = car.group.position, a = this.a ??= new Array(45).fill(0); a[0] = p.x; a[1] = p.y + 1.6; a[2] = p.z; return { p: a, look: {} }; } };
+// Whoever's sitting in the car, as far as shouting goes
+const sitting = [0, 1, 2, 3].map((i) => ({ out: true, kind: 'crew', seat: i, get pos() { return car.group.position; }, get f() { const p = car.group.position, a = this.a ??= new Array(45).fill(0); a[0] = p.x; a[1] = p.y + 1.6; a[2] = p.z; return { p: a, look: {} }; } })), driver = sitting[0];
+// A passenger's direction pad shouts directions while they're in the car. Outside it's for walking
+const POINT = { KeyI: 'up', KeyK: 'down', KeyJ: 'left', KeyL: 'right' }, PAD = { 12: 'up', 13: 'down', 14: 'left', 15: 'right' }, held = {};
+function callOut(i, way) { if (!people.crew[i]?.out && !fade && state.phase !== 'loading') voices.point(sitting[i], i, way); }
+function passengers(pads) {
+	for (const pad of pads) { const i = pad ? controls.seats.indexOf(pad.index) : -1; if (i > 0) for (const k in PAD) { const id = pad.index + '.' + k, on = !!pad.buttons[k]?.pressed; if (on && !held[id]) { unlockAudio(); callOut(i, PAD[k]); } held[id] = on; } }
+}
 function megaCrash(who = driver) {
 	mega = MEGA; megaWait = 45 + Math.random() * 45; flair = 0; voices.say(who, 'mega'); const at = new V3(), a = who.f.p; chase.shake(.6);
 	chase.glance = { t: 0, time: .95, much: .62, at: () => { const q = who.f.p; return who === driver ? at.set(q[0], q[1], q[2]) : at.set(q[24], q[25], q[26]); } };
 }
 // Whoever's got the map does his best, every so often, when the crew's first seat is filled
 let nagIn = 20, astray = 0, nearest = 1e9;
-function nag(what, odds = 1) { if (nagIn > 0 || mega > 0 || people.crew[1].out || Math.random() > odds) return; nagIn = 45 + Math.random() * 35; voices.say(driver, what); }
+function nag(what, odds = 1) { if (nagIn > 0 || mega > 0 || people.crew[1].out || Math.random() > odds) return; nagIn = 45 + Math.random() * 35; voices.say(sitting[1], what); }
 function navigate(dt) {
 	nagIn -= dt; if (!state.at || state.phase === 'loading') return; const p = car.group.position, d = Math.hypot(state.at.x - p.x, state.at.z - p.z), v = car.horizontalSpeed();
 	astray = d < nearest - .5 || v < 6 ? 0 : astray + dt; nearest = astray > 0 ? Math.min(nearest, d) : d;
@@ -1335,6 +1350,7 @@ function frame(real, elapsed = real) {
 		if (fade.t > (fade.hold ?? 1.5)+.6) { fade = null; $('fade').className = ''; }
 	}
 	controls.poll(pads, (i, on) => say(names[i] + (on ? ' JOINED' : ' DISCONNECTED')));
+	passengers(pads);
 	if (fade) controls.consume();
 	if (freeze > 0 && !fade) {
 		const held = Math.min(freeze, real);
@@ -1433,5 +1449,5 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

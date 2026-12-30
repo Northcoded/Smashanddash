@@ -23,6 +23,12 @@ SHOW = {'tada': [['TA', 'Tah', 'D', 'A', '', 'dah!', .8], ["I'M", "I'm", 'F', 'I
         'bow': ['Thank you! Thank you!', 'Same time tomorrow?'], 'jelly': [['', '', 'W', 'OA', 'H', 'whoa!', 1.0], 'Where are my legs?', ["I'M", "I'm", 'OK', 'A', 'Y', 'okay!', .7, .75]], 'faint': ['Nope.', 'Oh, bugger.', 'Ah, shit.']}
 # The one with the map, who nobody listens to. Only his own voice needs these
 NAV = {'nav-hit': ['You are killing the car!', 'The car is crying! I can hear it!', 'That was a wall! I told you about the wall!', 'Please! I have a family!'], 'nav-lost': ['Left! I said left! That is a building!', 'Why do I even have the map?', 'Nobody listens to the man with the map!'], 'nav-fast': ['Medium right! Medium! That was not medium!', 'Slow down! Slow! Down!']}
+# Quick ones, for when somebody else has the floor
+YELP = [('AH!', 'ah!', .22), ('FUCK!', 'fuck!', .14), ('SHIT!', 'shit!', .12), ('WHOA!', 'whoa!', .18), ('NO!', 'no!', .16), ('FUCK!', 'fack!', .2)]; YELPCLEAN = [('AH!', 'ah!', .25), ('WHOA!', 'whoa!', .2), ('NO!', 'no!', .2)]
+# Passengers pointing the way. Only the crew need these. The second lot are for the third time of asking
+GO = {'go-left': ['Left!', 'Go left!', 'Left, left, left!'], 'go-right': ['Right!', 'Go right!', 'Right, right, right!'], 'go-up': ['Straight on!', 'Go, go, go!', 'Keep going!'], 'go-down': ['Brake! Brake!', 'Slow down!', 'Stop!'],
+      'go-left-again': ["Left! For fuck's sake, left!", 'Left! The other fucking left!'], 'go-right-again': ["Right! For fuck's sake, right!", 'Right! Are you deaf? Right!'], 'go-up-again': ['Floor it! Fucking floor it!'], 'go-down-again': ['Brake! Oh fuck, brake!'],
+      'clean-go-left-again': ['Left! I said left!'], 'clean-go-right-again': ['Right! I said right!'], 'clean-go-up-again': ['Floor it! Just floor it!'], 'clean-go-down-again': ['Brake! The big one! Brake!']}
 OOF = ['Oof!', 'Ugh!', 'Ow!', 'Argh!']
 CLEAN = {'fly': [['OH', 'Oh,', 'CR', 'U', 'MBS', 'crumbs!', 1.0], ['HOLY', 'Holy', 'M', 'O', 'LY', 'moly!', 1.0, .3], ['AH', 'Ah,', 'SH', 'U', 'GAR', 'sugar!', .8, .25], ['', '', 'N', 'O', '', 'no!', 1.4], ['NOT THE', 'Not the', 'F', 'A', 'CE', 'face!', 1.1]], 'dive': ['Crikey!', 'Oh, crumbs!', 'Nope!', 'Yikes!'],
          'rant': ['You drive like a potato!', 'My spine! My beautiful spine!', 'That was my good hip!', "I'm calling my mum!", 'Flubber wobbo gazoogle pants!', 'Who taught you to drive, a goat?'], 'faint': ['Nope.', 'Oh, crumbs.']}
@@ -31,7 +37,7 @@ MEGA = [[['A', 'A', 'H', 'ah!', .55], ['F', 'U', 'CK', 'fuck!', .85], ['SH', 'I'
 MEGACLEAN = [[['N', 'O', '', 'no!', .7], ['CR', 'U', 'MBS', 'crumbs!', .8], ['A', 'A', 'H', 'ah!', .7], ['CR', 'I', 'KEY', 'crikey!', 0]]]
 
 # How to say things no dictionary has
-ODD = {'listens': 'l ˈ ɪ s ᵊ n z', 'argh': 'ˈ ɑ ɹ ɡ', 'tah': 't ˈ ɑ', 'dah': 'd ˈ ɑ', 'fack': 'f ˈ æ k', 'flubber': 'f l ˈ ʌ b ə ɹ', 'gazoogle': 'ɡ ə z ˈ u ɡ ᵊ l', 'wobbo': 'w ˈ ɑ b O', 'glabba': 'ɡ l ˈ æ b ə', 'doofa': 'd ˈ u f ə', 'shabba': 'ʃ ˈ æ b ə', 'dinko': 'd ˈ ɪ ŋ k O', 'blibber': 'b l ˈ ɪ b ə ɹ', 'squanko': 's k w ˈ æ ŋ k O', 'bloofer': 'b l ˈ u f ə ɹ'}
+ODD = {"fuck's": 'f ˈ ʌ k s', 'listens': 'l ˈ ɪ s ᵊ n z', 'argh': 'ˈ ɑ ɹ ɡ', 'tah': 't ˈ ɑ', 'dah': 'd ˈ ɑ', 'fack': 'f ˈ æ k', 'flubber': 'f l ˈ ʌ b ə ɹ', 'gazoogle': 'ɡ ə z ˈ u ɡ ᵊ l', 'wobbo': 'w ˈ ɑ b O', 'glabba': 'ɡ l ˈ æ b ə', 'doofa': 'd ˈ u f ə', 'shabba': 'ʃ ˈ æ b ə', 'dinko': 'd ˈ ɪ ŋ k O', 'blibber': 'b l ˈ ɪ b ə ɹ', 'squanko': 's k w ˈ æ ŋ k O', 'bloofer': 'b l ˈ u f ə ɹ'}
 _t = None
 def tts():
     global _t
@@ -110,6 +116,11 @@ def record(name):
                 else: x, s0, s1 = held(word, sid, .22, rng, high); x = np.concatenate([gap(.05), x])
                 marks.append([a, b, c, round(o, 3), round(o + s0, 3), round(o + s1, 3)]); y.append(x); o += len(x) / FS
             keep(kind, None, np.concatenate(y), m=marks)
+    for kind, l in (('yelp', YELP), ('clean-yelp', YELPCLEAN)):
+        for t, word, secs in l: keep(kind, t, held(word, sid, secs, rng, high)[0])
+    if name in ('adam', 'george', 'fenrir'):
+        for k, l in GO.items():
+            for q in l: keep(k, q.upper(), shout(q, sid, rng, 1.0, 1.25))
     if name == 'adam':
         for k, l in NAV.items():
             for q in l: line(k, q, 1.0)

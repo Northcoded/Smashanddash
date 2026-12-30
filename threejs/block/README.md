@@ -21,6 +21,14 @@ Stop in the painted loading bay at Quick Stop. Send the crew in or get out yours
 
 Run `node --test threejs/block/heist.test.mjs` from the repository root. For a manual check, try the two solo routes, let the alarm expire, test rescue near a cuffed player, reset mid-jump, then join and unplug pads during a job. Verify that the shop reopens on the next pickup and classic still pays a curb delivery.
 
+## Who's talking
+
+`voices.js` gives the floor to one person on the street and one in the car. Anyone else who gets hit gets a short yelp. A passenger's direction pad (IJKL on the keyboard, for Vern) shouts directions while they're in the car. Shouts wait in a queue of three, a repeat only changes what's waiting, and the third time of asking gets an angry version. The street drops back while someone in the car is talking.
+
+`../tools/movie_voices.py` replaces everybody with an acted cast from ElevenLabs, matched to [CAST.md](CAST.md). On GitHub: Actions, Movie voices, Run workflow. `price` is free, `try` records three characters to listen to, `everyone` puts the lot on a branch called `movie-voices`.
+
+People on foot find their way round stopped cars with `roundCar` in `contact.js`. If a crew member still makes no headway for two seconds they squeeze through, so a job can't hang on someone wedged in a corner. Traffic holds back from the shop during a robbery.
+
 ## Street cues and controls
 
 Follow the loading-bay paint to Quick Stop. The roof lifts when the crew goes inside. The crew carry cases, the safe dial fills while someone stands by it and the alarm flashes faster as time runs out. A flashing red marker warns of an arrest. When progress stalls for 20 seconds the objective and controls return. Press C or select Controls for help at any time.

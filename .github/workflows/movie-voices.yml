@@ -1,0 +1,78 @@
+name: Movie voices
+
+# Records the cast in threejs/tools/movie_voices.py with the ElevenLabs key stored as SMASH.
+# "price" is free. "try" and "everyone" spend credits and need the box ticked.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        description: What to do
+        options: [price, try, everyone]
+        default: price
+        required: true
+      confirm:
+        description: Yes, spend ElevenLabs credits
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: movie-voices
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VOICES_KEEP: ${{ github.workspace }}/../voices-kept
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lines already recorded
+        uses: actions/cache/restore@v4
+        with:
+          path: ../voices-kept
+          key: movie-voices-${{ github.run_id }}
+          restore-keys: movie-voices-
+      - name: Price
+        run: python3 threejs/tools/movie_voices.py --price
+      - name: Stop unless the box is ticked
+        if: inputs.task != 'price'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: '[[ "$CONFIRM" == true ]] || { echo "Tick the box to spend credits."; exit 1; }'
+      - name: Tools
+        if: inputs.task != 'price'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Three characters to listen to
+        if: inputs.task == 'try'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+        run: python3 threejs/tools/movie_voices.py --try --yes
+      - name: Everybody
+        if: inputs.task == 'everyone'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+        run: python3 threejs/tools/movie_voices.py --yes
+      - name: Keep what was recorded, even if it stopped half way
+        if: always() && inputs.task != 'price'
+        uses: actions/cache/save@v4
+        with:
+          path: ../voices-kept
+          key: movie-voices-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: inputs.task == 'try'
+        with:
+          name: movie-voices-try
+          path: movie-voices-try.ogg
+          retention-days: 7
+      - name: Put them on a branch called movie-voices
+        if: inputs.task == 'everyone'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B movie-voices
+          git add -A threejs/block/assets/voices
+          git commit -m 'Movie cast voices'
+          git push -f origin movie-voices

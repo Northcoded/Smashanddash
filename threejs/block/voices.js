@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 
 const HERE = new URL('./assets/voices/', import.meta.url), pick = (l) => l[Math.floor(Math.random() * l.length)];
-const CREW = ['adam', 'george', 'fenrir'], LAW = ['michael', 'george', 'puck', 'michael'], DOG = 'puck';
+// Who plays whom, unless index.json brings a cast of its own
+const CAST = { crew: ['michael', 'adam', 'george', 'fenrir'], law: ['michael', 'george', 'puck', 'michael'], dog: 'puck' };
+const ARROW = { left: ['\u25C0 ', ''], right: ['', ' \u25B6'], up: ['\u25B2 ', ''], down: ['\u25BC ', ''] }, COLOUR = ['#dfe6f2', '#ff7a62', '#62e096', '#ffd257'];
 
 let hissing = null;
 function hiss(ctx) {
@@ -46,18 +48,19 @@ export function written(c, t, all = false) {
 // Who's shouting at the moment, and the words over their heads
 export class Voices {
 	constructor() {
-		this.mode = 'on'; this.live = []; this.log = null; this.sounds = {}; this.last = {};
+		this.mode = 'on'; this.live = []; this.log = null; this.sounds = {}; this.last = {}; this.queue = []; this.clock = 0; this.quiet = { street: 0, car: 0, yelp: 0, oof: 0 }; this.asked = {};
 		this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4';
 		document.body.append(this.box);
 		const s = document.createElement('style'); s.textContent = '@keyframes yell{0%{transform:translate(-50%,-50%) scale(.2) rotate(-9deg)}55%{transform:translate(-50%,-50%) scale(1.25) rotate(4deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(-2deg)}}.yell{position:absolute;font:900 20px/1 system-ui,Arial,sans-serif;color:#fff;white-space:nowrap;letter-spacing:.02em;text-shadow:0 0 2px #000,0 2px 0 #000,0 0 7px rgba(0,0,0,.75);animation:yell .22s ease-out both;transition:opacity .25s}';
 		document.head.append(s);
-		this.ready = fetch(new URL('index.json', HERE)).then((r) => r.json()).then((who) => { this.who = who; this.files = Object.fromEntries(Object.keys(who).map((n) => [n, fetch(new URL(`${n}.ogg`, HERE)).then((r) => r.arrayBuffer())])); }).catch((e) => console.warn('No voices:', e.message));
+		this.ready = fetch(new URL('index.json', HERE)).then((r) => r.json()).then(({ cast, ...who }) => { this.cast = cast ?? CAST; this.who = who; this.files = Object.fromEntries(Object.keys(who).map((n) => [n, fetch(new URL(`${n}.ogg`, HERE)).then((r) => r.arrayBuffer())])); }).catch((e) => console.warn('No voices:', e.message));
 	}
 	// Browsers stay silent until somebody presses something
 	unlock() {
 		if (this.mode === 'off') return;
 		if (!this.ctx) {
 			const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; this.ctx = new C(); const c = this.ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; this.out = this.ctx.createGain(); this.out.gain.value = .9; this.out.connect(c).connect(this.ctx.destination);
+			this.bus = {}; for (const k of ['street', 'car', 'yelp']) { this.bus[k] = this.ctx.createGain(); this.bus[k].gain.value = k === 'yelp' ? .6 : 1; this.bus[k].connect(this.out); }
 			this.ready.then(async () => { for (const [n, f] of Object.entries(this.files ?? {})) try { this.sounds[n] = await this.ctx.decodeAudioData(await f); } catch (e) { console.warn('Voice', n, e.message); } });
 		}
 		this.auditions?.unlock();
@@ -66,8 +69,8 @@ export class Voices {
 	next() { this.mode = { on: 'clean', clean: 'off', off: 'on' }[this.mode]; if (this.mode === 'off') { this.clear(); this.auditions?.clear(); } return this.mode; }
 	// Whose voice someone has. They keep it
 	voiceOf(p) {
-		if (p.voice) return p.voice; const l = p.f.look, high = l.has?.includes('long') || l.has?.includes('bun'), crowd = Object.keys(this.who).filter((n) => !!this.who[n].high === !!high);
-		return p.voice = { name: p.mascot ? DOG : p.kind === 'cop' ? LAW[(this.law = (this.law ?? -1) + 1) % LAW.length] : p.kind === 'crew' ? CREW[(p.seat ?? 1) - 1] : p.kind ? pick(crowd) : CREW[0], rate: p.kind === 'crew' || !p.kind ? 1 : (p.mascot ? 1.08 : .95 + Math.random() * .1) * (1.03 - .05 * Math.min(1, l.girth ?? 0)) };
+		if (p.voice) return p.voice; const l = p.f.look, high = l.has?.includes('long') || l.has?.includes('bun'), crowd = Object.keys(this.who).filter((n) => !!this.who[n].high === !!high && !this.who[n].shy);
+		return p.voice = { name: p.mascot ? this.cast.dog : p.kind === 'cop' ? this.cast.law[(this.law = (this.law ?? -1) + 1) % this.cast.law.length] : p.kind === 'crew' ? this.cast.crew[p.seat ?? 0] : p.kind ? pick(crowd) : this.cast.crew[0], rate: p.kind === 'crew' || !p.kind ? 1 : (p.mascot ? 1.08 : .95 + Math.random() * .1) * (1.03 - .05 * Math.min(1, l.girth ?? 0)) };
 	}
 	// A line for the occasion, not one of the last few heard
 	_line(p, what) {
@@ -75,44 +78,70 @@ export class Voices {
 		const heard = this.last[what] ??= [], fresh = l.filter((c) => !heard.includes(name(c))), c = pick(fresh.length ? fresh : l); if (c) { heard.push(name(c)); if (heard.length > 4) heard.shift(); } return c;
 	}
 	// Where their voice comes from
-	_spot(p) {
+	_spot(p, lane = 'street') {
 		const d = p.pos.distanceTo(this.ear ?? p.pos), g = this.ctx.createGain(); g.gain.value = 1 / (1 + (d / 26) ** 2);
-		const s = this.ctx.createStereoPanner?.(); if (s) { s.pan.value = THREE.MathUtils.clamp(this.side?.(p.pos) ?? 0, -.8, .8); g.connect(s).connect(this.out); } else g.connect(this.out);
+		const s = this.ctx.createStereoPanner?.(); if (s) { s.pan.value = THREE.MathUtils.clamp(this.side?.(p.pos) ?? 0, -.8, .8); g.connect(s).connect(this.bus[lane]); } else g.connect(this.bus[lane]);
 		return g;
 	}
-	// what: 'fly', 'dive', 'rant', one of the performances, or 'mega' for the slow-motion one
+	// Whether somebody has the floor. There's one on the street and one in the car, and nobody talks over them
+	_busy(lane) { return this.live.some((v) => v.lane === lane && !v.cut && v.t < v.c.d / v.rate); }
+	// what: 'fly', 'dive', 'rant', one of the performances, 'mega' for the slow-motion one, or 'nav-...' from the map reader
 	say(p, what) {
-		if (this.mode === 'off' || !this.who) return; const take = this.auditions?.line(p, what);
-		if (what === 'audition') { if (!take) return; this.clear(); }
-		const mega = what === 'mega'; if (mega) this.clear();
+		if (this.mode === 'off' || !this.who) return; if (what === 'mega') { this.clear(); this._speak(p, what, 'mega'); return; }
+		if (what === 'audition') { if (!this.auditions?.line(p, what)) return; this.clear(); this._speak(p, what, 'car'); return; }
+		if (this._busy('mega')) return;
+		if (what.startsWith('nav-')) { if (!this._busy('car') && !this.queue.length && !this._busy('street')) this._speak(p, what, 'car'); return; }
+		const air = what === 'fly' || what === 'dive', ours = p.kind === 'crew' && what === 'fly', free = !this._busy('street') && this.clock > this.quiet.street;
+		if (ours) for (const v of this.live) if (v.lane === 'street') { v.sound?.stop(this.ctx.currentTime); v.left = 0; }
+		// Whoever's first gets the big line. Everybody else gets a yelp, if that
+		if (ours || free && !(air && Math.random() < .4)) { this._speak(p, what, 'street'); return; }
+		if (!air || this.clock < this.quiet.yelp || this.live.filter((v) => v.lane === 'yelp').length > 1) return;
+		this.quiet.yelp = this.clock + .22; this._speak(p, 'yelp', 'yelp');
+	}
+	// A passenger pointing the way. They wait their turn; asking again only changes what they're about to say, or makes them cross
+	point(p, seat, way) {
+		if (this.mode === 'off' || !this.who || this._busy('mega')) return; const a = this.asked[seat] ??= { way: null, n: 0, at: -9 };
+		a.n = a.way === way && this.clock - a.at < 4 ? a.n + 1 : 1; a.way = way; a.at = this.clock;
+		const waiting = this.queue.find((q) => q.seat === seat), saying = this.live.find((v) => v.seat === seat && v.way === way && v.t < v.c.d / v.rate);
+		if (waiting) { waiting.way = way; waiting.born = this.clock; } else if (!saying && this.queue.length < 3 && !(this.clock - a.spoke < 1.8)) this.queue.push({ p, seat, way, born: this.clock });
+	}
+	_next() {
+		if (!this.queue.length || this._busy('car') || this._busy('mega') || this.clock < this.quiet.car) return;
+		// Too late to be any use: never mind
+		const q = this.queue.shift(); if (this.clock - q.born > 2.2) return this._next();
+		const a = this.asked[q.seat], cross = a.n >= 3; if (cross) a.n = 0; const v = this._speak(q.p, `go-${q.way}${cross ? '-again' : ''}`, 'car'); if (!v) return;
+		a.spoke = this.clock; v.seat = q.seat; v.way = q.way; v.el.style.color = COLOUR[q.seat % 4];
+	}
+	_speak(p, what, lane) {
 		this.live = this.live.filter((v) => { if (v.p !== p) return true; this._drop(v); return false; });
-		if (this.live.length >= 4) { const i = this.live.findIndex((v) => !v.p.doll?.grip && v.what !== 'mega'); if (what !== 'fly' && !p.doll?.grip || i < 0) return; this._drop(this.live.splice(i, 1)[0]); }
-		const c = take?.clip ?? this._line(p, what); if (!c) return; const { name, rate } = this.voiceOf(p), v = { p, c, what, mega, t: 0, rate: mega ? 1 : rate, el: document.createElement('div') }; v.left = c.d / v.rate + .25;
-		v.el.className = 'yell'; v.el.textContent = v.text = written(c, 0); this.box.append(v.el); this.log?.({ clip: c, name, rate: v.rate, mega, p, text: written(c, 0, true) });
-		const b = take?.buffer ?? this.sounds[name]; if (b && this.ctx?.state === 'running') v.sound = mega ? epic(this.ctx, this.out, this.ctx.currentTime + .01, b, c) : speak(this.ctx, this._spot(p), this.ctx.currentTime + .01, b, c, rate);
-		this.live.push(v); p.shout = c.d / v.rate;
+		const take = lane === 'mega' ? null : this.auditions?.line(p, what), c = take?.clip ?? this._line(p, what); if (!c) return null; const { name, rate } = this.voiceOf(p), mega = lane === 'mega', v = { p, c, what, lane, mega, t: 0, rate: mega ? 1 : rate, el: document.createElement('div') }; v.left = c.d / v.rate + (lane === 'yelp' ? .1 : .25);
+		v.el.className = 'yell'; v.el.textContent = v.text = written(c, 0); this.box.append(v.el); this.log?.({ clip: c, name, rate: v.rate, mega, lane, p, text: written(c, 0, true) });
+		const b = take?.buffer ?? this.sounds[name]; if (b && this.ctx?.state === 'running') v.sound = mega ? epic(this.ctx, this.out, this.ctx.currentTime + .01, b, c) : speak(this.ctx, this._spot(p, lane), this.ctx.currentTime + .01, b, c, rate);
+		this.live.push(v); p.shout = c.d / v.rate; this.quiet[lane] = this.clock + c.d / v.rate + (lane === 'street' ? .45 : lane === 'car' ? .3 : 0); return v;
 	}
 	// First bounce cuts the scream short
 	land(p, force) {
 		if (this.mode === 'off' || !this.who || p.oof > performance.now()) return; p.oof = performance.now() + 350;
-		let cut = false; for (const v of this.live) if (v.p === p && v.what === 'fly') { cut = true; v.sound?.stop(this.ctx.currentTime); v.left = Math.min(v.left, .7); if (v.t > .5) { v.cut = 1; v.el.textContent = 'OOF!'; } }
-		const { name, rate } = this.voiceOf(p), c = cut || Math.random() < .25 ? this._line(p, 'oof') : null; this.log?.({ land: force, clip: c, name, rate, p, cut });
-		if (this.ctx?.state !== 'running') return; const at = this._spot(p), t = this.ctx.currentTime; thump(this.ctx, at, t, force); if (c && this.sounds[name]) speak(this.ctx, at, t + .03, this.sounds[name], c, rate);
+		let cut = false; for (const v of this.live) if (v.p === p && (v.what === 'fly' || v.lane === 'yelp')) { cut = true; v.sound?.stop(this.ctx.currentTime); v.left = Math.min(v.left, .6); v.cut = 1; if (v.t > .5 && v.lane === 'street') v.el.textContent = 'OOF!'; }
+		const { name, rate } = this.voiceOf(p), c = cut && this.clock > this.quiet.oof ? this._line(p, 'oof') : null; if (c) this.quiet.oof = this.clock + .5; this.log?.({ land: force, clip: c, name, rate, p, cut });
+		if (this.ctx?.state !== 'running') return; const at = this._spot(p, 'yelp'), t = this.ctx.currentTime; thump(this.ctx, at, t, force); if (c && this.sounds[name]) speak(this.ctx, at, t + .03, this.sounds[name], c, rate);
 	}
-	bounce(p) { this.log?.({ boing: 1, p }); if (this.mode !== 'off' && this.ctx?.state === 'running') boing(this.ctx, this._spot(p), this.ctx.currentTime); }
+	bounce(p) { this.log?.({ boing: 1, p }); if (this.mode !== 'off' && this.ctx?.state === 'running') boing(this.ctx, this._spot(p, 'yelp'), this.ctx.currentTime); }
 	_drop(v) { v.sound?.stop(this.ctx.currentTime); v.el.remove(); }
-	clear() { for (const v of this.live) this._drop(v); this.live = []; }
+	clear() { for (const v of this.live) this._drop(v); this.live = []; this.queue = []; }
 	// Keeps the words over their heads
 	update(dt, camera, ear) {
 		this.ear = ear; const q = this.q ??= new THREE.Vector3(), w = innerWidth, h = innerHeight;
-		const taken = [], real = this.real ?? dt;
+		const taken = [], real = this.real ?? dt; this.clock += real; this._next();
+		// The street drops back while someone in the car is talking
+		const low = this._busy('car'); if (this.bus && low !== this.low) { this.low = low; for (const k of ['street', 'yelp']) this.bus[k].gain.setTargetAtTime((k === 'yelp' ? .6 : 1) * (low ? .4 : 1), this.ctx.currentTime, .05); }
 		this.side = (at) => q.copy(at).project(camera).x * .8;
 		this.live = this.live.filter((v) => {
 			if ((v.left -= real) <= 0 || !v.p.out) { this._drop(v); return false; }
-			v.t += real; if (!v.cut) { const text = written(v.c, v.t * v.rate); if (text !== v.text) { if (v.mega && !text.startsWith(v.text.slice(0, 3))) { v.el.style.animation = 'none'; void v.el.offsetWidth; v.el.style.animation = ''; } v.el.textContent = v.text = text; } }
+			v.t += real; if (!v.cut) { const [a, z] = ARROW[v.way] ?? ['', ''], text = a + written(v.c, v.t * v.rate) + z; if (text !== v.text) { if (v.mega && !text.startsWith(v.text.slice(0, 3))) { v.el.style.animation = 'none'; void v.el.offsetWidth; v.el.style.animation = ''; } v.el.textContent = v.text = text; } }
 			const f = v.p.f.p, d = camera.position.distanceTo(q.set(f[0], f[1], f[2])); q.y += v.mega ? 1.25 : .75; q.project(camera);
 			const on = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.1; v.el.style.opacity = !on ? 0 : v.left < .25 ? 0 : 1;
-			const size = (v.mega ? 58 : THREE.MathUtils.clamp(820 / d, 17, 38) * (v.c.t?.length > 22 ? .8 : 1)) * h / 800, wide = v.el.textContent.length * size * .36, x = THREE.MathUtils.clamp((q.x * .5 + .5) * w, wide + 10, Math.max(wide + 10, w - wide - 10)); let y = Math.max(h * .16, (.5 - q.y * .5) * h);
+			const size = (v.mega ? 58 : THREE.MathUtils.clamp(820 / d, 17, 38) * (v.lane === 'yelp' ? .62 : v.c.t?.length > 22 ? .8 : 1)) * h / 800, wide = v.el.textContent.length * size * .36, x = THREE.MathUtils.clamp((q.x * .5 + .5) * w, wide + 10, Math.max(wide + 10, w - wide - 10)); let y = Math.max(h * .16, (.5 - q.y * .5) * h);
 			// Nobody talks over anybody else, at least not in writing
 			for (let i = 0; i < 6; i++) { const o = taken.find((o) => Math.abs(o.x - x) < o.wide + wide && Math.abs(o.y - y) < (o.size + size) * .56); if (!o) break; y = o.y + (o.size + size) * .57; }
 			if (on) taken.push({ x, y, wide, size }); v.y = v.y === undefined ? y : v.y + (y - v.y) * Math.min(1, real * 14);

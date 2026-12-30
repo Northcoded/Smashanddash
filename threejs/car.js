@@ -298,7 +298,8 @@ export class Car {
 			if (input.up && fs < this.tune.maxSpeed) accel += this.tune.engineAccel;
 			if (input.down) {
 				if (fs > 0.5) accel -= this.tune.brakeDecel;
-				else if (fs > -this.tune.maxReverse) accel -= this.tune.engineAccel * 0.5;
+				// Half throttle isn't enough to break a standing cruiser free: it must beat the tyres' own friction, about 6.6 m/s²
+				else if (fs > -this.tune.maxReverse) accel -= this.police ? Math.max(10, this.tune.engineAccel * .5) : this.tune.engineAccel * 0.5;
 			}
 			this.body.addForce({ x: fwd.x * accel * mass, y: 0, z: fwd.z * accel * mass }, true);
 		}

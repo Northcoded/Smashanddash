@@ -10,3 +10,5 @@ export_presets.cfg
 .env
 .env.*
 threejs/block/assets/auditions/
+__pycache__/
+movie-voices-try.ogg
