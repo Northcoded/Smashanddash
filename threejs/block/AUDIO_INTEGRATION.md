@@ -93,6 +93,16 @@ audio and captions during the one-day retention period. Use only cleared
 material. For private auditions use the local CLI instead. Extract the
 auditions artifact into threejs/block/assets/auditions/ to play it locally.
 
+### Recorded sound effects
+
+`sound-kit.js` loads what's listed in `assets/sounds/index.json`, in one or more versions, and never plays the same version of a hit twice running. Anything not listed falls back to the built-in sound in `drive-sound.js`, so the set can grow a piece at a time. Rain, the shop alarm, cash and car doors exist only as recordings and are silent until there's one.
+
+- To add files from anywhere, name them like `crash-1.mp3` and run `python3 threejs/tools/sounds.py --take FOLDER`. It trims, evens out loudness, hides the join in loops and writes `credits.json`.
+- To record the whole list with the key stored on GitHub: Actions, Sound effects, Run workflow.
+- Impacts go to the `effects` volume in `voices.js`, never `street`, which drops while the crew are talking.
+- `engine` and `load` have to come from the same recording session, at a steady pitch, or the car changes voice as it pulls away. The built-in pair is still in use.
+- `approved` in `credits.json` is false until someone has listened. The first set was made on ElevenLabs' free plan: check commercial use before release.
+
 ### Driving and street mix
 
 The standard game now synthesizes car and street effects locally after the first

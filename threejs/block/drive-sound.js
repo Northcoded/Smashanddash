@@ -3,13 +3,17 @@ const clamp = x => Math.max(0, Math.min(1, x));
 const tau = Math.PI * 2;
 const rate = 24000;
 const loops = ['engine', 'load', 'road', 'tyres', 'city', 'siren', 'pass'];
+// These only exist as recordings. Silent until there are some, except an explosion, which borrows the crash
+const recorded = { rain: null, alarm: null, cash: null, cardoor: null, blast: 'crash', brick: 'crash', water: 'metal', fruit: 'wood', shutter: 'metal' };
+const hits = ['crash', 'metal', 'wood', 'plastic', 'window', 'glass', 'shelf', 'bumper', 'door', 'horn'];
 
 function source(ctx, kind, seed) {
 	const motor = kind === 'engine' || kind === 'load';
 	const loop = loops.includes(kind);
 	const length = loop ? 2 : 1.2;
-	const buffer = ctx.createBuffer(1, rate * length, rate);
-	const data = buffer.getChannelData(0);
+	const fade = loop ? 480 : 0, buffer = ctx.createBuffer(1, rate * length, rate);
+	// A loop runs on a little past its end, to blend back into its beginning
+	const data = new Float32Array(rate * length + fade);
 	const random = () => (seed = seed * 16807 % 2147483647) / 1073741824 - 1;
 	const fire = [1,.58,.87,.47,.81,.68,.97,.52];
 	let bass = 0, mid = 0, rumble = 0, phase = 0;
@@ -58,12 +62,13 @@ function source(ctx, kind, seed) {
 		}
 		data[i] = y;
 	}
-	if (loop && !motor) {
-		const fade = 480;
-		for (let i = 0; i < fade; i++) data[i] = data[i]*i/fade + data[data.length-fade+i]*(1-i/fade);
-	}
+	for (let i = 0; i < fade; i++) data[i] = data[i]*i/fade + data[rate*length+i]*(1-i/fade);
+	buffer.getChannelData(0).set(data.subarray(0, rate * length));
 	return buffer;
 }
+
+// A wall and a shutter have sounds of their own. The rest go by what they're made of
+const built = e => ['brick', 'shutter'].includes(e.kind) ? e.kind : e.material;
 
 export function drivetrain(speed, lateral, throttle, brake, burn, gear) {
 	const shifts = [0, 11, 21, 34, 51];
@@ -75,7 +80,8 @@ export function drivetrain(speed, lateral, throttle, brake, burn, gear) {
 }
 
 export class DriveSound {
-	constructor(voices, events, pack) {
+	constructor(voices, events, pack, kit) {
+		this.kit = kit;
 		this.v = voices;
 		this.pack = pack;
 		this.sources = new Map();
@@ -87,17 +93,26 @@ export class DriveSound {
 		this.controller = new AbortController();
 		const on = (type, cue, strength) => events.addEventListener(type, ({ detail: e }) =>
 			this.hit(cue(e), e.position, strength(e)), { signal: this.controller.signal });
-		on('street.impact', e => e.material, e => clamp(e.speed / 11));
-		on('building.cracked', e=>e.material, ()=>.32);
-		on('building.breached', e=>e.material, ()=>.87);
+		on('street.impact', e => ({ hydrant: 'water', market: 'fruit' })[e.kind] ?? (e.material === 'rubber' ? 'plastic' : e.material), e => clamp(e.speed / 11));
+		on('building.cracked', e=>built(e), ()=>.32);
+		on('building.breached', e=>built(e), ()=>.87);
 		on('building.collapse', ()=>'crash', ()=>1);
 		on('store.broken', e => e.kind, () => .85);
-		on('street.blast', ()=>'crash', ()=>1);
+		on('street.blast', ()=>'blast', ()=>1);
+		on('loot.grabbed', ()=>'cash', ()=>.7);
+		on('crew.exited', ()=>'cardoor', ()=>.6);
+		on('crew.aboard', ()=>'cardoor', ()=>.6);
 		on('vehicle.rattle', ()=>'metal', ()=>.56);
 		on('vehicle.glass', ()=>'glass', ()=>.78);
 		on('vehicle.partLost', e => e.part, () => .77);
 		on('vehicle.crash', () => 'crash', e => clamp(e.impactSpeed/15));
 		on('police.collision', () => 'metal', () => .65);
+	}
+	// Make the built-in hits a few at a time once sound is on, so none of them is made in the middle of a crash
+	warm() {
+		if (this.warming) return; this.warming = true;
+		const next = () => { const cue = hits.find(q => !this.buffers.has(q) && !this.kit?.takes.has(q)); if (cue) { this.buffer(cue); setTimeout(next, 120); } };
+		Promise.resolve(this.kit?.ready).then(() => setTimeout(next, 300));
 	}
 	buffer(cue) {
 		if (!this.buffers.has(cue)) this.buffers.set(cue, source(this.v.ctx, cue, this.buffers.size+13));
@@ -108,21 +123,23 @@ export class DriveSound {
 		if (!position || !v.ear || !this.sources.size || v.mode === 'off' || v.ctx.state !== 'running') return;
 		const now = v.ctx.currentTime;
 		if (now - (this.last.get(cue) ?? -1) < .085 || this.hits.size >= 12 || level < .08) return;
+		const sample = this.pack?.loaded.get(cue) ?? (take => take && { buffer: take })(this.kit?.hit(cue));
+		if (!sample && cue in recorded) return recorded[cue] ? this.hit(recorded[cue], position, level) : undefined;
 		this.last.set(cue, now);
-		const sample = this.pack?.loaded.get(cue);
 		const node = v.ctx.createBufferSource(), gain = v.ctx.createGain();
 		node.buffer = sample?.buffer ?? this.buffer(cue);
 		node.playbackRate.value = .9 + (now*3.719 % 1)*.17;
-		gain.gain.value = level * (cue === 'crash' ? 1 : sample ? .78 : .52);
+		gain.gain.value = level * (cue === 'crash' || cue === 'blast' ? 1 : sample ? .78 : .52);
 		node.connect(gain).connect(v._spot({ pos: v.ear.clone().copy(position) }, 'effects'));
 		node.onended = () => this.hits.delete(node);
 		this.hits.add(node);
 		node.start();
-		if (cue === 'crash') this.duckUntil = now + .28;
+		if (cue === 'crash' || cue === 'blast') this.duckUntil = now + .28;
 	}
 	layer(cue, volume, speed, pan = 0) {
 		const ctx = this.v.ctx, now = ctx.currentTime;
-		const sample = this.pack?.loaded.get(cue);
+		const audition = this.pack?.loaded.get(cue), sample = audition?.buffer ?? this.kit?.loop(cue);
+		if (!sample && cue in recorded) return;
 		let layer = this.sources.get(cue);
 		if (!layer && !volume) return;
 		if (!layer || layer.sample !== sample) {
@@ -132,7 +149,7 @@ export class DriveSound {
 			}
 			const node = ctx.createBufferSource(), gain = ctx.createGain(), stereo = ctx.createStereoPanner();
 			node.loop = true;
-			node.buffer = sample?.buffer ?? this.buffer(cue);
+			node.buffer = sample ?? this.buffer(cue);
 			gain.gain.value = 0;
 			node.playbackRate.value = speed;
 			node.connect(gain).connect(stereo).connect(this.v.out);
@@ -143,9 +160,11 @@ export class DriveSound {
 		layer.node.playbackRate.setTargetAtTime(speed, now, .055);
 		layer.stereo.pan.setTargetAtTime(pan, now, .08);
 	}
-	update(car, wheel, police, wet, slow, traffic = []) {
+	// alarm: where the shop's bell is, while it's ringing
+	update(car, wheel, police, wet, slow, traffic = [], alarm = null) {
 		const v = this.v;
 		if (v.mode === 'off' || v.ctx?.state !== 'running') return this.clear();
+		this.kit?.unlock(v.ctx); this.warm();
 		const velocity = car.body.linvel(), f = car.forward();
 		const speed = Math.hypot(velocity.x, velocity.z);
 		const power = wheel.up || (wheel.down && car.forwardSpeed < 1) ? 1 : 0;
@@ -164,9 +183,11 @@ export class DriveSound {
 			this.nextKnock=v.ctx.currentTime+Math.max(.15,2.25/speed);
 		}
 		this.layer('load', near*load*(.34+.26*exhaust), (.42+rpm*.94)*scale);
-		this.layer('tyres', near*slip*(wet ? .18 : .24), (.81+.27*slip+.08*clamp(speed/24))*scale);
+		this.layer('tyres', near*slip*(wet ? .30 : .40), (.81+.27*slip+.08*clamp(speed/24))*scale);
 		this.layer('road', near*clamp(speed/25)*(wet ? .25 : .16), (.62+.66*clamp(speed/30))*scale);
 		this.layer('city', loud*.078, 1);
+		this.layer('rain', wet ? loud*.15 : 0, 1);
+		this.layer('alarm', alarm ? loud*.42/(1+(v.ear.distanceTo(alarm)/16)**2) : 0, 1, alarm ? Math.max(-1,Math.min(1,v.side(alarm))) : 0);
 		// Track the closest moving civilian car, with approach and recession.
 		let closest = null, dist = 19;
 		for (const other of traffic) {

@@ -37,6 +37,7 @@ import { car80, Fleet, materials, kinds } from './cars80.js';
 import { Faces } from './faces.js';
 import { DriveSound } from './drive-sound.js';
 import { Auditions } from './auditions.js';
+import { SoundKit } from './sound-kit.js';
 import { Voices } from './voices.js';
 import { People } from './people.js';
 import { Mist } from './mist.js';
@@ -431,7 +432,8 @@ const mist = new Mist(scene), rain = new Rain(scene, mist.u, { low });
 const voices = new Voices();
 const auditions = params.has('eleven') ? new Auditions(voices) : null;
 voices.auditions = auditions;
-const driveSound = new DriveSound(voices, events, auditions);
+const driveSound = new DriveSound(voices, events, auditions, new SoundKit());
+const BELL = new V3(12.45, 3.05, MID);
 const caption = document.createElement('div');
 caption.style.cssText = 'position:fixed;bottom:15%;left:50%;transform:translateX(-50%);max-width:88vw;width:max-content;padding:9px 14px;background:#0b171fef;color:#fff;border-left:3px solid #ffb858;font:600 16px system-ui;z-index:4;pointer-events:none';
 document.body.append(caption);
@@ -1285,7 +1287,7 @@ function draw(dt, elapsed = dt) {
 	voices.update(dt, camera, chase.focus);
 	if (voices.mode === 'off' || !voices.ctx || replays.active || fade) dispatch.clear();
 	else dispatch.tick(elapsed, voices.live.length > 0);
-	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic);
+	driveSound.update(car, wheel, lead?.car.group.position, !!look.t.rain, slow > 0 || mega > 0, traffic, heist?.alert && state.phase !== 'pickup' ? BELL : null);
 	hud();
 }
 function labelText(id, value) {
@@ -1449,5 +1451,5 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

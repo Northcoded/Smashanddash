@@ -1,0 +1,102 @@
+[
+ {
+  "file": "alarm-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "f1D5wyO56mUyDCwZCTXU",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Old mechanical burglar alarm bell hammering fast and continuously, harsh metallic ring, steady level, outdoors, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "city-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "c7ekm0pkdoOAm8XjNfUe",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Distant downtown city at night, low traffic wash, far off truck rumble, faint muffled horns, soft and even, no voices, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "crash-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "kOGNBgVfL4tpXPEFWZ7M",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Heavy car crash impact, huge crunch of buckling steel, deep low thud, a few metal bits dropping. Dry, close, isolated, no music, no voices.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "crash-2.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "GNVfb7DDilJWpdnMFdYf",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Heavy car crash impact, huge crunch of buckling steel, deep low thud, a few metal bits dropping. Dry, close, isolated, no music, no voices.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "crash-3.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "cjwftaiqGmwA3G7Khw3W",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Heavy car crash impact, huge crunch of buckling steel, deep low thud, a few metal bits dropping. Dry, close, isolated, no music, no voices.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "pass-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "5gdqVY1Qd2usPK2GWXim",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Old sedan rolling at steady speed on wet asphalt, tyre hiss and low engine hum, constant level, no fade, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "rain-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "wVsGbAwEeahFmkCzeEHy",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Steady heavy rain on asphalt with drops pattering on a metal car roof, even and continuous, no thunder, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "road-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "ho1gOzyt8CpT3xqLz3II",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Tyre roar on rough damp asphalt heard close to the wheel, broad low rumble with fine water spray, steady speed, no engine, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "siren-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "fcqfcUK2BqKPt6uS0Q6Z",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "American police car siren wailing, slow rise and fall, constant distance, no engine, no music.",
+  "made": "2026-12-29"
+ },
+ {
+  "file": "tyres-1.ogg",
+  "source": "ElevenLabs sound effects",
+  "licence": "made on the ElevenLabs free plan: check commercial use before release",
+  "approved": false,
+  "id": "n10Cc5eMwGaRiUCCFl5g",
+  "model": "eleven_text_to_sound_v3",
+  "prompt": "Car tyres skidding on asphalt, sustained fierce rubber squeal with gritty low scrub, steady level, no engine, no music.",
+  "made": "2026-12-29"
+ }
+]

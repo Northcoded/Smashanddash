@@ -1,0 +1,78 @@
+name: Sound effects
+
+# Records the list in threejs/tools/sounds.py with the ElevenLabs key stored as SMASH.
+# "price" is free. "try" and "everything" spend credits and need the box ticked.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        description: What to do
+        options: [price, try, everything]
+        default: price
+        required: true
+      confirm:
+        description: Yes, spend ElevenLabs credits
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: sound-effects
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOUNDS_KEEP: ${{ github.workspace }}/../sounds-kept
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sounds already recorded
+        uses: actions/cache/restore@v4
+        with:
+          path: ../sounds-kept
+          key: sound-effects-${{ github.run_id }}
+          restore-keys: sound-effects-
+      - name: Price
+        run: python3 threejs/tools/sounds.py
+      - name: Stop unless the box is ticked
+        if: inputs.task != 'price'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: '[[ "$CONFIRM" == true ]] || { echo "Tick the box to spend credits."; exit 1; }'
+      - name: Tools
+        if: inputs.task != 'price'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: A few to listen to
+        if: inputs.task == 'try'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+        run: python3 threejs/tools/sounds.py --try
+      - name: All of them
+        if: inputs.task == 'everything'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.SMASH }}
+        run: python3 threejs/tools/sounds.py --everything
+      - name: Keep what was recorded, even if it stopped half way
+        if: always() && inputs.task != 'price'
+        uses: actions/cache/save@v4
+        with:
+          path: ../sounds-kept
+          key: sound-effects-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: inputs.task == 'try'
+        with:
+          name: sound-effects-try
+          path: sound-effects-try.ogg
+          retention-days: 7
+      - name: Put them on a branch called sound-effects
+        if: inputs.task == 'everything'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B sound-effects
+          git add -A threejs/block/assets/sounds
+          git commit -m 'Recorded sound effects'
+          git push -f origin sound-effects
