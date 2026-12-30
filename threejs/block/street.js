@@ -127,9 +127,20 @@ export function street(scene,world,people,effects,props,car,cops) {
 				.setMass(mass).setRestitution(.23).setCollisionGroups(interactionGroups(GROUP.DEBRIS,GROUP.WORLD|GROUP.DEBRIS|GROUP.CAR)),body);
 			loose.push({body,time:14,struck:mass<1,scale:new THREE.Vector3(width,height,depth),color:new THREE.Color(color).multiplyScalar(.78+i%3*.12)});
 		}
+		jolt(at,v);
+	}
+	// Everything near a wall jumps when it goes
+	function jolt(at,v) {
 		for(const q of props.list) if(!q.hidden && !q.spent && close(q.center,at,2.6))
 			q.body.setLinvel({x:v.x*.48,y:3,z:v.z*.48},true);
 		people.notice(at);
+	}
+	// A piece of building landing on someone. True if it got them
+	function flatten(t,v,r=.45) {
+		const person=people.everyone.find(p=>eligible(p) && close(p.pos,t,r));
+		if(!person) return false;
+		knockDown(person,v.x*.55,2.7,v.z*.55);
+		return true;
 	}
 	const spray = batch(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:0xbcecff, transparent:true,opacity:.72,depthWrite:false}),4*56);
 	function drop(i) {
@@ -261,5 +272,5 @@ export function street(scene,world,people,effects,props,car,cops) {
 		while (loose.length) drop(loose.length-1);
 		jets.length = rubble.count = pieces.count = spray.count = 0;
 	}
-	return {impact,update,reset,scatter,replayMeshes:[pieces,spray,rubble,fire]};
+	return {impact,update,reset,scatter,jolt,flatten,replayMeshes:[pieces,spray,rubble,fire]};
 }

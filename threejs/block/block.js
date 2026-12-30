@@ -4,6 +4,7 @@ import {jobs,nextJob,heatFor} from './spree.js';
 import { obstructed, queued } from './paths.js';
 import { mechanicalDamage, paneFor } from './destruction.js';
 import { makeGarage } from './garage.js';
+import { Walls } from './walls.js';
 import { rushEntrance, splitPatrol, regroupCommand, patrol, plan, driverFor, steerLoan, findLoan, releaseLoan } from './patrol.js';
 import { Director } from './radio/director.js';
 import { Radio } from './radio/player.js';
@@ -184,7 +185,8 @@ const TOWERS = [];
 for (const [x, z, w, f, st] of [[-30, 112, 20, 22, 'tower'], [6, 118, 24, 30, 'tower2'], [58, 108, 20, 17, 'tower2'], [-78, 110, 22, 27, 'tower'], [100, 60, 24, 34, 'tower'], [104, 4, 24, 16, 'tower2'], [102, -48, 22, 26, 'tower'], [60, -132, 24, 20, 'tower2'], [8, -138, 26, 36, 'tower'], [-34, -134, 22, 18, 'tower2'], [-84, -130, 22, 28, 'tower'], [-126, -50, 24, 24, 'tower2'], [-128, 2, 22, 33, 'tower'], [-126, 58, 24, 19, 'tower2'], [28, 160, 26, 40, 'tower'], [-150, -110, 26, 30, 'tower']]) building(x, x + w, z, z + w, f, S[st]);
 for (const b of K.boxes) { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); fixed(c.x, c.y, c.z, s.x, s.y, s.z); }
 
-const store = classic ? null : makeStore(scene, fixed, K.lights);
+const walls = classic ? null : new Walls({ scene, world, fixed, near, hurt: (at, v) => chaos.flatten(at, v) });
+const store = classic ? null : makeStore(scene, fixed, K.lights, walls);
 if (store) near.push(...store.boxes);
 // The empty lot, behind its painted boards
 if (classic) {
@@ -495,8 +497,9 @@ props.build();
 const chaos = street(scene,world,people,effects,props,car,cops);
 const cargo = store && makeCargo({ scene, world, car, effects, chaos, loose: people.loose, floor: (x, z) => onWalk(x, z) || Math.abs(x) > OUT || Math.abs(z) > OZ ? .15 : 0, say: (...a) => say(...a) });
 events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
-const garage = classic ? null : makeGarage(scene,fixed,near);
-const shops=classic?[]:premises(scene,fixed,near);
+const garage = classic ? null : makeGarage(scene,fixed,near,walls);
+const shops=classic?[]:premises(scene,fixed,near,walls);
+walls?.warm([...store.fragile, ...garage.items]);
 for(const shop of shops) store.replayParts.push(...shop.replayParts);
 // The real thing stands where the gold box used to
 if (cargo) { store.loot[3].children[0].visible = false; for (const shop of shops) shop.tokens[3].children.find((m) => m !== shop.tokens[3].userData.ring).visible = false; }
@@ -638,7 +641,7 @@ function mend(full = true) {
 	guidance.reset();
 	freeze = 0;
 	if (full) {
-		store?.reset(near);
+		walls?.sweep(); store?.reset(near);
 		garage?.reset();
 		for(const shop of shops) shop.reset();
 		props.reset();
@@ -752,6 +755,11 @@ function glanceAt(at,time,much) {
 	if(chase.glance || people.crewOut.length || car.horizontalSpeed()>21) return;
 	chase.glance={t:0,time,much,at:()=>at};
 }
+// Masonry goes up in dust. Everything else just goes up
+for (const name of ['building.breached', 'building.collapse']) events.addEventListener(name, ({ detail: d }) => {
+	const big = d.kind === 'brick' ? 1 : d.kind === 'sign' ? .7 : .35, n = Math.round(3 + big * 8);
+	for (let i = 0; i < n; i++) mist.puff({ x: d.position.x + rnd() * 2, y: .5 + Math.random() * 1.8, z: d.position.z + rnd() * 3 }, { x: rnd() * 5, y: .5 + Math.random() * 1.3, z: rnd() * 5 }, { size: .4 + Math.random() * .4, grow: 1.7, life: 1 + Math.random() * 1.3, alpha: .16 + .2 * big, bright: 1.5, drag: 2.4 });
+});
 for(const name of ['building.collapse','street.blast']) events.addEventListener(name,({detail})=>{
 	const at=new V3().copy(detail.position);
 	if(at.distanceTo(car.group.position)<14) glanceAt(at,1.15,.22);
@@ -958,6 +966,7 @@ function step(dt, present = true) {
 	patrolContact(dt);
 	props.update(dt);
 	wreckage.update(dt);
+	walls?.step(dt);
 	if (garage && !fade) {
 		store.spans.step(dt,near,chaos);
 		garage.spans.step(dt,near,chaos);
@@ -1479,7 +1488,7 @@ steadyShadowMaterials(scene);
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
 const replays = replay({
-	units,extra:cargo?.nodes??[],dynamic:cargo?[...chaos.replayMeshes,cargo.cord]:chaos.replayMeshes,people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[])],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
 	camera,controls,events,blocked,say,
 	hidden:[beam,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
 	render(target,dt) {
@@ -1545,5 +1554,5 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 $('loading').remove();

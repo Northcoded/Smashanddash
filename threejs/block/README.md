@@ -74,6 +74,14 @@ To replay the test in the browser console, run `(await import('./chaos-check.js'
 
 Run `(await import("./contact-check.js")).checkContacts()` in the browser console to test a thin wall, a side strike and two wagon landings in isolation. Each case checks for finite poses and a settled landing after five simulated seconds.
 
+## Walls that break where they're hit
+
+Drive at a shop window, shutter, brick wall, counter or shelf in any of the four shops or the garage. It breaks around the point you hit, leaves a gap the car fits through, and the rest stays standing until something hits that too. Overhangs hang on for a moment, then drop.
+
+`shatter.js` works out the pieces with no drawing or physics, so `shatter.test.mjs` can run it. `walls.js` draws them in one batch each for rubble and glass, gives the rubble bodies, and swaps the panel's collider for one on each side of the gap. To make something new breakable, add it to a building's `fragile` list and call `broken.panel(item, boxes)` with the boxes it's drawn from. Replays record every piece.
+
+Ordinary buildings, shop side walls and roofs don't break yet.
+
 ### Gameplay events
 
 Subscribe through `events.js`. The following notifications include a world-space position.

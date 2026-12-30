@@ -11,7 +11,9 @@ export class Spans {
 	}
 	add(part,supports,position,delay,door=null,kind='brick') {
 		this.parts.push(part);
-		this.rows.push({part,supports,position,delay,door,kind,state:'standing'});
+		const row={part,supports,position,delay,door,kind,state:'standing'};
+		this.rows.push(row);
+		return row;
 	}
 	breakSupport(hit,actor) {
 		if(!hit) return;
@@ -29,12 +31,16 @@ export class Spans {
 			row.part.visible=false;
 			const {door,kind,position,actor}=row;
 			const direction=position.x<-20 ? -1 : 1;
-			if(door && door.damage!==1) {
+			if(door?.wall) {
+				if(door.damage!==1) resolve(door,{damage:1,broken:true},walls);
+				door.wall.owner.collapse(door,this.items,{x:direction,z:0});
+			} else if(door && door.damage!==1) {
 				resolve(door,{damage:1,broken:true},walls);
 				chaos.scatter({...position,y:2.7},{x:direction*4,z:0},'shutter',0x60767b);
 			}
 			const sign=kind==='sign';
-			for(const offset of sign ? [-5,0,5] : [-1.25,1.25]) {
+			if(row.wall) row.wall.owner.collapse(row,null,{x:direction,z:0});
+			else for(const offset of sign ? [-5,0,5] : [-1.25,1.25]) {
 				chaos.scatter({...position,z:position.z+offset},{x:direction*3,z:offset},kind,sign?0xf6ae34:0xaf5036);
 			}
 			emit('building.collapse',{building:this.building,actor,position:{...position},kind});

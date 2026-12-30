@@ -20,7 +20,16 @@ export function lintel(parent,x,y,z,depth) {
 		}
 	}
 	bricks.finish();
+	part.boxes=bricks.boxes;
 	return part;
+}
+
+// A beam over a doorway breaks up like the wall under it. It never needs a collider: nothing's tall enough to hit it
+export function hang(broken,row,beam,x,y,z,depth) {
+	if(!broken) return;
+	row.axis='x';
+	row.box=new THREE.Box3(new THREE.Vector3(x-.2,y-.4,z-depth/2),new THREE.Vector3(x+.2,y+.4,z+depth/2));
+	broken.panel(row,beam.boxes);
 }
 
 function fascia(g, w, h) {
@@ -77,8 +86,9 @@ function plane(parent, w, h, texture, x, y, z, vertical) {
 
 // Bake the many small pieces of shelf stock into a single vertex-coloured mesh.
 export function batch(parent) {
-	const parts = [];
+	const parts = [], boxes = [];
 	function box(x, y, z, w, h, d, color) {
+		boxes.push([x, y, z, w, h, d, color]);
 		const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 		const c = new THREE.Color(color), rgb = [];
 		for (let i = 0; i < geo.attributes.position.count; i++) rgb.push(c.r, c.g, c.b);
@@ -93,10 +103,10 @@ export function batch(parent) {
 		parts.length = 0;
 		return m;
 	}
-	return { box, finish };
+	return { box, finish, boxes };
 }
 
-export function makeStore(scene, fixed, lights) {
+export function makeStore(scene, fixed, lights, broken) {
 	const shop = new THREE.Group(), shell = new THREE.Group(), room = new THREE.Group();
 	shop.add(room, shell);
 	scene.add(shop);
@@ -114,7 +124,8 @@ export function makeStore(scene, fixed, lights) {
 			room.add(part);
 		}
 		if (kind==='brick') {
-			spans.add(lintel(room,x,4.35,z,d),[fragile.at(-1)],{x,y:4.35,z},.26);
+			const beam=lintel(room,x,4.35,z,d);
+			hang(broken,spans.add(beam,[fragile.at(-1)],{x,y:4.35,z},.26),beam,x,4.35,z,d);
 		}
 		if (kind==='brick' || kind==='shutter') {
 			const panel=batch(part);
@@ -128,6 +139,7 @@ export function makeStore(scene, fixed, lights) {
 				} else panel.box(x,y,z,w+.04,.065,d,i<2?0xffbc33:trim);
 			}
 			panel.finish();
+			broken?.panel(fragile.at(-1),panel.boxes);
 			continue;
 		}
 		if (kind === 'window') {
@@ -138,6 +150,7 @@ export function makeStore(scene, fixed, lights) {
 			for (const off of [-2.95, -1, 1, 2.95]) outside.box(x, 2, z + off, .23, 3.2, .11, trim);
 			for (const y of [.84, .98]) outside.box(x + .04, y, z, .03, .11, d, red);
 			outside.finish();
+			broken?.panel(fragile.at(-1),[...outside.boxes,[x,2,z,.04,2.6,d,0x9adce6,true]]);
 			continue;
 		}
 		if (kind === 'safe') {
@@ -157,7 +170,7 @@ export function makeStore(scene, fixed, lights) {
 				}
 			}
 			if (rows === 5) stock.box(x, h + .12, z, w, .17, d, cream);
-		if (stock !== indoor) stock.finish();
+			if (stock !== indoor) { stock.finish(); broken?.panel(fragile.at(-1),stock.boxes); }
 		} else {
 			indoor.box(x, h / 2 + .15, z, w, h, d, kind === 'side' ? 0x8f6752 : 0x6a4b3f);
 		}
@@ -228,6 +241,6 @@ export function makeStore(scene, fixed, lights) {
 		spans.breakSupport(hit,actor);
 		return hit;
 	}
-	return { boxes, loot, update, smash, fragile, spans, reset(walls){restore(fragile,walls); spans.reset();},
+	return { boxes, loot, update, smash, fragile, spans, reset(walls){broken?.reset(fragile); broken?.reset(spans.rows); restore(fragile,walls); spans.reset();},
 		replayParts:[shell,...spans.parts,...fragile.flatMap(item=>[item.part,item.cracks]),...loot] };
 }

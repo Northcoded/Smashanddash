@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { batch, lintel } from './store.js';
+import { batch, hang, lintel } from './store.js';
 import { cv } from './kit.js';
 import { MID } from './layout.js';
 import { strike, cracks } from './breach.js';
 import { restore } from './destruction.js';
 import { Spans } from './spans.js';
 
-export function makeGarage(scene,fixed,walls) {
+export function makeGarage(scene,fixed,walls,broken) {
 	const roof=new THREE.Group(), base=new THREE.Group(), marquee=new THREE.Group();
 	scene.add(roof,base,marquee);
 	const structure=batch(base), top=batch(roof), sign=batch(marquee);
@@ -34,6 +34,7 @@ export function makeGarage(scene,fixed,walls) {
 		const marks=cracks(part,x,z,w,h,d);
 		parts.push(part,marks);
 		items.push({kind,x,z,box,collider,part,cracks:marks,axis:'x'});
+		broken?.panel(items.at(-1),b.boxes);
 	}
 	for(const side of [-1,1]) {
 		const z=MID+side*3.59;
@@ -64,13 +65,15 @@ export function makeGarage(scene,fixed,walls) {
 	face.rotation.y=-Math.PI/2; face.position.set(-25.43,4.5,MID); marquee.add(face);
 	structure.finish(); top.finish(); sign.finish();
 	const spans=new Spans('Bell Auto Body');
+	spans.items=items;
 	const posts=items.filter(item=>item.kind==='post');
 	// A bumper can touch both doors and the centre bearing in one step.
 	items.sort((a,b)=>Number(b.kind==="post")-Number(a.kind==="post"));
 	for(const door of items.filter(item=>item.kind==='shutter')) {
 		const {x,z}=door;
 		const bearings=posts.filter(post=>post.x===x && Math.abs(post.z-z)<4);
-		spans.add(lintel(scene,x,4.04,z,7.12),bearings,{x,y:4.04,z},z<MID ? .16 : .36,door);
+		const beam=lintel(scene,x,4.04,z,7.12);
+		hang(broken,spans.add(beam,bearings,{x,y:4.04,z},z<MID ? .16 : .36,door),beam,x,4.04,z,7.12);
 	}
 	spans.add(marquee,posts.filter(post=>post.x<-20),{x:-25.3,y:4,z:MID},.56,null,'sign');
 	parts.push(...spans.parts);
@@ -83,6 +86,6 @@ export function makeGarage(scene,fixed,walls) {
 			const hit=strike(items,world,car,v,walls,effects,chaos,'Bell Auto Body',actor);
 			spans.breakSupport(hit,actor);
 		},
-		reset(){restore(items,walls); spans.reset(); roof.visible=true;}
+		reset(){broken?.reset(items); broken?.reset(spans.rows); restore(items,walls); spans.reset(); roof.visible=true;}
 	};
 }
