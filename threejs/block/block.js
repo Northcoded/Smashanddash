@@ -60,14 +60,14 @@ import { TyreMarks } from './tyres.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S } = K;
 const saved = { get town() { try { return localStorage.getItem('town'); } catch { return null; } }, set town(v) { try { localStorage.setItem('town', v); } catch { /* private window */ } } };
-const TOWN = new URLSearchParams(location.search).get('town') ?? saved.town, building = TOWNS[TOWN] ? makeTown(TOWN) : K.building;
+const TOWN = new URLSearchParams(location.search).get('town') ?? saved.town ?? 'sunset', building = TOWNS[TOWN] ? makeTown(TOWN) : K.building;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
 const classic = params.get('mode') === 'classic';
 const $ = (id) => document.getElementById(id);
 
 // ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
-	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x06122e, skyMid: 0x10306a, horizon: 0x2a6aa8, fog: 0x0c213a, fogDensity: .0034, sun: 0x8fc0ff, sunIntensity: 1.5, sunDir: [-16, 26, 14], skyLight: 0x4f9cff, groundLight: 0x1c3a5c, fill: 1.05, env: .55, exposure: 1.38, shafts: .04, night: 1, reflect: .95, rain: true, bloom: .28, wet: 1, cool: [-.012, .008, .03], warm: [.012, .003, -.008], vivid: .5, deep: .04, snap: .65 }],
+	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x0b0d33, skyMid: 0x43206e, horizon: 0xff5c7c, fog: 0x2a1640, fogDensity: .0036, sun: 0x8fc0ff, sunIntensity: 1.5, sunDir: [-16, 26, 14], skyLight: 0x6f8cff, groundLight: 0x3c2a5c, fill: 1.12, env: .55, exposure: 1.38, shafts: .04, night: 1, reflect: .95, rain: true, bloom: .28, wet: 1, cool: [-.012, .008, .03], warm: [.012, .003, -.008], vivid: .5, deep: .04, snap: .65 }],
 	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x1f78dc, skyMid: 0x86c4f2, horizon: 0xdcefff, fog: 0xa9cdec, fogDensity: .0032, sun: 0xfff0d2, sunIntensity: 10.5, sunDir: [21, 19, -13], skyLight: 0x8fc2ff, groundLight: 0xc2a884, fill: 1.6, env: .5, exposure: 1.05, shafts: .3, bloom: .1, reflect: 0, wet: 0, cool: [-.006, .004, .018], warm: [.014, .006, -.012], vivid: .42, deep: .025, snap: .55 }],
 	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x2f6fd0, skyMid: 0xe9b490, horizon: 0xffdca6, fog: 0xc0aeb8, fogDensity: .0034, sun: 0xffc98a, sunIntensity: 10, sunDir: [-20, 13, 20], skyLight: 0x86b2ff, groundLight: 0x8a8078, fill: 1.4, env: .6, exposure: 1.02, shafts: .8, night: .5, bloom: .18, reflect: .5, wet: .55, cool: [-.006, .004, .022], warm: [.018, .006, -.012], vivid: .42, deep: .03, snap: .55 }],
 	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0055, sun: 0xdfe6ea, sunIntensity: 2.6, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.35, env: .65, exposure: 1.05, shafts: 0, night: .3, bloom: .16, reflect: .7, rain: true, wet: .9, cool: [-.008, .004, .02], warm: [.012, .004, -.008], vivid: .4, deep: .035, snap: .6 }],
@@ -178,7 +178,7 @@ for (const s of [-1, 1]) {
 		building(...(s > 0 ? [IN - 15, IN] : [-IN, -IN + 15]), ...Z(OZ + 16.2, OZ + 32), 2, style(), { street: s > 0 ? 'e' : 'w', noEscape: 1 });
 	}
 }
-if (TOWN === 'sunset') for (const s of [-1, 1]) for (let z = -39; z <= 39; z += 13) { palm(s * (AX + H + 1.1), z); palm(s * (AX - H - 1.1), z + 6.5); }
+if (TOWN === 'sunset') for (const s of [-1, 1]) for (let z = -39; z <= 39; z += 13) { for (const [x, q] of [[s * (AX + H + 1.1), z], [s * (AX - H - 1.1), z + 6.5]]) { palm(x, q); fixed(x, 1.5, q, .34, 3, .34); } }
 const near = K.boxes.slice();
 for (const s of [-1, 1]) for (const t of [-1, 1]) {
 	const put4 = (x0, x1, z0, z1, f, side) => building(...(s > 0 ? [x0, x1] : [-x1, -x0]), ...(t > 0 ? [z0, z1] : [-z1, -z0]), f, style(), { street: side, plain: true });
@@ -733,7 +733,7 @@ function busted(reason) {
 		fade.hold=3.7;
 	}, 'BUSTED');
 }
-function cutTo(title, sub, fn) { $('damageReport').textContent=''; if (fade) return; fade = { t: 0, fn, done: false }; $('cardA').textContent = title; $('cardB').textContent = sub; $('fade').className = 'on'; }
+function cutTo(title, sub, fn) { $('damageReport').textContent=''; if (fade) return; fade = { t: 0, fn, done: false }; $('cardA').textContent = title; $('cardB').textContent = sub; $('fade').className = title === 'BUSTED' ? 'on bust' : 'on'; }
 
 addEventListener('keydown', (e) => {
 	unlockAudio();

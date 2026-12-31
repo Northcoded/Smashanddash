@@ -2,10 +2,13 @@
 // ?town=sunset, ?town=hard or ?town=neon
 import * as THREE from 'three';
 import * as K from './kit.js';
+import { shared } from '../materials.js';
 
 const { R, pick, box, inst, unit, pane, mat, darkM, metalM, wallMat, glassM, cv } = K;
 const rng = (a, b) => a + R() * (b - a);
-const glow = (hex, k = 2.4) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) });
+// Lit things pale into the daylight: `day` is what's left of them at noon
+const lit = (m, day) => { m.onBeforeCompile = (h) => { h.uniforms.uNight = shared.uNight; h.fragmentShader = 'uniform float uNight;\n' + h.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight*=mix(${day.toFixed(2)},1.,smoothstep(0.,.8,uNight));\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'lit' + day; return m; };
+const glow = (hex, k = 2.4) => lit(new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) }), .32);
 const NEON = { pink: glow(0xff2f7d, 2.6), cyan: glow(0x25d5ff, 2.2), amber: glow(0xff9a2e, 2.4), violet: glow(0x8a4dff, 2.6), mint: glow(0x2dffb0, 1.8), red: glow(0xff3324, 2.6), white: glow(0xffe2b8, 1.6) };
 const RGB = { pink: 0xff4f9a, cyan: 0x4fd6ff, amber: 0xffa44a, violet: 0x9a6bff, mint: 0x5cffc0, red: 0xff5a40, white: 0xffd9a0 };
 
@@ -17,13 +20,13 @@ const rooms = (tints) => tints.map((t, i) => {
 		if (i % 3 === 0) { g.fillStyle = t[3]; for (let x = 0; x < 5; x++) { g.fillRect(x * 9, 0, 7, h); g.fillRect(w - 8 - x * 9, 0, 7, h); } }
 		if (i % 3 === 1) { g.fillStyle = 'rgba(30,20,16,.35)'; for (let y = 0; y < h * .6; y += 9) g.fillRect(0, y, w, 4); }
 	});
-	return new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.15, 1.15, 1.15) });
+	return lit(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.15, 1.15, 1.15) }), .22);
 });
 const HOME = rooms([['#ffe2a6', '#e8a04e', '#7a3c1c', '#c98a52'], ['#ffd08a', '#d98238', '#62301a', '#b0603c'], ['#fff0cc', '#e6bd7c', '#80552e', '#d8b080'], ['#ffc27a', '#b9602f', '#4a2416', '#8e4030'], ['#bfe6ff', '#4b86b8', '#1c2f4e', '#5f88a8']]);
 const OFFICE = rooms([['#eafff6', '#9fd8c4', '#38605a', '#8fb8ac'], ['#f2f6ff', '#a6bede', '#3a4c6e', '#94a8c8'], ['#fff3d6', '#e6c184', '#7a5a34', '#caa878'], ['#e4fff0', '#86c9a4', '#2c5644', '#7fb096']]);
 const night = mat(0x10141c, null, {}), dimGlass = new THREE.MeshStandardMaterial({ color: 0x0c1420, roughness: .12, metalness: .6, envMapIntensity: 1.6 });
 // Tall signs that stand out from the wall, lettered down their length
-const blades = ['MOTEL', 'VIDEO', 'BAR', 'PIZZA', 'HOTEL', 'CLUB', 'LIQUOR', 'DINER'].map((word, i) => { const c = Object.keys(RGB)[i % 6], hex = '#' + RGB[c].toString(16).padStart(6, '0'); return { c, n: word.length, m: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.7, 1.7), map: cv(128, 96 * word.length + 48, (g, w, h) => { g.fillStyle = '#0d0b14'; g.fillRect(0, 0, w, h); g.strokeStyle = hex; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff'; g.shadowColor = hex; g.shadowBlur = 22; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 86px Arial Narrow, Arial'; for (let k = 0; k < word.length; k++) { g.fillStyle = hex; g.fillText(word[k], w / 2, 72 + k * 96); g.fillStyle = 'rgba(255,255,255,.65)'; g.fillText(word[k], w / 2, 72 + k * 96); } }) }) }; });
+const blades = ['MOTEL', 'VIDEO', 'BAR', 'PIZZA', 'HOTEL', 'CLUB', 'LIQUOR', 'DINER'].map((word, i) => { const c = Object.keys(RGB)[i % 6], hex = '#' + RGB[c].toString(16).padStart(6, '0'); return { c, n: word.length, m: lit(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.7, 1.7), map: cv(128, 96 * word.length + 48, (g, w, h) => { g.fillStyle = '#0d0b14'; g.fillRect(0, 0, w, h); g.strokeStyle = hex; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff'; g.shadowColor = hex; g.shadowBlur = 22; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 86px Arial Narrow, Arial'; for (let k = 0; k < word.length; k++) { g.fillStyle = hex; g.fillText(word[k], w / 2, 72 + k * 96); g.fillStyle = 'rgba(255,255,255,.65)'; g.fillText(word[k], w / 2, 72 + k * 96); } }) }), .5) }; });
 
 // The walk round the outside: calls each(face) with the tools to put things on it
 function faces([x0, x1, z0, z1], street, each) {
@@ -115,6 +118,31 @@ function neon(x0, x1, z0, z1, floors, o) {
 	return h;
 }
 
+// The skyline: pale beachfront blocks, a slab for every floor, stepping in near the top, with a crown of light
+const white = mat(0xb9b2c4), core = new THREE.MeshStandardMaterial({ color: 0x141a30, roughness: .25, metalness: .5 });
+function highrise(x0, x1, z0, z1, floors) {
+	const f = Math.round(floors * .62), H = 3.5, h = f * H, c = pick(['pink', 'cyan', 'violet', 'pink', 'amber']), from = Math.floor(f * .72); solid(x0, x1, z0, z1, h);
+	for (const [a, b, inset] of [[0, from, 0], [from, f, 3]]) {
+		const X0 = x0 + inset, X1 = x1 - inset, Z0 = z0 + inset, Z1 = z1 - inset, w = X1 - X0, d = Z1 - Z0, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2, tall = (b - a) * H;
+		inst('core', unit, core, cx, a * H + tall / 2, cz, 0, w - 1.6, tall, d - 1.6);
+		for (let k = a + 1; k <= b; k++) inst('slab', unit, white, cx, k * H, cz, 0, w, .42, d);
+		for (const s of [-1, 1]) for (const e of [-1, 1]) inst('slab', unit, white, cx + s * (w / 2 - .5), a * H + tall / 2, cz + e * (d / 2 - .5), 0, 1, tall, 1);
+		faces([X0 + .75, X1 - .75, Z0 + .75, Z1 - .75], '', (F) => { const n = Math.floor(F.len / 3.4), s = F.len / n; for (let k = a; k < b; k++) for (let i = 0; i < n; i++) if (R() < .42) F.card(pick(R() < .85 ? HOME : OFFICE), -F.len / 2 + (i + .5) * s, k * H + 1.85, .06, s - .5, 2.3); });
+		faces([X0, X1, Z0, Z1], '', (F) => F.bit(NEON[c], 0, b * H + .1, .06, F.len, .28, .12));
+	}
+	inst('slab', unit, white, (x0 + x1) / 2, h + 3, (z0 + z1) / 2, 0, 1.2, 6, (z1 - z0) * .4); inst('u' + NEON[c].uuid, unit, NEON[c], (x0 + x1) / 2, h + 6.1, (z0 + z1) / 2, 0, 1.3, .3, (z1 - z0) * .4 + .1);
+	return h;
+}
+
+// What the shops you can rob wear, so they belong to the same street. Everything hangs on `on`, which lifts away with the roof.
+// Drawn facing +Z: w wide, its face at z, h to the top of the wall
+export function dress(on, w, h, z, a = 'pink', b = 'cyan') {
+	const add = (m, sx, sy, sz, x, y, zz) => { const o = new THREE.Mesh(unit, m); o.scale.set(sx, sy, sz); o.position.set(x, y, zz); on.add(o); };
+	add(NEON[a], w + .1, .09, .09, 0, h + .12, z + .08); add(NEON[b], w + .1, .07, .07, 0, h - 1.75, z + .1);
+	for (const s of [-1, 1]) { add(cream, 1.5, 3, .5, s * (w / 2 - .7), h + .2, z - .1); add(cream, .8, 4.6, .6, s * (w / 2 - .7), h + .6, z - .05); add(NEON[a], .08, 4.4, .08, s * (w / 2 - .7), h + .6, z + .3); }
+}
+const cream = new THREE.MeshStandardMaterial({ color: 0xe9dccb, roughness: .7 });
+
 // Palms along the kerb, for the coast
 const palmG = Array.from({ length: 13 }, (_, i) => {
 	const long = i % 3 ? 3 : 2.3, g = new THREE.PlaneGeometry(1, 1, 2, 7), p = g.attributes.position, up = i % 3 ? .75 : 1.5;
@@ -126,4 +154,4 @@ export function palm(x, z) { const h = rng(6.2, 8.4), lean = rng(-.25, .25); for
 const trunkG = new THREE.CylinderGeometry(.13, .15, 1, 9);
 
 export const TOWNS = { sunset, hard, neon };
-export function makeTown(which) { const f = TOWNS[which]; return (x0, x1, z0, z1, floors, style, o = {}) => floors > 8 || o.plain && which !== 'hard' && Math.abs((x0 + x1) / 2) > 110 ? K.building(x0, x1, z0, z1, floors, style, o) : f(x0, x1, z0, z1, floors, o); }
+export function makeTown(which) { const f = TOWNS[which]; return (x0, x1, z0, z1, floors, style, o = {}) => floors > 8 && which === 'sunset' ? highrise(x0, x1, z0, z1, floors) : floors > 8 || o.plain && which !== 'hard' && Math.abs((x0 + x1) / 2) > 110 ? K.building(x0, x1, z0, z1, floors, style, o) : f(x0, x1, z0, z1, floors, o); }

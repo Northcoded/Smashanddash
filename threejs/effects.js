@@ -87,7 +87,9 @@ export class Effects {
 		const ball = new THREE.IcosahedronGeometry(1, 3);
 		this.puffs = this._pool(ball, softSmoke(), PUFFS);
 		this.fire = this._pool(ball, flame(), FLAMES);
-		this.chips = this._pool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8 }), CHIPS, true);
+		// Splinters and shards: thin, pointed, and no two sides alike. Never cubes
+		const shard = new THREE.CylinderGeometry(.15, .75, .16, 3, 1).scale(.8, 1, 1.35); { const p = shard.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + p.getZ(i) * .35); } const chip = shard.toNonIndexed(); chip.computeVertexNormals();
+		this.chips = this._pool(chip, new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.35, envMapIntensity: 1.6 }), CHIPS, true);
 		this.puffs.fade = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS), 1);
 		this.puffs.mesh.geometry = ball.clone();
 		this.puffs.mesh.geometry.setAttribute('fade', this.puffs.fade);

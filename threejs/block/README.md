@@ -119,7 +119,7 @@ Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Wal
 
 ## Towns
 
-`town.js` has three directions for the buildings, being chosen between: `?town=sunset`, `?town=hard`, `?town=neon`. B swaps to the next one. Without either you get the old brick ones.
+`town.js` makes the buildings. Sunset Strip is the town; `highrise` is its skyline and `dress` is what the shops you can rob wear. Two others are kept for later: `?town=hard`, `?town=neon`. B swaps between them. Lit things use `lit()`, which pales them by day.
 
 ## Blood
 

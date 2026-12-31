@@ -3,6 +3,7 @@ import {batch} from './store.js';
 import {jobs} from './spree.js';
 import {strike,cracks} from './breach.js';
 import {restore} from './destruction.js';
+import {dress} from './town.js';
 
 const clear=new THREE.MeshStandardMaterial({color:0x4d767e,metalness:.3,roughness:.09,transparent:true,opacity:.34,depthWrite:false,envMapIntensity:1.6});
 
@@ -35,6 +36,8 @@ export function premises(scene,fixed,near,broken) {
 			// The drawing's in the building's own space. The pieces are in the world's
 			broken?.panel(fragile.at(-1),[...bits.boxes,...panes],(x,z)=>site.at(x,-z),!!site.dx);
 		}
+		// The shop's own colour, washed out by twenty summers
+		const wash=new THREE.Color(site.color).lerp(new THREE.Color(0xffe6d2),.5).getHex();
 		const gold=0xecc47c,ink=0x1c2530;
 		const tile=site.id==='bank'?0xc9bb9f:site.id==='liquor'?0x9d7653:0x779c97;
 		room.box(0,.16,-8,16.6,.04,16,tile);
@@ -49,9 +52,9 @@ export function premises(scene,fixed,near,broken) {
 			room.box(7.9*s,2.8,-8,.12,.08,15,gold);
 			for(let i=0;i<5;i++) room.box(7.9*s,1.8,-1.5-i*3,.13,2,.12,gold);
 		}
-		solid(0,15.7,16.5,.4,4.6,site.color);
+		solid(0,15.7,16.5,.4,4.6,wash);
 		for(const s of [-1,1]) {
-			solid(8.15*s,8,.3,15.9,4.6,site.color);
+			solid(8.15*s,8,.3,15.9,4.6,wash);
 			breakable('window',s*5.4,.22,5.4,.4,3.1,(b,pane)=>{
 				b.box(s*5.4,.48,-.22,5.4,.66,.4,ink);
 				b.box(s*5.4,.85,-.2,5.4,.09,.46,gold);
@@ -95,10 +98,11 @@ export function premises(scene,fixed,near,broken) {
 		const vault=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.22,24),new THREE.MeshStandardMaterial({color:gold}));
 		vault.rotation.x=Math.PI/2;vault.position.set(0,1.7,-13.2);root.add(vault);
 		room.box(0,1.7,-13,1.4,.15,.2,ink);
-		shell.box(0,4.85,-8,16.7,.4,16.4,site.color);
+		shell.box(0,4.85,-8,16.7,.4,16.4,0x4a4458);
 		shell.box(0,3.97,.28,16.6,1.7,.8,site.color);
 		shell.box(0,3.14,.7,16.6,.09,.12,gold);
 		room.finish();shell.finish();
+		dress(roof,16.6,5,.72,site.id==='liquor'?'amber':site.id==='bank'?'mint':'cyan','pink');
 		const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;
 		const ctx=canvas.getContext('2d');
 		ctx.fillStyle='#ffecbb';ctx.textAlign='center';ctx.font='900 104px Georgia';ctx.fillText(site.name,512,100,980);

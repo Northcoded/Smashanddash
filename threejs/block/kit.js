@@ -119,7 +119,7 @@ const kit3=(n,tint,x,y,z,ry,sx=1,sy=1,sz=1)=>{for(const m of part[n]??(console.w
 const WM={};const wallMat=(k,tint,gain)=>WM[k+tint+gain]??=(()=>{const m=real(new THREE.MeshStandardMaterial({color:new THREE.Color(tint).multiplyScalar(gain),map:TX[k+'d']}),k,1.7);m.onBeforeCompile=h=>{Object.assign(h.uniforms,shared);h.vertexShader='varying vec3 vW;\n'+h.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvW=(modelMatrix*wq).xyz;');h.fragmentShader='varying vec3 vW;uniform float uTime;uniform float uNight;uniform float uWet;'+NOISE+TOGETHER+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float al=vW.x+vW.z;float big=n2(vec2(al*.16,vW.y*.2)),mid=n2(vec2(al*.8,vW.y*.55)),run=n2(vec2(al*3.1,vW.y*.13))*.6+n2(vec2(al*8.,vW.y*.22))*.4;
  diffuseColor.rgb*=mix(.82,1.16,big)*mix(.9,1.08,mid);diffuseColor.rgb*=mix(1.,mix(.55,1.05,smoothstep(.3,.62,run)),.45);
- diffuseColor.rgb*=mix(.7,1.,smoothstep(.0,1.8,vW.y+mid*1.1));
+ diffuseColor.rgb*=mix(.7,1.,smoothstep(.0,1.8,vW.y+mid*1.1));${k==='stucco'?'diffuseColor.rgb*=mix(2.1,1.,uNight);':''}
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),mix(.0,.0,uNight));
  totalEmissiveRadiance+=(diffuseColor.rgb*.95+.008)*spill(vW)*2.3+diffuseColor.rgb*uNight*vec3(.062,.066,.098);`).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+'roughnessFactor*=mix(1.,mix(.95,.5,smoothstep(.35,.6,n2(vec2(vW.x+vW.z,vW.y*.35)*.9))),uWet);').replace('#include <fog_fragment>',HAZE('vW'));if(/^b[1-6]$/.test(k)) masonry(h);
  };m.customProgramCacheKey=()=> 'facade-'+k;return m})();

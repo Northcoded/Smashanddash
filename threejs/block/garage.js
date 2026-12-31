@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batch, hang, lintel } from './store.js';
 import { cv } from './kit.js';
+import { dress } from './town.js';
 import { MID } from './layout.js';
 import { strike, cracks } from './breach.js';
 import { restore } from './destruction.js';
@@ -15,7 +16,7 @@ export function makeGarage(scene,fixed,walls,broken) {
 		const box=new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),new THREE.Vector3(x+w/2,h+.15,z+d/2));
 		const collider=fixed(x,.15+h/2,z,w,h,d);
 		walls.push(box);
-		if(kind==='wall') { structure.box(x,.15+h/2,z,w,h,d,0x834938); return; }
+		if(kind==='wall') { structure.box(x,.15+h/2,z,w,h,d,0x8cc4bd); return; }
 		const part=new THREE.Group(), b=batch(part);
 		scene.add(part);
 		if(kind==='shutter') {
@@ -63,6 +64,7 @@ export function makeGarage(scene,fixed,walls,broken) {
 	});
 	const face=new THREE.Mesh(new THREE.PlaneGeometry(14.9,1.45),new THREE.MeshBasicMaterial({map:texture}));
 	face.rotation.y=-Math.PI/2; face.position.set(-25.43,4.5,MID); marquee.add(face);
+	const front=new THREE.Group(); front.position.set(-25.42,0,MID); front.rotation.y=-Math.PI/2; marquee.add(front); dress(front,14.95,5.25,.04,'cyan','amber');
 	structure.finish(); top.finish(); sign.finish();
 	const spans=new Spans('Bell Auto Body');
 	spans.items=items;

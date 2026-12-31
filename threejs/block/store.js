@@ -7,16 +7,17 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cv, pbr } from './kit.js';
 import { FRONT, MID, fixtures, spots } from './layout.js';
+import { dress } from './town.js';
 
 export function lintel(parent,x,y,z,depth) {
 	const part=new THREE.Group(), bricks=batch(part);
 	parent.add(part);
-	bricks.box(x,y,z,.37,.79,depth,0x58423a);
+	bricks.box(x,y,z,.37,.79,depth,0xa8877c);
 	for(let row=0;row<3;row++) {
 		const count=Math.ceil(depth/.65)+row%2;
 		for(let i=0;i<count;i++) {
 			bricks.box(x,y+(row-1)*.27,z-depth/2+(i+.5)*depth/count,
-				.45,.245,depth/count-.027,[0xb35940,0x994737,0xb9694a][(i+row)%3]);
+				.45,.245,depth/count-.027,[0xe8bfae,0xdcae9e,0xf0cbb8][(i+row)%3]);
 		}
 	}
 	bricks.finish();
@@ -129,13 +130,13 @@ export function makeStore(scene, fixed, lights, broken) {
 		}
 		if (kind==='brick' || kind==='shutter') {
 			const panel=batch(part);
-			panel.box(x,.15+h/2,z,w,h,d,kind==='brick'?0x89614d:steel);
+			panel.box(x,.15+h/2,z,w,h,d,kind==='brick'?0xb8978a:steel);
 			for(let i=0;i<12;i++) {
 				const y=.31+i*.31;
 				if(kind==='brick') {
 					const n=i%2?6:7;
 					for(let j=0;j<n;j++) panel.box(x,y,z-d/2+(j+.5)*d/n,w+.04,.28,d/n-.03,
-						[0xb7593a,0x994737,0xbd6945][(j+2*i)%3]);
+						[0xe8bfae,0xdcae9e,0xf0cbb8][(j+2*i)%3]);
 				} else panel.box(x,y,z,w+.04,.065,d,i<2?0xffbc33:trim);
 			}
 			panel.finish();
@@ -172,7 +173,7 @@ export function makeStore(scene, fixed, lights, broken) {
 			if (rows === 5) stock.box(x, h + .12, z, w, .17, d, cream);
 			if (stock !== indoor) { stock.finish(); broken?.panel(fragile.at(-1),stock.boxes); }
 		} else {
-			indoor.box(x, h / 2 + .15, z, w, h, d, kind === 'side' ? 0x8f6752 : 0x6a4b3f);
+			indoor.box(x, h / 2 + .15, z, w, h, d, kind === 'side' ? 0xe2b9a8 : 0xc79f90);
 		}
 	}
 	// A narrow bollard line keeps cars on the pavement without blocking runners.
@@ -183,7 +184,7 @@ export function makeStore(scene, fixed, lights, broken) {
 		indoor.box(25, 1.1, z, .24, .16, .24, cream);
 		lights.push({ x: FRONT + 1, z: MID + side * 3.7, r: 8, power: .9, color: side === -1 ? 0xff8347 : 0xffbc60 });
 	}
-	const roof = new THREE.Mesh(new THREE.BoxGeometry(21.9, .27, 15.3), pbr('roof', 0x9d9086, 1.1));
+	const roof = new THREE.Mesh(new THREE.BoxGeometry(21.9, .27, 15.3), pbr('roof', 0x6a647c, .9));
 	const uv = roof.geometry.attributes.uv;
 	for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 5);
 	roof.position.set(13.95, 4.91, MID); roof.castShadow = roof.receiveShadow = true; shell.add(roof);
@@ -196,6 +197,7 @@ export function makeStore(scene, fixed, lights, broken) {
 	outside.box(24.88, 4.39, MID, .55, 2.04, 15.35, trim);
 	outside.box(25.1, 3.4, MID, 1.72, .14, 15.32, red);
 	outside.box(25.25, 3.31, MID, 1.22, .055, 15.32, cream);
+	const front = new THREE.Group(); front.position.set(25.17, 0, MID); front.rotation.y = Math.PI / 2; shell.add(front); dress(front, 15.35, 5.45, .06, 'pink', 'cyan');
 	const back = plane(room, 4.18, 4.85, cv(1024, 512, stock), 12.02, 2.59, MID, true);
 	for (const s of [-1, 1]) {
 		indoor.box(14, 4.55, MID + s * 5, 4, .16, .12, trim);
