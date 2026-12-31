@@ -77,7 +77,7 @@ export function detachableParts(scene, world) {
 			.setRotation(mesh.quaternion).setLinvel(velocity.x * .6, 3, velocity.z * .6)
 			.setAngvel({ x: 3 * side, y: impact.at.x * 6, z: 2 }).setCcdEnabled(true));
 		// Door origins sit on the hinge. Offset the collider to the panel centre.
-		const shape = door ? RAPIER.ColliderDesc.cuboid(.045,.245,.46).setTranslation(0,0,-.46)
+		const shape = door ? RAPIER.ColliderDesc.cuboid(.045,.245,mesh.userData.half??.46).setTranslation(0,0,-(mesh.userData.half??.46))
 			: RAPIER.ColliderDesc.cuboid(.92,.075,.1);
 		world.createCollider(shape.setMass(door ? 22 : 12).setRestitution(.35)
 			.setCollisionGroups(interactionGroups(GROUP.DEBRIS, GROUP.WORLD | GROUP.DEBRIS)), body);

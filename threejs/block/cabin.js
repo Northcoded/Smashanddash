@@ -3,11 +3,11 @@ import { Cabin } from './chaos.js';
 
 // Hinged outer skins over the existing dentable shell. All motion is local
 // to the model so even a fully open door cannot snag a steering collider.
-export function rig(g, mesh, paint, trim, wheels) {
+export function rig(g, mesh, paint, trim, wheels, made) {
 	const data = g.userData, { from, place } = mesh.geometry.userData;
 	const P = mesh.geometry.attributes.position, rest = P.array.slice();
 	const cabin = data.cabin = new Cabin(place.length);
-	const doors = data.doors = place.map(([x,,z], i) => {
+	const doors = data.doors = made ?? place.map(([x,,z], i) => {
 		const hinge = new THREE.Group();
 		hinge.position.set(Math.sign(x)*.916, .69, z + (i < 2 ? .94 : .86));
 		// The paint goes by where things are on the car, so the panel has to know. Otherwise it's painted like the inside

@@ -45,6 +45,8 @@ import { SoundKit } from './sound-kit.js';
 import { Springs } from './springs.js';
 import { bend, Route, soon } from './route.js';
 import { makeCargo } from './cargo.js';
+import { makeTown, palm, TOWNS } from './town.js';
+import { getaway, loadGetaway } from './getaway.js';
 import { HAULS } from './haul.js';
 import { Voices } from './voices.js';
 import { Banter, whereabouts, side } from './banter.js';
@@ -56,7 +58,9 @@ import { Rain } from './rain.js';
 import { wetRoad } from './wetroad.js';
 import { TyreMarks } from './tyres.js';
 
-const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S, building } = K;
+const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S } = K;
+const saved = { get town() { try { return localStorage.getItem('town'); } catch { return null; } }, set town(v) { try { localStorage.setItem('town', v); } catch { /* private window */ } } };
+const TOWN = new URLSearchParams(location.search).get('town') ?? saved.town, building = TOWNS[TOWN] ? makeTown(TOWN) : K.building;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
 const classic = params.get('mode') === 'classic';
 const $ = (id) => document.getElementById(id);
@@ -174,6 +178,7 @@ for (const s of [-1, 1]) {
 		building(...(s > 0 ? [IN - 15, IN] : [-IN, -IN + 15]), ...Z(OZ + 16.2, OZ + 32), 2, style(), { street: s > 0 ? 'e' : 'w', noEscape: 1 });
 	}
 }
+if (TOWN === 'sunset') for (const s of [-1, 1]) for (let z = -39; z <= 39; z += 13) { palm(s * (AX + H + 1.1), z); palm(s * (AX - H - 1.1), z + 6.5); }
 const near = K.boxes.slice();
 for (const s of [-1, 1]) for (const t of [-1, 1]) {
 	const put4 = (x0, x1, z0, z1, f, side) => building(...(s > 0 ? [x0, x1] : [-x1, -x0]), ...(t > 0 ? [z0, z1] : [-z1, -z0]), f, style(), { street: side, plain: true });
@@ -415,21 +420,22 @@ for (const c of fleetList) {
 	c.col = world.createCollider(RAPIER.ColliderDesc.cuboid(.88, HY - .02, kinds[c.kind].L / 2 - .04).setMass(900).setFriction(.55).setRestitution(.12).setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS)), c.body);
 }
 
+const parts = await loadGetaway();
 // The getaway car and the cruisers share the game's driving model, with new bodies on top
 function makeCar(kind, color, opts) {
-	const c = new Car(scene, world, { x: 0, y: 1, z: 0 }, new THREE.Group(), opts), g = car80(kind, color, { number: opts?.number, crew: opts?.police ? [{ top: 0x1c2740, cap: 0x18213a }, { top: 0x1c2740, cap: 0x18213a }] : [{ top: 0x2a2a2e, mask: 0x151517 }, { top: 0x7a2a22, mask: 0x8f2f28 }, { top: 0x33503f, mask: 0x2f5a44 }, { top: 0x3a3f58, mask: 0xc9a03a }] });
+	const c = new Car(scene, world, { x: 0, y: 1, z: 0 }, new THREE.Group(), opts), crew = opts?.police ? [{ top: 0x1c2740, cap: 0x18213a }, { top: 0x1c2740, cap: 0x18213a }] : [{ top: 0x2a2a2e, mask: 0x151517 }, { top: 0x7a2a22, mask: 0x8f2f28 }, { top: 0x33503f, mask: 0x2f5a44 }, { top: 0x3a3f58, mask: 0xc9a03a }], g = kind === 'getaway' ? getaway(parts, crew) : car80(kind, color, { number: opts?.number, crew });
 	g.scale.setScalar(1 / 1.5); g.position.y = -.02 / 1.5;
 	c.model.add(g); c.body80 = g; c.wheels = g.userData.wheels; c.kind = kind;
 	c.collider.setHalfExtents({ x: .88, y: .3, z: kinds[kind].L / 2 - .06 });
 	const mats = materials(kind);
-	g.children.filter((m) => m.isMesh && (m.material === mats.glass || m.material.color?.equals(new THREE.Color(color)))).forEach((m) => addXray(m, opts?.police ? 0x3f7bff : 0xff5a3c));
+	g.children.filter((m) => m.isMesh && (m.material === mats.glass || m.userData.outline || m.material.color?.equals(new THREE.Color(color)))).forEach((m) => addXray(m, opts?.police ? 0x3f7bff : 0xff5a3c));
 	g.traverse((m) => { if (m.isMesh && !m.userData.xray) m.renderOrder = 2; });   // all of it draws after its outline
 	c.lean.children.filter((m) => m.geometry?.type === 'BoxGeometry' && m.material === c.tailMat).forEach((m) => { m.visible = false; });
 	c.bar?.forEach((b) => { b.bulb.scale.set(1, .6, .8); b.bulb.position.set(b.side * .34, kinds[kind].H - .14, .32); b.halo.position.copy(b.bulb.position).setY(b.bulb.position.y + .1); });
 	c.springs = new Springs();
 	return c;
 }
-const car = makeCar('coupe', 0xb8240e, { tune: { slide: true } });
+const car = makeCar('getaway', 0xb8240e, { tune: { slide: true } });
 const cops = [0, 1].map((i) => ({ car: makeCar('cruiser', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
 const wreckage = detachableParts(scene, world), groundShadows = contactShadows(scene);
 const guidance = new Guidance();
@@ -739,6 +745,8 @@ addEventListener('keydown', (e) => {
 	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; if (!e.repeat) input.last = KEYS[e.code]; e.preventDefault(); }
 	if (e.repeat || fade) return;
+	// B: try the next town on. The buildings are made while loading, so it starts again
+	if (e.code === 'KeyB') { const l = ['old', ...Object.keys(TOWNS)]; saved.town = l[(Math.max(0, l.indexOf(TOWN)) + 1) % l.length]; location.reload(); return; }
 	if (auditions && e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
 		const actor = people.crew[Number(e.code.at(-1)) - 1];
 		voices.say(actor.out ? actor : { ...driver, kind: 'crew', seat: actor.seat, voice: actor.voice }, 'audition');
@@ -1260,6 +1268,7 @@ function direct(dt) {
 let astray = 0, nearest = 1e9;
 // ---- Showing the way
 const satnav = new Route(), SIGNS = { ahead: 'M12 2 21 21 12 16.5 3 21Z', right: 'M4 22V12.5C4 8.4 7.4 6 11 6h3V1.6L22.6 8.6 14 15.6V11h-2.6C9.6 11 9 11.8 9 13.2V22Z', around: 'M19 22V9.5C19 5 16 2.4 12 2.4S5 5 5 9.5V13H1.4L7.6 21l6.2-8H9.8V9.6c0-1.8.7-2.6 2.2-2.6s2.2.8 2.2 2.6V22Z' }; SIGNS.left = SIGNS.right;
+voices.wayIs = () => leg.turn;   // so nobody shouts "left" at a right turn
 let leg = { turn: null, distance: 0 }, shown = null, guided = 0;
 // Arrows on the road, running round the corner you want
 const roadArrows = new THREE.InstancedMesh(new THREE.ShapeGeometry(new THREE.Shape([[0, 1], [1.05, -.25], [1.05, -.95], [0, .25], [-1.05, -.95], [-1.05, -.25]].map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }), 9);

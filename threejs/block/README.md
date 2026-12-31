@@ -113,6 +113,14 @@ Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Wal
 
 `blast.js` works every flame, spark and puff out from how long ago it started, on the graphics card. Nothing is stepped, so a replay only sets `blast.now`. Smoke waits its turn, so the whole column is laid down at the moment of the bang.
 
+## The getaway car
+
+`assets/getaway.glb` is one detailed model already cut into what can come off it: hood, trunk lid, roof, doors, rear quarter windows, bumpers and wheels. `getaway.js` bolts those into the same sockets the built cars have, so damage, replays and the crew treat it the same. Lamps, rain and blood are painted on by where a point sits on the car.
+
+## Towns
+
+`town.js` has three directions for the buildings, being chosen between: `?town=sunset`, `?town=hard`, `?town=neon`. B swaps to the next one. Without either you get the old brick ones.
+
 ## Blood
 
 `wounds.js` decides how bad it is from how hard they were hit: a trip is a few drops, a car at speed is a burst, a pool and, some of the time, a fountain. `blood.js` does the rest.

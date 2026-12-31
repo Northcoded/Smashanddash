@@ -87,7 +87,7 @@ export class Voices {
 	}
 	// A line for the occasion, not one of the last few heard
 	_line(p, what) {
-		const all = this.who[this.voiceOf(p).name].clips, kind = this.mode === 'clean' && all.some((c) => c.k === `clean-${what}`) ? `clean-${what}` : what, l = all.filter((c) => c.k === kind), name = (c) => written(c, 0, true);
+		const all = this.who[this.voiceOf(p).name].clips, kind = this.mode === 'clean' && all.some((c) => c.k === `clean-${what}`) ? `clean-${what}` : what, l = all.filter((c) => c.k === kind && !(what === 'nav-lost' && this.wayIs?.() !== 'left' && /^left/i.test(written(c, 0, true)))), name = (c) => written(c, 0, true);
 		const heard = this.last[what] ??= [], fresh = l.filter((c) => !heard.includes(name(c))), ago = (q) => this.saidAt?.get(q) ?? -1e9, c = this.saidAt && l.length ? pick((fresh.length ? fresh : l).slice().sort((a, b) => ago(a) - ago(b)).filter((q, i, all) => ago(q) === ago(all[0]))) : pick(fresh.length ? fresh : l); if (c) { (this.saidAt ??= new Map()).set(c, this.clock ?? 0); heard.push(name(c)); if (heard.length > 4) heard.shift(); } return c;
 	}
 	// Where their voice comes from

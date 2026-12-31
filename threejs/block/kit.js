@@ -236,4 +236,4 @@ export function flush(cut){
   stage.add(k);if(name.startsWith('pan')&&m.side===THREE.FrontSide)(pans[geo.uuid+key.split('@')[1]]??={geo,l:[]}).l.push(k);if(cut)cutaway(m);if(cut&&flat)cutDone.add(m0);delete bag[key]}
  for(const{geo,l}of Object.values(pans)){const q=new THREE.InstancedMesh(geo,sketchI,l.reduce((a,k)=>a+k.count,0));let i=0;for(const k of l){q.instanceMatrix.array.set(k.instanceMatrix.array,i*16);i+=k.count}q.computeBoundingSphere();sketch(q)}}
 export function cull(at){for(const[m,far]of details){const c=m.boundingSphere;m.visible=Math.hypot(c.center.x-at.x,c.center.z-at.z)<far+c.radius}}
-export {R,pick,boxes,trunks,lights,signs,awnings,put,box,wall,inst,unit,pane,mat,darkM,metalM,fabric,S,building,ground,wallMat,decalM,cv,tags,uvFix,pbr};
+export {glassM,R,pick,boxes,trunks,lights,signs,awnings,put,box,wall,inst,unit,pane,mat,darkM,metalM,fabric,S,building,ground,wallMat,decalM,cv,tags,uvFix,pbr};

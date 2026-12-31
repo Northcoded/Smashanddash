@@ -8,6 +8,7 @@ const KINDS={
  sedan:{L:4.95,hood:.92,base:[.85,-1.45],roof:[.12,-.98],H:1.43,deck:.97,top:.70},
  coupe:{L:4.85,hood:.86,base:[.62,-1.62],roof:[-.18,-.92],H:1.30,deck:.93,top:.66},
  wagon:{L:5.05,hood:.92,base:[.85,-2.36],roof:[.12,-2.12],H:1.46,deck:.97,top:.72},
+ getaway:{L:4.85,hood:.95,base:[.70,-1.32],roof:[-.1,-.9],H:1.36,deck:.93,top:.66},
  cruiser:{L:5.15,hood:.94,base:[.85,-1.45],roof:[.10,-.98],H:1.46,deck:.99,top:.71},
 };
 const clean=g=>{const n=g.index?g.toNonIndexed():g;for(const k of Object.keys(n.attributes))if(!['position','normal','uv'].includes(k))n.deleteAttribute(k);if(!n.attributes.uv)n.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(n.attributes.position.count*2),2));return n};
@@ -84,7 +85,7 @@ const cache={},shared={};
 function decal(text,w,h,fg,bg){const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);const g=c.getContext('2d');if(bg){g.fillStyle=bg;g.fillRect(0,0,512,c.height)}g.fillStyle=fg;g.font=`900 ${c.height*.86}px Arial Black, Arial, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,c.height*.54,490);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.4,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}))}
 
 // Paint that has lived: shut lines between the panels, dust along the sills, road dirt behind the wheels, faded roof.
-const LINES={sedan:[1.0,-.28,-1.2],coupe:[.95,-.72,-1.3],wagon:[1.0,-.28,-1.2],cruiser:[1.0,-.28,-1.2]};
+const LINES={getaway:[.95,-.72,-1.3],sedan:[1.0,-.28,-1.2],coupe:[.95,-.72,-1.3],wagon:[1.0,-.28,-1.2],cruiser:[1.0,-.28,-1.2]};
 export function agedPaint(m,kind='sedan'){const K=KINDS[kind],L=LINES[kind],gore=m.userData.gore={value:new THREE.Vector2()};m.onBeforeCompile=h=>{h.uniforms.uWet=world.uWet;h.uniforms.uTime=world.uTime;h.uniforms.uGore=gore;h.vertexShader='varying vec3 vO;varying vec3 vNO;varying float vId;varying float vGore;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vNO=normal;vId=0.;vGore=0.;\n#ifdef USE_INSTANCING\nvId=dentA.y;vGore=dentB.y;\n#endif');
  h.fragmentShader=`varying vec3 vO;varying vec3 vNO;varying float vId;varying float vGore;float grime;
  uniform float uWet,uTime;uniform vec2 uGore;float ph(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y);}
@@ -123,8 +124,8 @@ function canDentPaint(kind){const m=shared['p'+kind];if(!m.userData.dent){m.user
 export const kinds=KINDS;
 // One detailed car with wheels that turn. Facing +Z.
 // People inside: shoulders, head and arms, with masks for robbers and caps for police.
-const riderM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});
-function riders(kind,who){const K=KINDS[kind],sf=K.base[0]-1.02,sb=Math.max(sf-.92,K.base[1]+.32),drop=(1.46-K.H),l=[],add=(g,c)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const q=new THREE.Color(c),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([q.r,q.g,q.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));l.push(g)};
+export const riderM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});
+export function riders(kind,who){const K=KINDS[kind],sf=K.base[0]-1.02,sb=Math.max(sf-.92,K.base[1]+.32),drop=(1.46-K.H),l=[],add=(g,c)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const q=new THREE.Color(c),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([q.r,q.g,q.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));l.push(g)};
  const seats=[[.38,sf+.0],[-.38,sf+.0],[.38,sb+.02],[-.38,sb+.02]],sk=[0xd9a583,0x7c4c32,0xb27a52,0xe2b697];
  const from=[],place=[];who.forEach((w,i)=>{from.push(l.reduce((a,g)=>a+g.attributes.position.count,0));const[x,z]=seats[i],y=1.24-drop*.95-(i>1?.05:0),skin=sk[i%4];place.push([x,y,z]);
   add(new THREE.SphereGeometry(.21,12,8).scale(1,1.15,.62).translate(x,y-.36,z),w.top);add(new THREE.CylinderGeometry(.05,.055,.1,8).translate(x,y-.12,z),w.mask??skin);
@@ -138,8 +139,15 @@ function panels(geo,K){const P=geo.attributes.position,N=geo.attributes.normal,L
   const k=y>K.H-.10&&up>.15&&z<K.roof[0]+.16&&z>K.roof[1]-.16?'roof':up>.5&&x<.81&&y>.7&&y<K.deck+.12&&z>K.base[0]+.02&&z<K.L/2-.06?'hood':up>.5&&x<.81&&y>.7&&z<K.base[1]-.02&&z>-K.L/2+.06?'trunk':'body';L[k].push(i,i+1,i+2)}
  const out={};for(const[k,l]of Object.entries(L)){if(!l.length)continue;const h=new THREE.BufferGeometry();for(const a of['position','normal','uv']){const s=geo.attributes[a],n=s.itemSize,A=new Float32Array(l.length*n);l.forEach((v,i)=>{for(let j=0;j<n;j++)A[i*n+j]=s.array[v*n+j]});h.setAttribute(a,new THREE.BufferAttribute(A,n))}out[k]=h}return out}
 // What's under the hood. Out of sight until there isn't one
-function engineBay(M){const g=new THREE.Group(),red=shared.rocker??=new THREE.MeshStandardMaterial({color:0xb8301c,roughness:.4}),iron=shared.iron??=new THREE.MeshStandardMaterial({color:0x6d757c,roughness:.45,metalness:.75}),add=(q,m)=>{const o=new THREE.Mesh(q,m);o.castShadow=o.receiveShadow=true;g.add(o)};
+export function engineBay(M){const g=new THREE.Group(),red=shared.rocker??=new THREE.MeshStandardMaterial({color:0xb8301c,roughness:.4}),iron=shared.iron??=new THREE.MeshStandardMaterial({color:0x6d757c,roughness:.45,metalness:.75}),add=(q,m)=>{const o=new THREE.Mesh(q,m);o.castShadow=o.receiveShadow=true;g.add(o)};
  add(mergeGeometries([bx(.56,.24,.66,0,.56,1.42),new THREE.CylinderGeometry(.17,.17,.08,20).translate(0,.735,1.42)].map(clean)),iron);add(mergeGeometries([bx(.2,.08,.62,-.24,.69,1.42),bx(.2,.08,.62,.24,.69,1.42)].map(clean)),red);add(mergeGeometries([bx(1.2,.3,.05,0,.58,2.02),new THREE.CylinderGeometry(.16,.16,.04,16).rotateX(Math.PI/2).translate(0,.58,1.86),bx(.3,.2,.22,.52,.6,1.1),bx(1.56,.02,1.3,0,.46,1.42)].map(clean)),M.black);return g}
+// Metal that gives where it's hit, and springs back when it's mended
+export function dentable(g){
+ const soft=g.children.filter(m=>m.userData.soft);for(const m of soft)m.userData.was=[m.geometry.attributes.position.array.slice(),m.geometry.attributes.normal.array.slice()];
+ g.userData.dent=(at,dir,deep)=>{for(const m of soft){const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,W=m.userData.was[0],moved=new Uint8Array(P.count);let any=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),d=Math.hypot(x-at.x,(y-at.y)*.8,z-at.z);if(d>1.15)continue;const h=Math.sin(Math.floor(x*7)*12.9+Math.floor(y*7)*78.2+Math.floor(z*7)*37.7)*43758.5,w=(1-d/1.15)**2*deep*(.55+.9*(h-Math.floor(h)));let nx=x+dir.x*w,nz=z+dir.z*w,ny=y+(y>.8?.35:-.1)*w;const o=i*3,lx=nx-W[o],lz=nz-W[o+2],q=Math.hypot(lx,lz);if(q>.42){nx=W[o]+lx/q*.42;nz=W[o+2]+lz/q*.42}P.setXYZ(i,nx,Math.min(ny,W[o+1]+.12),nz);moved[i]=1;any=1}
+  if(!any)continue;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<P.count;i+=3){if(!moved[i]&&!moved[i+1]&&!moved[i+2])continue;a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c);if(b.lengthSq()<1e-12)continue;b.normalize();for(let j=i;j<i+3;j++){const o=j*3,n=m.userData.was[1];a.set(n[o],n[o+1],n[o+2]).multiplyScalar(.45).addScaledVector(b,.55).normalize();N.setXYZ(j,a.x,a.y,a.z)}}P.needsUpdate=N.needsUpdate=true}};
+ g.userData.repair=()=>{for(const pane of Object.values(g.userData.panes))pane.visible=true;for(const m of soft){m.geometry.attributes.position.array.set(m.userData.was[0]);m.geometry.attributes.normal.array.set(m.userData.was[1]);m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true}};
+}
 export function car80(kind,color,{number='',crew=null}={}){
  const G=cache[kind+'+']??=parts(kind,true),g=new THREE.Group(),M=materials(kind);M.paint=agedPaint(M.paint.clone(),kind);M.paint.color.set(color);g.userData.kind=kind;g.userData.gore=M.paint.userData.gore.value;
  g.userData.tail=M.tail=M.tail.clone();g.userData.head=M.head=M.head.clone();
@@ -159,10 +167,7 @@ export function car80(kind,color,{number='',crew=null}={}){
   bumper.castShadow=bumper.receiveShadow=true;
   g.add(bumper);g.userData.bumpers.set(side,bumper);
  }
- const soft=g.children.filter(m=>m.userData.soft);for(const m of soft)m.userData.was=[m.geometry.attributes.position.array.slice(),m.geometry.attributes.normal.array.slice()];
- g.userData.dent=(at,dir,deep)=>{for(const m of soft){const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,W=m.userData.was[0],moved=new Uint8Array(P.count);let any=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),d=Math.hypot(x-at.x,(y-at.y)*.8,z-at.z);if(d>1.15)continue;const h=Math.sin(Math.floor(x*7)*12.9+Math.floor(y*7)*78.2+Math.floor(z*7)*37.7)*43758.5,w=(1-d/1.15)**2*deep*(.55+.9*(h-Math.floor(h)));let nx=x+dir.x*w,nz=z+dir.z*w,ny=y+(y>.8?.35:-.1)*w;const o=i*3,lx=nx-W[o],lz=nz-W[o+2],q=Math.hypot(lx,lz);if(q>.42){nx=W[o]+lx/q*.42;nz=W[o+2]+lz/q*.42}P.setXYZ(i,nx,Math.min(ny,W[o+1]+.12),nz);moved[i]=1;any=1}
-  if(!any)continue;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<P.count;i+=3){if(!moved[i]&&!moved[i+1]&&!moved[i+2])continue;a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c);if(b.lengthSq()<1e-12)continue;b.normalize();for(let j=i;j<i+3;j++){const o=j*3,n=m.userData.was[1];a.set(n[o],n[o+1],n[o+2]).multiplyScalar(.45).addScaledVector(b,.55).normalize();N.setXYZ(j,a.x,a.y,a.z)}}P.needsUpdate=N.needsUpdate=true}};
- g.userData.repair=()=>{for(const pane of Object.values(g.userData.panes))pane.visible=true;for(const m of soft){m.geometry.attributes.position.array.set(m.userData.was[0]);m.geometry.attributes.normal.array.set(m.userData.was[1]);m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true}};
+ dentable(g);
  g.userData.wheels=wheels.map(w=>w[0]);if(crew){const m=new THREE.Mesh(riders(kind,crew),riderM);
   m.castShadow=m.receiveShadow=true;g.add(m);
   rig(g,m,M.paint,M.chrome,g.userData.wheels);
