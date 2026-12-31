@@ -113,9 +113,11 @@ Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Wal
 
 `blast.js` works every flame, spark and puff out from how long ago it started, on the graphics card. Nothing is stepped, so a replay only sets `blast.now`. Smoke waits its turn, so the whole column is laid down at the moment of the bang.
 
-## The getaway car
+## The cars
 
 `assets/getaway.glb` is one detailed model already cut into what can come off it: hood, trunk lid, roof, doors, rear quarter windows, bumpers and wheels. `getaway.js` bolts those into the same sockets the built cars have, so damage, replays and the crew treat it the same. Lamps, rain and blood are painted on by where a point sits on the car.
+
+The police car (`patrol.glb`) goes together the same way; `SPECS` in `getaway.js` says where each one's doors, glass, bumpers and lamps are. Traffic is one mesh per model, painted red, and whatever's red takes that car's own colour. Nobody else is given red: it's how you find yourself.
 
 ## Towns
 

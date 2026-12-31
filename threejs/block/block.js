@@ -46,7 +46,7 @@ import { Springs } from './springs.js';
 import { bend, Route, soon } from './route.js';
 import { makeCargo } from './cargo.js';
 import { makeTown, palm, TOWNS } from './town.js';
-import { getaway, loadGetaway } from './getaway.js';
+import { hero, loadCars } from './getaway.js';
 import { HAULS } from './haul.js';
 import { Voices } from './voices.js';
 import { Banter, whereabouts, side } from './banter.js';
@@ -363,7 +363,8 @@ for (let i = 0; i < 260; i++) { const k = pick(kerbs), f = new V3(Math.sin(k.yaw
 
 // ---- Cars
 const SPOTS = [[-AX + 8.05, 12], [AX - 8.05, -16], [6, SZ - 8.05], [-9, -SZ + 8.05], [AX + 8.05, 20], [-AX - 8.05, -20]].map(([x, z]) => new V3(x, 0, z));
-const PAINTS = [0x3b2622, 0x23364f, 0x7a6a4c, 0x3c4a3c, 0xa89c84, 0x1d1f24, 0x8a8d90, 0x5a3a22, 0xb08a2a, 0x2f4d52, 0xc9c2b0];
+// Nobody else gets red. That one's yours
+const PAINTS = [0xe9e2d0, 0x6fa9b8, 0x1f3a63, 0xc9a24a, 0x23262c, 0x9aa3a8, 0x3f7f78, 0xd8c3a0, 0x5b6f8f, 0x8a6a45, 0xf2efe8, 0x4d6b4a];
 const parked = [], nearSpot = (x, z) => (!classic && jobs.some(j=>distance(j.curb,{x,z})<9)) || SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 8.5);
 for (const s of [-1, 1]) for (const e of [-1, 1]) {
 	for (let z = -88; z < 86; z += 6.4) { const x = s * AX + e * 8.05; if ((!classic && s<0 && e>0 && Math.abs(z-MID)<9) || Math.abs(Math.abs(z) - SZ) < H + 8 || nearSpot(x, z) || Math.abs(z) < 11 && s > 0 && e < 0 || R() > .68) continue; parked.push({ x, z: z + R() * .6, yaw: e < 0 ? 0 : Math.PI }); }
@@ -388,6 +389,7 @@ const lanes = [[AX - 5.1, SZ - 5.1, 1], [AX + 5.1, SZ + 5.1, -1], [AX - 1.7, SZ 
 const along = (lane, u) => { const { pts, len } = lane, f = ((u / len) % 1 + 1) % 1 * 600, i = Math.floor(f), a = pts[i], b = pts[(i + 1) % 600]; return [a.x + (b.x - a.x) * (f - i), a.z + (b.z - a.z) * (f - i)]; };
 const traffic = [], positions = [];
 for (let i = 0; i < 9; i++) { const lane = lanes[i % 3]; traffic.push({ lane, u: (i / 9 + .06) * lane.len, kind: i % 3 === 1 ? 'sedan' : pick(['wagon', 'coupe', 'sedan']), color: i % 3 === 1 ? 0xc98a12 : pick(PAINTS), pace: 7.5 + R() * 2 }); }
+const models = await loadCars();   // before the traffic's drawn: it wears them too
 const fleetList = [...parked, ...traffic], fleet = new Fleet(scene, fleetList), HY = .66;
 function startFleet() {
 	for (const c of fleetList) {
@@ -420,10 +422,9 @@ for (const c of fleetList) {
 	c.col = world.createCollider(RAPIER.ColliderDesc.cuboid(.88, HY - .02, kinds[c.kind].L / 2 - .04).setMass(900).setFriction(.55).setRestitution(.12).setCollisionGroups(interactionGroups(GROUP.CAR, GROUP.WORLD | GROUP.CAR | GROUP.DEBRIS)), c.body);
 }
 
-const parts = await loadGetaway();
 // The getaway car and the cruisers share the game's driving model, with new bodies on top
 function makeCar(kind, color, opts) {
-	const c = new Car(scene, world, { x: 0, y: 1, z: 0 }, new THREE.Group(), opts), crew = opts?.police ? [{ top: 0x1c2740, cap: 0x18213a }, { top: 0x1c2740, cap: 0x18213a }] : [{ top: 0x2a2a2e, mask: 0x151517 }, { top: 0x7a2a22, mask: 0x8f2f28 }, { top: 0x33503f, mask: 0x2f5a44 }, { top: 0x3a3f58, mask: 0xc9a03a }], g = kind === 'getaway' ? getaway(parts, crew) : car80(kind, color, { number: opts?.number, crew });
+	const c = new Car(scene, world, { x: 0, y: 1, z: 0 }, new THREE.Group(), opts), crew = opts?.police ? [{ top: 0x1c2740, cap: 0x18213a }, { top: 0x1c2740, cap: 0x18213a }] : [{ top: 0x2a2a2e, mask: 0x151517 }, { top: 0x7a2a22, mask: 0x8f2f28 }, { top: 0x33503f, mask: 0x2f5a44 }, { top: 0x3a3f58, mask: 0xc9a03a }], g = models[kind] ? hero(kind, models[kind], crew, opts?.number) : car80(kind, color, { number: opts?.number, crew });
 	g.scale.setScalar(1 / 1.5); g.position.y = -.02 / 1.5;
 	c.model.add(g); c.body80 = g; c.wheels = g.userData.wheels; c.kind = kind;
 	c.collider.setHalfExtents({ x: .88, y: .3, z: kinds[kind].L / 2 - .06 });
@@ -432,11 +433,13 @@ function makeCar(kind, color, opts) {
 	g.traverse((m) => { if (m.isMesh && !m.userData.xray) m.renderOrder = 2; });   // all of it draws after its outline
 	c.lean.children.filter((m) => m.geometry?.type === 'BoxGeometry' && m.material === c.tailMat).forEach((m) => { m.visible = false; });
 	c.bar?.forEach((b) => { b.bulb.scale.set(1, .6, .8); b.bulb.position.set(b.side * .34, kinds[kind].H - .14, .32); b.halo.position.copy(b.bulb.position).setY(b.bulb.position.y + .1); });
+	// The light bar's modelled now. Only the glow round it is still needed
+	if (kind === 'patrol') { g.userData.bar = c.bar; c.bar.forEach((b) => { b.bulb.visible = false; b.halo.position.set(b.side * .36, 1.52, .05); }); }
 	c.springs = new Springs();
 	return c;
 }
 const car = makeCar('getaway', 0xb8240e, { tune: { slide: true } });
-const cops = [0, 1].map((i) => ({ car: makeCar('cruiser', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
+const cops = [0, 1].map((i) => ({ car: makeCar('patrol', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
 const wreckage = detachableParts(scene, world), groundShadows = contactShadows(scene);
 const guidance = new Guidance();
 let freeze = 0;
@@ -580,6 +583,7 @@ shared.uStreet.value = views[0].rt.texture;
 const shiny = new Set();
 for (const k of Object.keys(kinds)) for (const m of Object.values(materials(k))) shiny.add(m);
 for (const c of [car, ...cops.map((u) => u.car)]) c.body80.traverse((m) => { if (m.isMesh && m.material.isMeshStandardMaterial) shiny.add(m.material); });
+for (const m of Object.values(Fleet.models)) shiny.add(m.material);
 for (const m of shiny) m.userData.env = m.envMapIntensity;
 let back = 1, face = 0;
 function snapFaces(v, faces, hide) {
