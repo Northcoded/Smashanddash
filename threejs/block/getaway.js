@@ -5,9 +5,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { canDent, decal, dentable, engineBay, Fleet, materials, riderM, riders } from './cars80.js';
 import { shared as weather } from '../materials.js';
 import { rig } from './cabin.js';
+import { asset } from './phone.js';
 import { MADE, seated } from './figure.js';
 
-const load = async (name) => { const g = await new GLTFLoader().loadAsync(new URL(`./assets/${name}.glb`, import.meta.url).href), out = {}; g.scene.traverse((o) => { if (o.isMesh) out[o.name] = o; }); return out; };
+const load = async (name) => { const g = await new GLTFLoader().loadAsync(asset(`${name}.glb`)), out = {}; g.scene.traverse((o) => { if (o.isMesh) out[o.name] = o; }); return out; };
 export async function loadCars() {
 	const [getaway, patrol, sedan, wagon, coupe] = await Promise.all(['getaway', 'patrol', 'sedan', 'wagon', 'coupe'].map(load));
 	// Traffic is drawn many at once. The coupe out there is the same car as yours, so it borrows the pictures

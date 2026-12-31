@@ -3,6 +3,7 @@ import { basis, tilt, yawHead, swing } from './motion.js';
 // moving those points, so anyone can go from one to another at any moment without a jump. The skin is stretched over
 // the bones on the graphics card, and each kind of outfit is drawn in one go.
 import * as THREE from 'three';
+import { asset } from './phone.js';
 import { shared, NOISE, TOGETHER } from '../materials.js';
 import { FACES, FACE_GLSL } from './faces.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -156,7 +157,7 @@ try { const i = POPS.indexOf(localStorage.getItem('eyes')); if (i >= 0) eyes.uPo
 const TEXTURED = 13, UNLESS_BALD = 31, NO_CAP = 30;
 export async function loadPeople(names = ['silas', 'vern', 'rafe', 'perry', 'merrow', 'koski', 'yuppie', 'boss', 'tourist']) {
 	const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), from = new GLTFLoader();
-	await Promise.all(names.map(async (name) => { const g = await from.loadAsync(new URL(`./assets/${name}.glb`, import.meta.url).href); let far; g.scene.traverse((o) => { if (o.isMesh && o.name.endsWith('_far')) far = o.geometry.index; }); g.scene.traverse((o) => { if (o.isMesh && !o.name.endsWith('_far')) MADE[name] = { geo: o.geometry, far, mat: o.material, ...o.userData, cop: name === 'merrow' || name === 'koski', street: ['yuppie', 'boss', 'tourist'].includes(name) }; }); }));
+	await Promise.all(names.map(async (name) => { const g = await from.loadAsync(asset(`${name}.glb`)); let far; g.scene.traverse((o) => { if (o.isMesh && o.name.endsWith('_far')) far = o.geometry.index; }); g.scene.traverse((o) => { if (o.isMesh && !o.name.endsWith('_far')) MADE[name] = { geo: o.geometry, far, mat: o.material, ...o.userData, cop: name === 'merrow' || name === 'koski', street: ['yuppie', 'boss', 'tourist'].includes(name) }; }); }));
 }
 function madeBody(kind, low) {
 	const { geo, eyes, mouth, dome, sh, cop, street, far } = MADE[kind], out = [], n = geo.attributes.position.count;

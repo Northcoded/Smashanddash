@@ -11,6 +11,7 @@ export class Controls {
 	}
 	clear() {
 		Object.assign(this.keys, blank(), { last: undefined });
+		delete this.keys.steer;
 		this.commands = [this.keys, null, null, null];
 	}
 	poll(pads, notify = () => {}) {

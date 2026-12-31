@@ -58,11 +58,13 @@ import { Birds } from './birds.js';
 import { Rain } from './rain.js';
 import { wetRoad } from './wetroad.js';
 import { TyreMarks } from './tyres.js';
+import { phone, zoomFor } from './phone.js';
+import { Touch } from './touch.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S } = K;
 const saved = { get town() { try { return localStorage.getItem('chosen-town'); } catch { return null; } }, set town(v) { try { localStorage.setItem('chosen-town', v); } catch { /* private window */ } } };
 const TOWN = new URLSearchParams(location.search).get('town') ?? saved.town ?? 'sunset', building = TOWNS[TOWN] ? makeTown(TOWN) : K.building;
-const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
+const params = new URLSearchParams(location.search), low = params.get('q') === 'low' || phone;
 const classic = params.get('mode') === 'classic';
 const $ = (id) => document.getElementById(id);
 
@@ -77,8 +79,8 @@ for (const [k, , t] of LOOKS) TIMES[k] = t;
 
 // ---- Setting up
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
-const quality = params.get('q') || 'normal';
-const resolution = new Resolution(), reflections = new Reflections();
+const quality = phone ? 'phone' : params.get('q') || 'normal';
+const resolution = new Resolution(phone ? 34 : 52), reflections = new Reflections();
 const ceiling = () => pixelRatio(innerWidth,innerHeight,devicePixelRatio,quality);
 let SHARPEST = ceiling();
 let sharp = SHARPEST;
@@ -88,7 +90,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 1, 900);
-camera.layers.enable(1);
+camera.layers.enable(1); camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix();
 const look = new Look(renderer, scene, camera, { low });
 // EffectComposer was given an already scaled render target. Size passes
 // in physical pixels only, including on initial load and fractional DPRs.
@@ -458,7 +460,7 @@ voices.auditions = auditions;
 const driveSound = new DriveSound(voices, events, auditions, new SoundKit());
 const BELL = new V3(12.45, 3.05, MID);
 const caption = document.createElement('div');
-caption.style.cssText = 'position:fixed;bottom:15%;left:50%;transform:translateX(-50%);max-width:88vw;width:max-content;padding:9px 14px;background:#0b171fef;color:#fff;border-left:3px solid #ffb858;font:600 16px system-ui;z-index:4;pointer-events:none';
+caption.className = 'radioline'; caption.style.cssText = 'position:fixed;bottom:15%;left:50%;transform:translateX(-50%);max-width:88vw;width:max-content;padding:9px 14px;background:#0b171fef;color:#fff;border-left:3px solid #ffb858;font:600 16px system-ui;z-index:4;pointer-events:none';
 document.body.append(caption);
 const radio = new Radio(line => {
 	caption.hidden = !line;
@@ -471,7 +473,8 @@ function unlockAudio() {
 	radio.unlock(voices.ctx,voices.out);
 }
 function stopAudio() { banter.cut(.25); dispatch.clear(); driveSound.clear(); auditions?.clear(); voices.clear(); }
-addEventListener('pointerdown', unlockAudio);
+// Phones only let sound start from a finished tap
+for (const t of ['pointerdown', 'touchend', 'click']) addEventListener(t, unlockAudio);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
 const lampPosts = props.list.filter(q=>q.lamp !== undefined);
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
@@ -555,7 +558,7 @@ if (look.mirror) {
 }
 
 const marks = new TyreMarks(scene);
-const streaks = new Blood(scene, { world, near, low: quality === 'low', floor: (x, z) => onWalk(x, z) ? inRoom2(x, z) ? .18 : .15 : 0 });
+const streaks = new Blood(scene, { world, near, low, floor: (x, z) => onWalk(x, z) ? inRoom2(x, z) ? .18 : .15 : 0 });
 people.street.streaks = streaks;
 people.loose.roll = (o, x, z, half) => streaks.roll(o, x, z, half, 3);
 people.figures.eye = { get x() { return camera.position.x; }, get y() { return camera.position.y; }, get z() { return camera.position.z; }, get wide() { return Math.tan(camera.fov * Math.PI / 360); } };
@@ -649,6 +652,7 @@ function setLook(i) {
 // ---- The job loop
 const state = { phase: 'pickup', bag: 0, cash: 0, drops: 0, at: null, hold: 0, bust: 0, msg: 0 };
 const controls = new Controls(), input = controls.keys;
+const thumbs = phone ? new Touch(input) : null;
 let wheel = input;
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'handbrake' };
 let last = null, slow = 0, fade = null;
@@ -778,7 +782,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
 addEventListener('blur', () => { controls.clear(); });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); SHARPEST = ceiling(); resizeView(); resolution.reset(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix(); SHARPEST = ceiling(); resizeView(); resolution.reset(); });
 
 // Tidy up the last few degrees when the car is already nearly in line with its road. Kept gentle: it must never feel like the game is steering
 car.eased = true;
@@ -1494,6 +1498,7 @@ function hud() {
 		$('way').hidden = state.phase !== 'run' && state.phase!=='pickup' && !help;
 		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('  /  '));
 	}
+	if (thumbs) goal = thumbs.update(goal, { foot: !!people.crew[0].out, busy: !!fade || replays.active || !!window.game?.paused, place: heist?.site.name ?? '' });
 	labelText('goal',goal);
 	if ($('way').hidden) return;
 	// The next turn, from as far off as you like, and how far away it is. On the last stretch, where the place itself is
@@ -1516,7 +1521,10 @@ function frame(real, elapsed = real) {
 	if (watching || replays.active) {
 		stopAudio();
 		for (const pad of pads) if (pad) controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed));
+		// An upright screen steps back to show the street, but not from a replay
+		camera.zoom = Math.max(.76, zoomFor(camera.aspect));
 		if (replays.active) replays.draw(real);
+		if (!replays.active) { camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix(); }
 		return;
 	}
 	if (fade) {
@@ -1604,7 +1612,20 @@ renderer.setAnimationLoop(now => {
 	busy += (performance.now()-start-busy)*.05;
 });
 const menu=$('pause');
+const soundButton=$('sound'), soundLabel=()=>{ soundButton.textContent={ on:'Sound: on', clean:'Sound: on, polite', off:'Sound: off' }[voices.mode]; };
+soundButton.onclick=()=>{ voices.next(); if(voices.mode==='off') { dispatch.clear(); driveSound.clear(); } soundLabel(); };
+$('again').onclick=()=>{ menu.close(); restart(); };
+$('whole').hidden=!phone || !document.fullscreenEnabled;
+$('whole').onclick=()=>{ (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>{}); };
+if(phone) {
+	$('keys').innerHTML='Left thumb · Steer, or walk when you\'re out<br>GAS, BRAKE · Brake again to reverse<br>SLIDE · Handbrake. Lay your thumb across GAS and SLIDE to hold it<br>Pink button · Get out, grab, get in, rescue<br>Works upright or sideways';
+	$('clip').querySelector('small').textContent='TAP TO CARRY ON';
+	// While a highlight runs, a tap anywhere moves on
+	document.addEventListener('pointerup',(e)=>{ if(replays.active && !$('clip').hidden && !e.target.closest('button')) replays.key('Escape'); });
+}
+renderer.domElement.addEventListener('webglcontextlost',(e)=>{ e.preventDefault(); const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;z-index:20;display:grid;place-content:center;gap:18px;padding:24px;text-align:center;background:#100a26;font:700 18px system-ui'; m.innerHTML='<div>The picture stopped. The phone or computer ran short of graphics memory.</div><button style="font:inherit;padding:14px;border:0;background:#ff4f8c;color:#1b1038">Start again</button>'; m.querySelector('button').onclick=()=>location.reload(); document.body.append(m); });
 function pauseGame(guide=false) {
+	soundLabel();
 	if(fade || replays.active || menu.open) return;
 	window.game.paused=true;
 	controls.clear();

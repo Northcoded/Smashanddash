@@ -4,11 +4,12 @@ import { masonry } from './relief.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { asset } from './phone.js';
 import { WATER } from './wetroad.js';
 import { PANES, STOCK } from './windows.js';
 import { townMaterial, shared, NOISE, TOGETHER, HAZE } from '../materials.js';
 
-const A = new URL('./assets/', import.meta.url).href, CELL = 58;
+const A = asset(''), CELL = 58;
 shared.uWet = { value: 1 };                          // 0 dry, 1 soaked
 shared.uStreet = { value: null }; shared.uLive = { value: 0 };   // the street, photographed from the car
 shared.uHole = { value: new THREE.Vector4() };       // see cutaway() below

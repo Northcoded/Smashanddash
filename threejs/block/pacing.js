@@ -1,6 +1,8 @@
 // Cap the total number of shaded pixels even when the browser spans a 4K TV.
 // Keep the HUD at CSS resolution.
 export function pixelRatio(width, height, dpr, quality) {
+	// Phones have far more pixels than they need to look sharp, and no fan
+	if (quality === 'phone') return Math.min(dpr, 2, Math.sqrt(820000 / Math.max(1, width * height)));
 	const pixels = quality === 'high' ? 3686400 : quality === 'low' ? 921600 : 2073600;
 	return Math.min(dpr, quality === 'high' ? 2 : 1, Math.sqrt(pixels / Math.max(1,width*height)));
 }
@@ -8,7 +10,8 @@ export function pixelRatio(width, height, dpr, quality) {
 // Evaluate a whole window of presentation intervals. Isolated shader compiles,
 // tab switches and intentional hitstop shouldn't resize all the render targets.
 export class Resolution {
-	constructor() {
+	constructor(target = 52) {
+		this.target = target;
 		this.scale = 1;
 		this.reset();
 	}
@@ -21,7 +24,7 @@ export class Resolution {
 		if (this.cooldown > 0) { this.cooldown -= seconds; return false; }
 		this.elapsed += seconds;
 		this.count++;
-		if (seconds > 1/52) this.slow++;
+		if (seconds > 1/this.target) this.slow++;
 		if (this.elapsed < 1 || this.count < 8) return false;
 		const late = this.slow / this.count;
 		this.fast = late < .03 && this.count / this.elapsed > 58 ? this.fast+1 : 0;

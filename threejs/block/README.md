@@ -131,6 +131,14 @@ The crew, the police and the people on the street are textured models, 9,000 to 
 - The same models sit in the cars (`seated` in `figure.js`, `aboard` in `getaway.js`).
 - `tools/people/person.mjs` turns a rigged A-pose model into one of these. `people.json` says where each face is and where the hair starts.
 
+## On a phone
+
+Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone=1` or `?phone=0` to decide by hand), `touch.js` is the thumb stick and pedals.
+
+- Phones load `assets/phone`: the same models with smaller pictures, because the full set needs about 900 MB of graphics memory. After changing anything in `assets`, run `tools/phone/shrink.mjs`.
+- Computers never load any of that, and their settings haven't changed.
+- `zoomFor` steps the camera back on an upright screen so the whole street fits.
+
 ## The heavy police
 
 `units.js` builds the helicopter and the SWAT truck in code. `response.js` decides when they turn up. The helicopter stays ahead of the car, off to one side, so it never hangs between the camera and you.
