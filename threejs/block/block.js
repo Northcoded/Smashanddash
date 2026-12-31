@@ -59,7 +59,7 @@ import { wetRoad } from './wetroad.js';
 import { TyreMarks } from './tyres.js';
 
 const { R, pick, put, box, wall, inst, unit, mat, darkM, metalM, S } = K;
-const saved = { get town() { try { return localStorage.getItem('town'); } catch { return null; } }, set town(v) { try { localStorage.setItem('town', v); } catch { /* private window */ } } };
+const saved = { get town() { try { return localStorage.getItem('chosen-town'); } catch { return null; } }, set town(v) { try { localStorage.setItem('chosen-town', v); } catch { /* private window */ } } };
 const TOWN = new URLSearchParams(location.search).get('town') ?? saved.town ?? 'sunset', building = TOWNS[TOWN] ? makeTown(TOWN) : K.building;
 const params = new URLSearchParams(location.search), low = params.get('q') === 'low';
 const classic = params.get('mode') === 'classic';
