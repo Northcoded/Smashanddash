@@ -8,7 +8,7 @@ import { Balance, wardrobe, react } from './personality.js';
 // windscreen. They all share one body (figure.js), go limp the same way (doll.js), and always get back up.
 import * as THREE from 'three';
 import { shared } from '../materials.js';
-import { Figures, POINTS, HEAD, NECK, HAR, HAL, HIL, HIR, SHL, SHR, pose, place, torso, frameOf } from './figure.js';
+import { Figures, MADE, POINTS, HEAD, NECK, HAR, HAL, HIL, HIR, SHL, SHR, pose, place, torso, frameOf } from './figure.js';
 import { Doll, STYLE_NAMES } from './doll.js';
 import { Loose } from './loose.js';
 
@@ -264,7 +264,7 @@ export class People {
 	constructor(scene, routes, count, street) {
 		const n = Math.ceil(count / 3);
 		this.stationary=[]; this.cells=new WallCells(); this.floor = street.floor; this.street = street;
-		this.figures = new Figures(scene, { jacket: n, coat: n, hoodie: n, hotdog: 1, cop: 4, crew: 4 }, { cop: 0x3f7bff, crew: 0xffb03c });
+		this.figures = new Figures(scene, { jacket: n, coat: n, hoodie: n, hotdog: 1, ...(MADE.silas ? { silas: 1, vern: 1, rafe: 1, perry: 1, merrow: 2, koski: 2 } : { cop: 4, crew: 4 }) }, { cop: 0x3f7bff, merrow: 0x3f7bff, koski: 0x3f7bff, crew: 0xffb03c, silas: 0xffb03c, vern: 0xffb03c, rafe: 0xffb03c, perry: 0xffb03c });
 		this.groups = this.figures.groups; this.loose = new Loose(scene, street.floor);
 		this.list = []; this.police = []; this.crew = [];
 		for (const kind of ['jacket', 'coat', 'hoodie']) for (let i = 0; i < n; i++) {

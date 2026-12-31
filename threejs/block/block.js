@@ -47,6 +47,7 @@ import { bend, Route, soon } from './route.js';
 import { makeCargo } from './cargo.js';
 import { makeTown, palm, TOWNS } from './town.js';
 import { hero, loadCars } from './getaway.js';
+import { loadPeople } from './figure.js';
 import { HAULS } from './haul.js';
 import { Voices } from './voices.js';
 import { Banter, whereabouts, side } from './banter.js';
@@ -389,7 +390,7 @@ const lanes = [[AX - 5.1, SZ - 5.1, 1], [AX + 5.1, SZ + 5.1, -1], [AX - 1.7, SZ 
 const along = (lane, u) => { const { pts, len } = lane, f = ((u / len) % 1 + 1) % 1 * 600, i = Math.floor(f), a = pts[i], b = pts[(i + 1) % 600]; return [a.x + (b.x - a.x) * (f - i), a.z + (b.z - a.z) * (f - i)]; };
 const traffic = [], positions = [];
 for (let i = 0; i < 9; i++) { const lane = lanes[i % 3]; traffic.push({ lane, u: (i / 9 + .06) * lane.len, kind: i % 3 === 1 ? 'sedan' : pick(['wagon', 'coupe', 'sedan']), color: i % 3 === 1 ? 0xc98a12 : pick(PAINTS), pace: 7.5 + R() * 2 }); }
-const models = await loadCars();   // before the traffic's drawn: it wears them too
+const [models] = await Promise.all([loadCars(), loadPeople()]);   // before the traffic's drawn: it wears them too
 const fleetList = [...parked, ...traffic], fleet = new Fleet(scene, fleetList), HY = .66;
 function startFleet() {
 	for (const c of fleetList) {

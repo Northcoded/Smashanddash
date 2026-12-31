@@ -119,6 +119,15 @@ Each look in `LOOKS` can set `cool`, `warm` and `vivid` for the final grade. Wal
 
 The police car (`patrol.glb`) goes together the same way; `SPECS` in `getaway.js` says where each one's doors, glass, bumpers and lamps are. Traffic is one mesh per model, painted red, and whatever's red takes that car's own colour. Nobody else is given red: it's how you find yourself.
 
+## The people
+
+The crew and the police are one textured model each, about 15,000 triangles, standing in the same pose and tied to the same fourteen bones as everybody else (`figure.js`, `loadPeople`). Walks, tumbles, replays, blood, outlines through walls and uploaded photo faces all work on them as they did on the simple bodies, which are still there for anyone without a model.
+
+- Hair and police caps are separate, so they still fly off. There's a skull underneath.
+- Broad people carry their shoulders and hips out (`sh`, `hp`), and `splay` keeps arms off a belly.
+- Screaming swells the head, drops the jaw and pops the eyes. The eye and mouth positions are per person.
+- `tools/people/person.mjs` turns a rigged A-pose model into one of these. `people.json` says where each face is and where the hair starts.
+
 ## Towns
 
 `town.js` makes the buildings. Sunset Strip is the town; `highrise` is its skyline and `dress` is what the shops you can rob wear. Two others are kept for later: `?town=hard`, `?town=neon`. B swaps between them. Lit things use `lit()`, which pales them by day.

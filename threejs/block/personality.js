@@ -126,7 +126,7 @@ export function wardrobe(kind,i) {
 		[0x3a3f58,0xe0ac8a,0x482814,.96,0,['short','tie']]
 	];
 	const [top,skin,hair,size,girth,has]=look[i];
-	return {top,skin,hair,size,girth,has:cop?['police',...has]:has,
+	return {body:(cop?['merrow','merrow','koski','koski']:['silas','vern','rafe','perry'])[i],top,skin,hair,size,girth,has:cop?['police',...has]:has,
 		under:i===3?'bald':'short',inner:cop?top:[0x343438,0xf4d3a2,0xf8eee1,0xe9ab29][i],
 		legs:cop?0x182038:0x23242c,shoe:0x15130f,cloth:!cop && i===1?2:0};
 }
