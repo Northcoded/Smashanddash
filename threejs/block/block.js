@@ -477,7 +477,13 @@ const lampPosts = props.list.filter(q=>q.lamp !== undefined);
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
 	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => lampPosts.filter(q=>q.up >= .85), awnings: K.awnings });
 // A bobbing pointer over any of the crew who aren't in the car
-const pointers = people.crew.map((p) => { const m = new THREE.Mesh(new THREE.ConeGeometry(.3, .55, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(p.seat ? p.f.look.inner : 0x63dcff).multiplyScalar(2.4), fog: false, depthTest: false, transparent: true })); m.visible = false; m.renderOrder = 5; m.layers.set(1); scene.add(m); return m; });
+const overhead = (() => { const s = new THREE.Shape(); s.moveTo(-.34, .30); s.lineTo(0, -.04); s.lineTo(.34, .30); s.lineTo(.34, .06); s.lineTo(0, -.30); s.lineTo(-.34, .06); s.closePath(); return new THREE.ShapeGeometry(s); })();
+// One each, from what they're wearing: Silas ice blue, Vern orange, Rafe green, Perry mustard
+const SEAT = [0x63dcff, 0xff8a4a, 0x4fe08a, 0xffc23c];
+const pointers = people.crew.map((p) => {
+	const flat = (color, order) => { const m = new THREE.Mesh(overhead, new THREE.MeshBasicMaterial({ color, fog: false, depthTest: false, transparent: true })); m.renderOrder = order; m.layers.set(1); return m; };
+	const m = flat(SEAT[p.seat], 6), edge = flat(0x0c0820, 5); edge.scale.set(1.34, 1.42, 1); edge.position.z = -.01; m.add(edge); m.visible = false; scene.add(m); return m;
+});
 // Cables slung across the streets, and everywhere a bird might sit
 const perches = [];
 {
@@ -1370,7 +1376,7 @@ function draw(dt, elapsed = dt) {
 	camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 	fleet.sync(seen, chase.focus.x, chase.focus.z);
 
-	pointers.forEach((m, i) => { const q = people.crew[i]; m.visible = q.out; if (q.out) { m.position.set(q.pos.x, Math.max(q.pos.y, q.f.p[1] - 1) + 2.5 + Math.sin(shared.uTime.value * 5) * .15, q.pos.z); m.rotation.y = shared.uTime.value * 2; m.material.color.setHex(q.cuffed || q.caught >= 1.1 && Math.sin(shared.uTime.value * 30) > 0 ? 0xff1b19 : q.seat ? q.f.look.inner : 0x63dcff).multiplyScalar(2.4); } });
+	pointers.forEach((m, i) => { const q = people.crew[i]; m.visible = q.out; if (q.out) { m.position.set(q.pos.x, Math.max(q.pos.y, q.f.p[1] - 1) + 2.5 + Math.sin(shared.uTime.value * 5) * .15, q.pos.z); m.quaternion.copy(camera.quaternion); m.material.color.setHex(q.cuffed || q.caught >= 1.1 && Math.sin(shared.uTime.value * 30) > 0 ? 0xff1b19 : SEAT[q.seat]); } });
 	effects.update(dt); blast.update(dt);
 	const glare = blast.light(effects.flash.position); if (glare) { effects.flash.color.setHex(0xff8a3a); effects.flash.intensity = glare; }
 	// Rise over whatever is in the way, rather than staring at a roof
@@ -1453,10 +1459,13 @@ function labelText(id, value) {
 	const element = $(id);
 	if (element.textContent !== value) element.textContent = value;
 }
+let counted = 0;
 function hud() {
 	const p = car.group.position, d = Math.hypot(p.x - state.at.x, p.z - state.at.z);
-	if(heist) labelText('spree',`${state.drops%4+1}/4   ${heist.site.name}   •   HEAT ${heatFor(state.drops)}`);
-	labelText('cash',`$${Math.round(state.cash).toLocaleString()}`);
+	if(heist) labelText('spree', `JOB ${state.drops % 4 + 1} OF 4   •   ${heist.site.name}   •   HEAT ${heatFor(state.drops)}`);
+	// Money counts up rather than changing, and jumps a bit when it lands
+	const owed = Math.round(state.cash) - counted; if (owed) { const up = owed > 0; counted += up ? Math.min(owed, Math.max(7, Math.ceil(owed * .09))) : owed; $('cash').classList.toggle('paid', up && counted !== Math.round(state.cash)); }
+	labelText('cash',`$${counted.toLocaleString()}`);
 	labelText('bag',[state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '', cargo?.label].filter(Boolean).join('   +   '));
 	let goal = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : 'GET THE BAG TO THE GOLD LIGHT';
 	$('goal').className = state.bust > .3 ? 'bad' : '';
@@ -1483,7 +1492,7 @@ function hud() {
 		$('crew').hidden = !heist.robbing && !help && !critical && !controls.seats.some(i => i !== null);
 		$('bag').hidden = !state.bag && !cargo?.value;
 		$('way').hidden = state.phase !== 'run' && state.phase!=='pickup' && !help;
-		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('   '));
+		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('  /  '));
 	}
 	labelText('goal',goal);
 	if ($('way').hidden) return;

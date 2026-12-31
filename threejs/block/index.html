@@ -61,6 +61,26 @@
 		#goal { left:15%; right:15%; top:16px; margin:auto; width:fit-content; max-width:65vw; padding:7px 12px; border-radius:4px; background:#080f1cd9; font-size:clamp(12px,1.6vw,19px) }
 		#crew { white-space:normal; max-width:86vw; font-size:clamp(11px,1.5vw,15px) }
 		#fade { z-index:8 }
+		/* The strip's lettering: leaning, heavy, lit from underneath. One plate for what you're doing, everything else sits quietly */
+		#hud > #goal,#hud > #spree,#hud > #crew { transform:skewX(-9deg); background:linear-gradient(180deg,#1b1038f0,#100a26f0); border:0; border-radius:2px; box-shadow:0 6px 22px #0007; text-shadow:none }
+		#hud > #goal { top:14px; padding:9px 20px 11px; font:italic 900 clamp(13px,1.55vw,20px)/1.1 'Arial Black','Archivo Black',Impact,sans-serif; letter-spacing:.01em; color:#fff; border-bottom:3px solid; border-image:linear-gradient(90deg,#ff2f7d,#ffb257) 1 }
+		#hud > #goal.bad { color:#fff; background:linear-gradient(180deg,#c4123a,#7d0a35); animation:alarm .32s ease-in-out infinite alternate }
+		@keyframes alarm { to { filter:brightness(1.45) } }
+		#hud > #way { top:clamp(56px,5.2vw,68px); width:auto; margin:0; translate:-50% 0; display:grid; grid-template-columns:auto auto; align-items:center; gap:0 8px; padding:5px 14px 5px 10px; border-radius:99px; background:#100a26c9; font:italic 900 17px/1 'Arial Black','Archivo Black',Impact,sans-serif; text-shadow:none }
+		#way #arrow { width:26px; height:26px; margin:0 } #way.soon #arrow { margin:0; transform-origin:50% 50% }
+		#way #then { grid-column:1/-1; text-align:center; font:700 11px system-ui,sans-serif; color:#cfc3ea; opacity:1; margin-top:2px } #way #then:empty { display:none }
+		#hud > #cash { top:12px; right:24px; font:italic 900 clamp(24px,2.5vw,36px)/1 'Arial Black','Archivo Black',Impact,sans-serif; letter-spacing:-.02em; color:#8dffb0; text-shadow:0 3px 0 #0c3a2c,0 0 18px #18c77466; transform-origin:100% 50%; transition:scale .16s ease-out }
+		#cash.paid { scale:1.16; color:#fff }
+		#hud > #bag { top:clamp(44px,4vw,56px); right:26px; font:italic 900 16px/1 'Arial Black','Archivo Black',Impact,sans-serif; color:#ffc65c }
+		#hud > #spree { top:clamp(72px,6vw,86px); right:26px; padding:6px 12px; font:800 12px/1 system-ui,sans-serif; letter-spacing:.05em; color:#ffd7e6; white-space:pre }
+		#hud > #crew { font:800 13px/1.2 system-ui,sans-serif; color:#ffe6c2; padding:8px 14px }
+		#hud > #toast { font:italic 900 clamp(22px,3.6vw,48px)/1 'Arial Black','Archivo Black',Impact,sans-serif; letter-spacing:-.01em; color:#fff; text-shadow:0 0 5px #ff4f9a,0 0 22px #ff2f7d,0 4px 0 #6a1550 }
+		#hud > #toast.bad { color:#fff; text-shadow:0 0 5px #ff5a48,0 0 22px #ff1f1f,0 4px 0 #6b0f16 }
+		#pauseOpen { background:#100a26c9; border:0; transform:skewX(-9deg); border-radius:2px }
+		#pause { background:linear-gradient(180deg,#1b1038,#100a26); border-top:4px solid; border-image:linear-gradient(90deg,#ff2f7d,#ffb257) 1 }
+		#pause h1 { font:italic 900 42px/1 'Arial Black','Archivo Black',Impact,sans-serif; letter-spacing:-.02em; text-shadow:0 0 5px #ff4f9a,0 0 22px #ff2f7d88 }
+		#pause small { color:#ff8fb8 } #pause button,#pause summary { background:#2a1b52 } #pause button:hover,#pause summary:hover { background:#3b2870 } #pause #resume { background:linear-gradient(90deg,#ff4f8c,#ffb257); color:#1b1038 }
+		@media (prefers-reduced-motion:reduce) { #hud > #goal.bad { animation:none } #hud > #cash { transition:none } }
 		#damageReport:not(:empty) { border-top:1px solid #ffffff40; margin:22px auto; padding:16px; font:700 clamp(12px,1.7vw,18px) monospace; white-space:pre-wrap }
 	</style>
 	<script type="importmap">

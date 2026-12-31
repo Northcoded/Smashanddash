@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {batch} from './store.js';
 import {checkpoint,onSpikes} from './spree.js';
 import {emit} from './events.js';
+import {beamM,helicopter,spotM,swat} from './units.js';
 
 export function response(scene,fixed,near,car,say) {
 	function group() {
@@ -10,50 +11,23 @@ export function response(scene,fixed,near,car,say) {
 		return g;
 	}
 	const strip=group(),van=group(),air=group();
-	const black=0x111824,steel=0x324558,white=0xe4eae3;
-	const spike=batch(strip),truck=batch(van),heli=batch(air);
+	const black=0x111824,white=0xe4eae3;
+	const spike=batch(strip);
 	spike.box(0,.055,0,7,.1,.45,black);
 	for(let i=-13;i<=13;i++) {
 		spike.box(i*.25,.16,0,.075,.26,.07,white);
 		if(i%2) spike.box(i*.25,.11,0,.22,.02,.42,0xffae24);
 	}
 	spike.finish();
-	truck.box(0,1.38,0,6,1.95,2.4,black);
-	truck.box(-2,1.83,0,1.7,.7,2.43,steel);
-	truck.box(0,.9,0,6.1,.15,2.47,white);
-	for(const s of [-1,1]) {
-		truck.box(1.8*s,.5,0,.95,.95,2.48,0x090b10);
-		truck.box(.5*s,2.42,0,1,.2,.45,s>0?0xe32524:0x2866ff);
-	}
-	const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;
-	const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='900 55px Arial';ctx.fillText('S.W.A.T.',8,52);
-	const label=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true});
-	for(const s of [-1,1]) {
-		const m=new THREE.Mesh(new THREE.PlaneGeometry(2.9,.72),label);
-		m.position.set(.83,1.7,1.22*s);m.rotation.y=s>0?0:Math.PI;van.add(m);
-	}
-	truck.finish();
-	heli.box(0,0,0,1.75,1.45,3,black);
-	heli.box(0,.1,1.2,1.8,.9,1.25,steel);
-	heli.box(0,.23,-3,.4,.42,3.8,white);
-	heli.box(0,.6,-4.75,.15,1.6,.6,black);
-	for(const s of [-1,1]) {
-		heli.box(.88*s,-1,0,.12,.12,3.6,black);
-		heli.box(.8*s,-.8,0,.12,.5,.12,black);
-	}
-	heli.finish();
-	const rotor=new THREE.Group(),blades=batch(rotor);
-	air.add(rotor);rotor.position.y=1;
-	blades.box(0,0,0,10,.07,.19,black);blades.box(0,0,0,.19,.07,10,black);blades.finish();
-	const beam=new THREE.Mesh(new THREE.ConeGeometry(3.8,1,24,1,true),
-		new THREE.MeshBasicMaterial({color:0xfff3b9,transparent:true,opacity:.12,depthWrite:false}));
-	const spot=new THREE.Mesh(new THREE.CircleGeometry(3.8,32),beam.material);
+	const {flash}=swat(van),{rotor,tail,lights}=helicopter(air);
+	const beam=new THREE.Mesh(new THREE.ConeGeometry(3.8,1,48,8,true),beamM());
+	const spot=new THREE.Mesh(new THREE.CircleGeometry(3.8,48),spotM());
 	spot.rotation.x=-Math.PI/2;scene.add(beam,spot);
 	const up=new THREE.Vector3(0,1,0),axis=new THREE.Vector3();
 	const barrier=fixed(0,-40,0,6.2,2.5,2.5);
 	barrier.setEnabled(false);
-	const bounds=new THREE.Box3();
-	let post,age;
+	const bounds=new THREE.Box3(),ahead=new THREE.Vector3(0,0,1),was=new THREE.Vector3(),drift=new THREE.Vector3(),lens=new THREE.Vector3();
+	let post,age,clock=0;
 	function clear() {
 		strip.visible=van.visible=air.visible=beam.visible=spot.visible=false;
 		barrier.setEnabled(false);
@@ -78,12 +52,13 @@ export function response(scene,fixed,near,car,say) {
 		}
 		if(level>=4) {
 			air.visible=beam.visible=spot.visible=true;
-			air.position.copy(car.group.position).add(new THREE.Vector3(6,11,-5));
+			ahead.copy(car.forward());air.position.copy(car.group.position).addScaledVector(ahead,26).setY(19);was.copy(air.position);drift.set(0,0,0);
 		}
 		emit('police.deployed',{level});
 	}
 	function update(dt) {
 		if(!post) return;
+		clock+=dt;flash.forEach((m,i)=>m.material.color.setHex(m.userData.hex).multiplyScalar(Math.sin(clock*13+i*Math.PI)>0?3.4:.25));
 		const p=car.group.position;
 		if(strip.visible && car.horizontalSpeed()>1 && onSpikes(p,post)) {
 			strip.visible=false;
@@ -97,12 +72,20 @@ export function response(scene,fixed,near,car,say) {
 		if(!air.visible) return;
 		age+=dt;
 		rotor.rotation.y+=dt*29;
-		axis.set(p.x+7*Math.cos(age*.55),11+Math.sin(age),p.z+7*Math.sin(age*.55));
-		air.position.lerp(axis,1-Math.exp(-dt*2.7));
-		air.rotation.y=Math.atan2(p.x-air.position.x,p.z-air.position.z);
+		// Out in front and off to one side, swinging across, where you can see it and it isn't sat between you and the car
+		tail.rotation.x+=dt*41;const blink=(age*1.3)%1<.12;lights[2].visible=lights[3].visible=blink;
+		const f=car.forward();ahead.lerp(f,1-Math.exp(-dt*1.1)).setY(0);if(ahead.lengthSq()<.01) ahead.copy(f);ahead.normalize();
+		const away=9.5+1.5*Math.sin(age*.4),across=7.5*Math.sin(age*.5+1.2);
+		axis.set(p.x+ahead.x*away+ahead.z*across,9.6+.7*Math.sin(age*1.1),p.z+ahead.z*away-ahead.x*across);
+		air.position.lerp(axis,1-Math.exp(-dt*2.2));
+		// It tips the way it's going, and keeps its nose on you
+		if(dt>0) drift.lerp(axis.subVectors(air.position,was).divideScalar(dt),1-Math.exp(-dt*3));was.copy(air.position);
+		const yaw=Math.atan2(p.x-air.position.x,p.z-air.position.z),c=Math.cos(yaw),n=Math.sin(yaw);
+		air.rotation.set(THREE.MathUtils.clamp((drift.x*n+drift.z*c)*.018,-.3,.3)+.10,yaw,THREE.MathUtils.clamp(-(drift.x*c-drift.z*n)*.018,-.3,.3),'YXZ');
 		spot.position.set(p.x,.22,p.z);
-		axis.subVectors(air.position,spot.position);
-		beam.position.lerpVectors(air.position,spot.position,.5);
+		// From the lamp under its belly
+		lens.set(.55,-1.1,.95).applyEuler(air.rotation).add(air.position);axis.subVectors(lens,spot.position);
+		beam.position.lerpVectors(lens,spot.position,.5);
 		beam.scale.y=axis.length();
 		beam.quaternion.setFromUnitVectors(up,axis.normalize());
 	}

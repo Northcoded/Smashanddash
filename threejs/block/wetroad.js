@@ -10,7 +10,7 @@ export const WATER = `
 		float kerb=max(smoothstep(7.1,9.1,a.x)*step(a.x,9.4)*smoothstep(9.6,13.,a.y),smoothstep(7.1,9.1,a.y)*step(a.y,9.4)*smoothstep(9.6,13.,a.x));
 		float low=n2(g*.19+3.)*.50+n2(g*.43+n2(g*.9)*.6)*.32+n2(g*1.35+9.)*.13+n2(g*5.3)*.05;
 		low-=kerb*(.05+.16*n2(g*.21+40.));   // roads slope to the gutter
-		return vec2(smoothstep(.375,.29,low),smoothstep(.56,.33,low));
+		return vec2(smoothstep(.385,.235,low),smoothstep(.60,.28,low));
 	}\n`;
 
 // Swaps the plain mirror's surface for the soaked one. grain: the asphalt's bumps
@@ -40,9 +40,11 @@ export function wetRoad(look, rain, grain) {
 				vec3 pool=vec3(0.);
 				if(w.x>.002){vec3 r=rings(g)*rain*smoothstep(48.,22.,far);vec2 s=vec2(n2(g*1.7+uTime*.35),n2(g*1.7+vec2(9.,-uTime*.3)))-.5;
 					vec2 p=q+r.xy*.006+s*vec2(.0025,.006)*(.4+rain);
-					pool=min(textureLod(clear,p,1.1).rgb,vec3(1.6))*.45+min(textureLod(clear,p+vec2(0.,.010),2.3).rgb,vec3(2.))*.30+texture2D(smear,p).rgb*.35;pool=pool*(.62+.62*graze)+film*.45+near*.05;
+					pool=min(textureLod(clear,p,1.1).rgb,vec3(1.6))*.45+min(textureLod(clear,p+vec2(0.,.010),2.3).rgb,vec3(2.))*.30+texture2D(smear,p).rgb*.35;pool=pool*(.52+.62*graze)+film*.45+near*.05;
 					pool+=pool*r.z*1.1+texture2D(smear,q).rgb*r.z*.25;}
 				vec3 c=mix(film,pool,w.x);
+				// Shopfronts at their brightest shouldn't outshine the shop
+				c/=1.+.42*max(0.,max(c.r,max(c.g,c.b))-.25);
 				// Down at street level a headlight's reflection would fill the picture. Bright stays bright, but not blinding
 				c/=1.+max(c.r,max(c.g,c.b))*5.*smoothstep(.34,.10,up);
 				gl_FragColor=vec4(c*strength*exp(-far*far*haze*haze),1.);}`,

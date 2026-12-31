@@ -39,13 +39,28 @@ function faces([x0, x1, z0, z1], street, each) {
 const lamp = (F, u, c, power = .8, r = 7) => { const [x, , z] = F.at(u, 2.4, 0); K.lights.push({ x, z, r, color: RGB[c] ?? c, power }); };
 const name = (F, u, y, w) => K.signs.push({ pos: new THREE.Vector3(...F.at(u, .5, y)), yaw: F.ry, w, h: w * .25, pick: Math.floor(R() * 16), base: new THREE.Vector3(), tall: .01 });
 const solid = (x0, x1, z0, z1, h) => K.boxes.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, h, z1)));
-// Up top. Tidy: a couple of big plain things, not a scrapyard
+// Up top. You see a lot of it from here, so it's worth a look: felt with ponds on it, and a few proper things to sit on it
+for (const m of K.roofMs) m.color.multiplyScalar(2.1);
+const hutM = wallMat('stucco', 0xb9a99e, .75), skyM = lit(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .86, .42) }), .25), acM = mat(0xaab0b4), ductM = metalM, tarM = mat(0x2a2830);
 function roof(x0, x1, z0, z1, h, floor, lip, n = 2) {
-	const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-	box(w - .5, .1, d - .5, floor, cx, h + .06, cz);
-	for (const [a, b, c, e] of [[cx, z0 + .16, w, .32], [cx, z1 - .16, w, .32], [x0 + .16, cz, .32, d], [x1 - .16, cz, .32, d]]) box(c, .72, e, lip, a, h + .36, b);
-	for (let i = 0; i < n; i++) { const q = rng(1.3, 2.1), a = rng(x0 + 2.4, x1 - 2.4), b = rng(z0 + 2.4, z1 - 2.4); box(q * 1.5, q * .7, q, metalM, a, h + .1 + q * .35, b); box(q * 1.2, .06, q * .7, darkM, a, h + .13 + q * .7, b); }
+	const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = own(Math.round(cx * 31 + cz * 17 + h * 7)), top = h + .11, one = (l) => l[Math.floor(r() * l.length)];
+	box(w - .5, .1, d - .5, one(K.roofMs), cx, h + .06, cz);
+	for (const [a, b, c, e] of [[cx, z0 + .16, w, .32], [cx, z1 - .16, w, .32], [x0 + .16, cz, .32, d], [x1 - .16, cz, .32, d]]) { box(c, .72, e, lip, a, h + .36, b); box(c + .1, .09, e + .1, metalM, a, h + .76, b); }
+	for (let i = 0; i < n; i++) { rng(0, 1); rng(0, 1); rng(0, 1); }   // keeps the rest of the town where it was
+	if (Math.abs(cx) > 90 || Math.abs(cz) > 110) return;
+	// Everything gets its own patch, so nothing overlaps
+	const cols = Math.max(1, Math.floor((w - 2) / 4.6)), rows = Math.max(1, Math.floor((d - 2) / 4.6)), spots = Array.from({ length: cols * rows }, (_, i) => [x0 + 1 + (w - 2) * ((i % cols) + .5) / cols, z0 + 1 + (d - 2) * (Math.floor(i / cols) + .5) / rows]).sort(() => r() - .5);
+	const put = { ac(a, b) {
+		const q = 1.25 + r() * .5; bit(acM, a, top + .18 + q * .36, b, q * 1.45, q * .72, q); for (const s of [-1, 1]) bit(tarM, a, top + .09, b + s * q * .38, q * 1.5, .18, .14);
+		for (let v = 0; v < 5; v++) for (const s of [-1, 1]) bit(darkM, a, top + .30 + q * .12 * (v + .4), b + s * (q / 2 + .01), q * 1.2, .035, .03);
+		for (const s of [-1, 1]) { inst('fan', fanG, darkM, a + s * q * .36, top + .20 + q * .72, b, 0, q * .29, .06, q * .29); for (let k = 0; k < 2; k++) bit(acM, a + s * q * .36, top + .25 + q * .72, b, q * .54, .02, .07, k * 1.57 + .6); }
+	}, sky(a, b) { bit(tarM, a, top + .16, b, 2.0, .32, 3.0); for (const k of [-1, 0, 1]) { bit(skyM, a, top + .34, b + k * .94, 1.72, .05, .82); bit(metalM, a, top + .37, b + k * .94, .05, .05, .84); } },
+	hut(a, b) { box(2.5, 2.2, 2.3, hutM, a, top + 1.1, b); bit(tarM, a, top + 2.25, b, 2.7, .1, 2.5); bit(darkM, a, top + .98, b + 1.17, .95, 1.9, .06); bit(K.roofLampM, a, top + 2.05, b + 1.24, .34, .14, .16); K.pool(a, top + .02, b + 2.1, 6.5); },
+	duct(a, b) { const l = 2.4 + r() * 1.2; bit(ductM, a, top + .42, b, .5, .42, l); bit(ductM, a, top + .24, b - l * .42, .56, .36, .56); bit(ductM, a, top + .62, b + l * .42, .56, .8, .56); bit(darkM, a, top + .8, b + l * .42 + .29, .42, .3, .03); },
+	pipes(a, b) { for (let i = 0; i < 3; i++) { const q = .8 + r() * .7, u = a + (i - 1) * .8, v = b + (r() - .5) * 1.4; inst('fan', fanG, metalM, u, top + q / 2, v, 0, .09, q, .09); inst('fan', fanG, darkM, u, top + q + .05, v, 0, .17, .12, .17); } } }, order = [one(['hut', 'sky']), 'ac', one(['sky', 'duct']), 'pipes', 'ac', 'duct'];
+	spots.slice(0, Math.max(2, Math.ceil(spots.length * .55))).forEach(([a, b], i) => put[order[i % order.length]](a, b));
 }
+const fanG = new THREE.CylinderGeometry(1, 1, 1, 14), bit = (m, x, y, z, a, b, c, ry = 0) => inst('u' + m.uuid, unit, m, x, y, z, ry, a, b, c);
 
 const PASTEL = [0xffc9bd, 0xfff0d6, 0xbfe8df, 0xffd9a8, 0xf6f2ec, 0xc9d8f2, 0xffb8c4];
 function sunset(x0, x1, z0, z1, floors, o) {
@@ -143,15 +158,51 @@ export function dress(on, w, h, z, a = 'pink', b = 'cyan') {
 }
 const cream = new THREE.MeshStandardMaterial({ color: 0xe9dccb, roughness: .7 });
 
-// Palms along the kerb, for the coast
-const palmG = Array.from({ length: 13 }, (_, i) => {
-	const long = i % 3 ? 3 : 2.3, g = new THREE.PlaneGeometry(1, 1, 2, 7), p = g.attributes.position, up = i % 3 ? .75 : 1.5;
-	for (let k = 0; k < p.count; k++) { const t = p.getY(k) + .5, x = p.getX(k) * 2, w = .52 * Math.sin(Math.PI * Math.min(1, t * .86 + .1)); p.setXYZ(k, x * w * .5, up * t - 2.3 * t * t - Math.abs(x) * .16, .12 + long * t * (1 - .16 * t)); }
-	g.computeVertexNormals(); return g.rotateY(i * 2.4);
-});
-const leafM = new THREE.MeshStandardMaterial({ color: 0x2c5a34, roughness: .6, side: THREE.DoubleSide }), barkM = mat(0x7a6248);
-export function palm(x, z) { const h = rng(6.2, 8.4), lean = rng(-.25, .25); for (let i = 0; i < 6; i++) inst('trunk', trunkG, barkM, x + lean * (i / 6) ** 2 * 3, h * (i + .5) / 6, z, i, 1.25 - i * .09, h / 6 + .05, 1.25 - i * .09); palmG.forEach((g, i) => inst('palm' + i, g, leafM, x + lean * 3, h + .1, z, x, 1, 1, 1)); K.trunks.push([x, z, .5, .5]); }
-const trunkG = new THREE.CylinderGeometry(.13, .15, 1, 9);
+// Palms along the kerb, for the coast. Real fronds: a rib with leaflets down both sides, live ones up top, dead ones hanging under them
+const own = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function crown(seed) {
+	const r = own(seed), P = [], C = [], A = new THREE.Vector3(), B = new THREE.Vector3(), L = new THREE.Vector3(), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3();
+	const tri = (a, b, c, k) => { P.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); C.push(...k[0], ...k[1], ...k[2]); };
+	const frond = (yaw, rise, droop, long, dead) => {
+		const at = (t, o) => { const out = .10 + long * t * (1 - .12 * t); return o.set(Math.sin(yaw) * out, rise * t - droop * t * t, Math.cos(yaw) * out); }, n = dead ? 11 : 19, warm = r() * .5;
+		const tone = (k, tip) => dead ? [.30 * k, .20 * k, .10 * k] : [(.075 + .10 * tip + .05 * warm) * k, (.185 + .10 * tip) * k, (.050 + .015 * tip) * k];
+		S.set(Math.cos(yaw), 0, -Math.sin(yaw));
+		for (let i = 0; i < 6; i++) { at(i / 6, A); at((i + 1) / 6, B); const w = .035 * (1 - i / 7), a = A.clone().addScaledVector(S, w), b = A.clone().addScaledVector(S, -w), c = tone(1.5, .5); tri(a, B.clone(), b, [c, c, c]); }
+		for (let i = 1; i <= n; i++) for (const s of [-1, 1]) {
+			const t = i / (n + .6), size = (dead ? .34 : .74) * Math.sin(Math.PI * Math.min(1, t * .80 + .16)) * (.88 + r() * .24); at(t, A); at(Math.min(1, t + .04), B); T.subVectors(B, A).normalize();
+			// Leaflets sweep forward and hang from the rib, more toward the end
+			L.copy(S).multiplyScalar(s).addScaledVector(T, .55 + t * .6).addScaledVector(Y, -.28 - t * .5 - r() * .16).normalize().multiplyScalar(size);
+			const w = long * .030, a = A.clone().addScaledVector(T, -w), b = A.clone().addScaledVector(T, w), m = a.clone().add(b).multiplyScalar(.5).addScaledVector(L, .5).addScaledVector(Y, .05), e = A.clone().add(L), k = .62 + r() * .5, x = tone(k * .75, 0), y = tone(k, .4), z = tone(k * 1.15, 1);
+			tri(a, b, m, [x, x, y]); tri(a, m, e, [x, y, z]); tri(m, b, e, [y, x, z]);
+		}
+	};
+	for (let i = 0; i < 9; i++) frond(i * 2.4 + r() * .4, 1.75 + r() * .5, 1.7 + r() * .5, 2.1 + r() * .4);
+	for (let i = 0; i < 9; i++) frond(i * 2.4 + 1 + r() * .4, .75 + r() * .4, 2.0 + r() * .5, 2.7 + r() * .4);
+	for (let i = 0; i < 7; i++) frond(i * .9 + r() * .4, -.2, 1.5 + r() * .5, .95 + r() * .3, true);
+	const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals();
+	// Light them as one round head rather than a thousand flat blades
+	const n = g.attributes.normal, p = g.attributes.position; for (let i = 0; i < n.count; i++) { A.fromBufferAttribute(n, i); if (A.y < 0) A.negate(); B.fromBufferAttribute(p, i).setY(p.getY(i) + 1.6).normalize(); A.lerp(B, .6).normalize(); n.setXYZ(i, A.x, A.y, A.z); }
+	return g;
+}
+const BEND = .62;
+function trunk() {
+	// Old leaf scars all the way up: each ring flares, then steps in
+	const rings = 30, around = 10, P = [], C = [], I = []; for (let i = 0; i <= rings * 2; i++) { const t = Math.floor(i / 2 + (i % 2 ? .5 : 0)) / rings, y = Math.min(1, t), w = (.115 + .075 * (1 - y) ** 3 + (y > .93 ? .05 : 0)) * (i % 2 ? 1.13 : .95), k = i % 2 ? .30 : .16; for (let j = 0; j <= around; j++) { const a = j / around * Math.PI * 2; P.push(Math.cos(a) * w + BEND * y * y, y, Math.sin(a) * w); C.push(k * 1.12, k * .92, k * .72); } }
+	for (let i = 0; i < rings * 2; i++) for (let j = 0; j < around; j++) { const a = i * (around + 1) + j, b = a + around + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+	const g = new THREE.BufferGeometry(); g.setIndex(I); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
+}
+const crowns = [crown(11), crown(29), crown(53)], trunkG = trunk(), leafM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, side: THREE.DoubleSide, envMapIntensity: .7 }), barkM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
+leafM.onBeforeCompile = (h) => {
+	Object.assign(h.uniforms, { uTime: shared.uTime });
+	h.vertexShader = 'uniform float uTime;\n' + h.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+		float away=length(position.xz),beat=uTime*1.5+instanceMatrix[3].x*.7+instanceMatrix[3].z*.4;transformed.y+=sin(beat+position.x*1.3+position.z*1.7)*.055*away;transformed.x+=sin(beat*.7+position.y)*.035*away;`);
+	// Both faces take the light the same way
+	h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
+}; leafM.customProgramCacheKey = () => 'frond';
+export function palm(x, z) {
+	const h = rng(6.2, 8.4), lean = rng(-.25, .25), turn = lean * 12 + x, i = Math.abs(Math.floor(h * 97)) % 3; inst('trunk', trunkG, barkM, x, .1, z, turn, 1, h, 1);
+	inst('crown' + i, crowns[i], leafM, x + Math.cos(turn) * BEND, h + .05, z - Math.sin(turn) * BEND, turn * 3, 1, 1, 1); K.trunks.push([x, z, .5, .5]);
+}
 
 export const TOWNS = { sunset, hard, neon };
 export function makeTown(which) { const f = TOWNS[which]; return (x0, x1, z0, z1, floors, style, o = {}) => floors > 8 && which === 'sunset' ? highrise(x0, x1, z0, z1, floors) : floors > 8 || o.plain && which !== 'hard' && Math.abs((x0 + x1) / 2) > 110 ? K.building(x0, x1, z0, z1, floors, style, o) : f(x0, x1, z0, z1, floors, o); }

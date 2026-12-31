@@ -131,6 +131,10 @@ The crew, the police and the people on the street are textured models, 9,000 to 
 - The same models sit in the cars (`seated` in `figure.js`, `aboard` in `getaway.js`).
 - `tools/people/person.mjs` turns a rigged A-pose model into one of these. `people.json` says where each face is and where the hair starts.
 
+## The heavy police
+
+`units.js` builds the helicopter and the SWAT truck in code. `response.js` decides when they turn up. The helicopter stays ahead of the car, off to one side, so it never hangs between the camera and you.
+
 ## Towns
 
 `town.js` makes the buildings. Sunset Strip is the town; `highrise` is its skyline and `dress` is what the shops you can rob wear. Two others are kept for later: `?town=hard`, `?town=neon`. B swaps between them. Lit things use `lit()`, which pales them by day.
