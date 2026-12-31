@@ -146,6 +146,13 @@ function body(kind, only) {
 // ---- Detailed people. Each is one textured model already standing like REST and tied to the same bones, so everything below that moves a body moves theirs.
 // Hats and hair come off, faces still go to rubber, and a photo still fits over the front.
 export const MADE = {};
+// How far eyes come out in a scream: 0 stays in the head, 1 pops, 2 leaves on stalks. Remembered
+const POPS = ['normal', 'popping', 'ridiculous'];
+export const eyes = {
+	uPop: { value: 1 }, get name() { return POPS[this.uPop.value]; },
+	next() { this.uPop.value = (this.uPop.value + 1) % POPS.length; try { localStorage.setItem('eyes', this.name); } catch { /* private window */ } },
+};
+try { const i = POPS.indexOf(localStorage.getItem('eyes')); if (i >= 0) eyes.uPop.value = i; } catch { /* nothing kept */ }
 const TEXTURED = 13, UNLESS_BALD = 31, NO_CAP = 30;
 export async function loadPeople(names = ['silas', 'vern', 'rafe', 'perry', 'merrow', 'koski', 'yuppie', 'boss', 'tourist']) {
 	const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), from = new GLTFLoader();
@@ -295,7 +302,7 @@ export class Figures {
 					if(hd){vec3 c=vec3(0.,1.56,0.);p=c+(p-c)*(1.+.45*Y);}}
 				return p+n*vec3(1.,.25,1.)*part.z*bodyAt(1).w*.075;}\n`;
 		// The same, for the detailed ones: four bones a point, and features placed to suit each face
-		const headMade = `uniform sampler2D uBody;uniform vec3 uEyeL,uEyeR,uMouth,uNeck;uniform vec4 uPic;attribute float who;attribute vec4 bon,wgt;attribute vec3 part;
+		const headMade = `uniform sampler2D uBody;uniform vec3 uEyeL,uEyeR,uMouth,uNeck;uniform vec4 uPic;uniform float uPop;attribute float who;attribute vec4 bon,wgt;attribute vec3 part;
 			vec4 bodyAt(int x){return texelFetch(uBody,ivec2(x,int(who+.5)),0);}
 			vec3 onBone(vec4 p,float b){int x=${INFO}+int(b+.5)*3;return vec3(dot(bodyAt(x),p),dot(bodyAt(x+1),p),dot(bodyAt(x+2),p));}
 			vec3 skinned(vec3 p,float w){vec4 q=vec4(p,w);vec3 a=onBone(q,bon.x)*wgt.x;if(wgt.y>.002)a+=onBone(q,bon.y)*wgt.y;if(wgt.z>.002)a+=onBone(q,bon.z)*wgt.z;if(wgt.w>.002)a+=onBone(q,bon.w)*wgt.w;return a;}
@@ -306,10 +313,10 @@ export class Figures {
 				else if(s==${TEXTURED}){if(face&&hw>.5){float a=clamp((p.x-uPic.x)/(.1045*uPic.w),-1.,1.),z=uPic.z-.127*uPic.w*(1.-sqrt(1.-a*a)*.65-.35)-.026;if(abs(p.y-uPic.y)<.15*uPic.w)p.z=min(p.z,max(z,uPic.z-.13*uPic.w));}
 					p.y-=.050*Y*part.z;}
 				else if(part.z>.5){if(face)return vec3(uNeck.x,uNeck.y+.1,0.);vec3 c=part.z<1.5?uEyeL:part.z<2.5?uEyeR:uMouth;float k=smoothstep(.04,.30,Y);
-					p=part.z>2.5?c+(p-c)*vec3(k*(1.+.5*Y),k*(.6+1.5*Y),k)-vec3(0.,.012,-.002)*Y:c+(p-c)*k*(.8+.8*Y)-vec3(0.,0.,.012*(1.-k));}
+					p=part.z>2.5?c+(p-c)*vec3(k*(1.+.5*Y),k*(.6+1.5*Y),k)-vec3(0.,.012,-.002)*Y:c+(p-c)*k*min(uPop,1.)*(.8+.8*Y)*(1.+.3*max(uPop-1.,0.))-vec3(0.,0.,.012*(1.-k))+vec3(part.z<1.5?-.013:.013,.006,.075)*max(uPop-1.,0.)*k*Y;}
 				return mix(p,uNeck+(p-uNeck)*(face?1.20+.42*Y:1.+.45*Y),hw);}\n`;
 		const patch = (m, look, made) => {
-			const suit = made && { uEyeL: { value: new THREE.Vector3(...made.eyes[0]) }, uEyeR: { value: new THREE.Vector3(...made.eyes[1]) }, uMouth: { value: new THREE.Vector3(...made.mouth) }, uNeck: { value: new THREE.Vector3(...made.neck) }, uPic: { value: new THREE.Vector4(...made.face) }, uTone: { value: new THREE.Color(made.skin) }, uLocks: { value: new THREE.Color(made.hair) }, uVary: { value: new THREE.Vector2(made.street ? 1 : 0, made.street || made.cop ? 1 : 0) } };
+			const suit = made && { uPop: eyes.uPop, uEyeL: { value: new THREE.Vector3(...made.eyes[0]) }, uEyeR: { value: new THREE.Vector3(...made.eyes[1]) }, uMouth: { value: new THREE.Vector3(...made.mouth) }, uNeck: { value: new THREE.Vector3(...made.neck) }, uPic: { value: new THREE.Vector4(...made.face) }, uTone: { value: new THREE.Color(made.skin) }, uLocks: { value: new THREE.Color(made.hair) }, uVary: { value: new THREE.Vector2(made.street ? 1 : 0, made.street || made.cop ? 1 : 0) } };
 			m.userData.suit = suit;
 			m.onBeforeCompile = (s) => {
 				Object.assign(s.uniforms, shared, FACES, { uBody }, suit);

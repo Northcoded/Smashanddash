@@ -125,7 +125,7 @@ The crew, the police and the people on the street are textured models, 9,000 to 
 
 - Hair and police caps are separate, so they still fly off. There's a skull underneath.
 - Broad people carry their shoulders and hips out (`sh`, `hp`), and `splay` keeps arms off a belly.
-- Screaming swells the head, drops the jaw and pops the eyes. The eye and mouth positions are per person.
+- Screaming swells the head, drops the jaw and pops the eyes. Pause, Screaming eyes: normal, popping or ridiculous. It's remembered. The eye and mouth positions are per person.
 - Everyone also has a version of about 4,000 triangles, used when they're small on the screen. `Figures.show` picks.
 - Three street models make the whole crowd. The shader gives each person their own clothes, skin and hair colour. The hot dog is still a simple body.
 - The same models sit in the cars (`seated` in `figure.js`, `aboard` in `getaway.js`).

@@ -47,7 +47,7 @@ import { bend, Route, soon } from './route.js';
 import { makeCargo } from './cargo.js';
 import { makeTown, palm, TOWNS } from './town.js';
 import { hero, loadCars } from './getaway.js';
-import { loadPeople } from './figure.js';
+import { eyes, loadPeople } from './figure.js';
 import { HAULS } from './haul.js';
 import { Voices } from './voices.js';
 import { Banter, whereabouts, side } from './banter.js';
@@ -1608,6 +1608,9 @@ $('resume').onclick=()=>menu.close();
 const goreButton=$('gore'), goreLabel=()=>{ goreButton.textContent=`Blood: ${streaks.on?'on':'off'}`; goreButton.setAttribute('aria-pressed',streaks.on); };
 goreButton.onclick=()=>{ streaks.set(!streaks.on); goreLabel(); };
 goreLabel();
+const eyesButton=$('eyes'), eyesLabel=()=>{ eyesButton.textContent=`Screaming eyes: ${eyes.name}`; };
+eyesButton.onclick=()=>{ eyes.next(); eyesLabel(); };
+eyesLabel();
 menu.onclose=()=>{
 	if(faces.open || menu.open) return;
 	window.game.paused=false;
