@@ -5,7 +5,7 @@ import { Cabin } from './chaos.js';
 // to the model so even a fully open door cannot snag a steering collider.
 export function rig(g, mesh, paint, trim, wheels, made) {
 	const data = g.userData, { from, place } = mesh.geometry.userData;
-	const P = mesh.geometry.attributes.position, rest = P.array.slice();
+	const people = mesh.userData.people, P = mesh.geometry.attributes.position, rest = P.array.slice();
 	const cabin = data.cabin = new Cabin(place.length);
 	const doors = data.doors = made ?? place.map(([x,,z], i) => {
 		const hinge = new THREE.Group();
@@ -22,7 +22,7 @@ export function rig(g, mesh, paint, trim, wheels, made) {
 		return hinge;
 	});
 	const weight = new Float32Array(P.count);
-	for (const [i,[,,z]] of place.entries()) {
+	if (!people) for (const [i,[,,z]] of place.entries()) {
 		for (let j=from[i]; j<from[i+1]; j++) {
 			const k = THREE.MathUtils.smoothstep(P.getY(j), place[i][1]-.57, place[i][1]-.12);
 			weight[j] = k * (i ? 1 : 1-THREE.MathUtils.smoothstep(P.getZ(j)-z,.2,.48));
@@ -31,6 +31,7 @@ export function rig(g, mesh, paint, trim, wheels, made) {
 	const last = place.map(()=>new THREE.Vector3());
 	function pose(i, s = cabin.seats[i]) {
 		last[i].copy(s);
+		if (people) { people[i].visible = s.occupied; people[i].userData.sway.value.copy(s); return; }
 		for (let j=from[i]; j<from[i+1]; j++) {
 			const k = j*3, w = weight[j];
 			if (!s.occupied) P.setXYZ(j, 0,.5,0);

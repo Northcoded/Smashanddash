@@ -4,4 +4,4 @@ The crew's voices (silas, vern, rafe, perry) were made with ElevenLabs' built-in
 
 - `getaway.glb`, `patrol.glb`, `sedan.glb`, `wagon.glb`, `coupe.glb` (the cars): generated with Tripo AI (tripo3d.ai), then cut up and slimmed down for this game.
 
-`silas.glb`, `vern.glb`, `rafe.glb`, `perry.glb`, `merrow.glb`, `koski.glb`: the crew and the police. Made with Tripo AI from our own descriptions, then slimmed and tied to the game's skeleton by `tools/people/person.mjs`.
+`silas.glb`, `vern.glb`, `rafe.glb`, `perry.glb`, `merrow.glb`, `koski.glb`, `yuppie.glb`, `boss.glb`, `tourist.glb`: the crew, the police and the people on the street. Made with Tripo AI from our own descriptions, then slimmed and tied to the game's skeleton by `tools/people/person.mjs`.

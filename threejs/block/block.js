@@ -552,6 +552,7 @@ const marks = new TyreMarks(scene);
 const streaks = new Blood(scene, { world, near, low: quality === 'low', floor: (x, z) => onWalk(x, z) ? inRoom2(x, z) ? .18 : .15 : 0 });
 people.street.streaks = streaks;
 people.loose.roll = (o, x, z, half) => streaks.roll(o, x, z, half, 3);
+people.figures.eye = { get x() { return camera.position.x; }, get y() { return camera.position.y; }, get z() { return camera.position.z; }, get wide() { return Math.tan(camera.fov * Math.PI / 360); } };
 streaks.stain = (f, much) => people.figures.stain(f, much);
 // Ordinary buildings are drawn a little behind their colliders. The shops aren't
 streaks.inset = (p, n) => inRoom2(p.x - n.x * .6, p.z - n.z * .6) || inRoom2(p.x + n.x * .6, p.z + n.z * .6) ? 0 : .27;
@@ -1114,7 +1115,7 @@ people.canSee = (from,to) => !blocked(from,to,1.55,1,.05);
 // Shadows of buildings are kept, not redrawn. The siren's is drawn in six directions, so only cars and people go into it.
 const shadows = new KeptShadows(renderer, K.stage, [look.sun, ...lampSpots]);
 let still = null;
-shadows.only.set(copLight[0], () => { if (!still) { const live = new Set(people.groups.map((g) => g.mesh)); for (const l of fleet.lots) for (const m of l.big) live.add(m); for (const u of [car, ...cops.map((q) => q.car)]) u.group.traverse((m) => live.add(m)); still = []; scene.traverse((m) => { if (m.isMesh && m.castShadow && !live.has(m)) still.push(m); }); } return still; });
+shadows.only.set(copLight[0], () => { if (!still) { const live = new Set(people.groups.flatMap((g) => g.far ? [g.mesh, g.far] : [g.mesh])); for (const l of fleet.lots) for (const m of l.big) live.add(m); for (const u of [car, ...cops.map((q) => q.car)]) u.group.traverse((m) => live.add(m)); still = []; scene.traverse((m) => { if (m.isMesh && m.castShadow && !live.has(m)) still.push(m); }); } return still; });
 let hole = 0, tick = 0, sprayT = 0, steamT = 0;
 const white = new THREE.Color(0xffffff), flashCol = new THREE.Color(), rnd = () => Math.random() - .5;
 function vapour(dt, lead, n) {

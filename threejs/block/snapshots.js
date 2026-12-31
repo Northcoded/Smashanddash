@@ -87,7 +87,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 				for (let j=0;j<45;j++) joints[j]=a[k+1+j]+(b[k+1+j]-a[k+1+j])*mix;
 				const f=p.f;
 				F.data[f.at+3]=a[k+50];
-				F.show({at:f.at,g:f.g,row:f.row,p:joints,yell:a[k+51]},
+				F.show({at:f.at,g:f.g,made:f.made,row:f.row,p:joints,yell:a[k+51]},
 					{size:p.size,headYaw:a[k+46],headNod:a[k+47],toeL:a[k+48],toeR:a[k+49]});
 			}
 			k+=actorWidth;

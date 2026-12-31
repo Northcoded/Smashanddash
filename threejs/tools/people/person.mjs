@@ -1,15 +1,17 @@
 // node person.mjs <name> : a rigged Tripo person, put into the game's own standing pose and tied to the game's fourteen bones.
 import fs from 'fs'; import { MeshoptSimplifier as S, MeshoptDecoder } from 'meshoptimizer'; import sharp from 'sharp';
 import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-const name = process.argv[2], O = { tris: 15000, tall: 1.82, head: 1.10, colour: 2048, ...(JSON.parse(fs.readFileSync(new URL('./people.json', import.meta.url)))[name] ?? {}) };
+const name = process.argv[2], O = { tris: 15000, tall: 1.82, far: 4000, head: 1.10, colour: 2048, ...(JSON.parse(fs.readFileSync(new URL('./people.json', import.meta.url)))[name] ?? {}) };
 await S.ready; await MeshoptDecoder.ready; S.useExperimentalFeatures = true;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), d = await io.read(`${process.argv[3] ?? "."}/${name}.glb`), root = d.getRoot();
-const node = root.listNodes().find((n) => n.getSkin()), prim = node.getMesh().listPrimitives()[0], joints = node.getSkin().listJoints(), jn = joints.map((j) => j.getName().replace(/^.*:/, ''));
+const node = root.listNodes().find((n) => n.getSkin()) ?? root.listNodes().find((n) => n.getMesh()), prim = node.getMesh().listPrimitives()[0], joints = node.getSkin()?.listJoints() ?? [], jn = joints.map((j) => j.getName().replace(/^.*:/, ''));
 const A = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), T = prim.getAttribute('TEXCOORD_0'), J = prim.getAttribute('JOINTS_0'), W = prim.getAttribute('WEIGHTS_0'), V = A.getCount();
 const turn = (e) => [-e[2], e[1], e[0]];
 let lo = 9, hi = -9; const P0 = [], N0 = [], e = []; for (let i = 0; i < V; i++) { P0.push(turn(A.getElement(i, e))); N0.push(turn(N.getElement(i, e))); lo = Math.min(lo, P0[i][1]); hi = Math.max(hi, P0[i][1]); }
 const s = O.tall / (hi - lo), up = (p) => [p[0] * s, (p[1] - lo) * s, p[2] * s]; for (let i = 0; i < V; i++) P0[i] = up(P0[i]);
-const at = Object.fromEntries(joints.map((j, i) => [jn[i], up(turn(j.getWorldTranslation()))])), mean = (a, b) => a.map((x, i) => (x + b[i]) / 2);
+// No skeleton? `joints` in people.json says where they are, measured off a photo: [across, up, forward] for the left side, in the model's own units
+if (O.joints) for (const [k, q] of Object.entries(O.joints)) if (k === 'Neck') O.joints[k] = q; else { O.joints['Left' + k] = q; O.joints['Right' + k] = [2 * O.centre - q[0], q[1], q[2]]; delete O.joints[k]; }
+const at = O.joints ? Object.fromEntries(Object.entries(O.joints).map(([k, q]) => [k, up([q[0], q[1] + lo, q[2]])])) : Object.fromEntries(joints.map((j, i) => [jn[i], up(turn(j.getWorldTranslation()))])), mean = (a, b) => a.map((x, i) => (x + b[i]) / 2);
 // Everyone's a bit different across the shoulders and hips. Remember by how much, and let the game move the joints out to suit
 const cx = mean(at.LeftArm, at.RightArm)[0], ws = Math.max(0, (at.LeftArm[0] - at.RightArm[0]) / 2 - .185) * .95, hs = Math.max(0, (at.LeftUpLeg[0] - at.RightUpLeg[0]) / 2 - .095) + (O.stance ?? .012);
 const hip = mean(at.LeftUpLeg, at.RightUpLeg), sho = mean(at.LeftArm, at.RightArm);
@@ -25,8 +27,15 @@ for (const [k, L] of [[1, 'Left'], [-1, 'Right']]) { map[k > 0 ? 3 : 4] = limb(a
 	const f = at[L + 'Foot'], to = at[L + 'ToeBase'], yaw = Math.atan2(to[0] - f[0], to[2] - f[2]) * .8, c = Math.cos(-yaw), sn = Math.sin(-yaw), r = (q) => [q[0] * c + q[2] * sn, q[1], -q[0] * sn + q[2] * c]; map[k > 0 ? 11 : 12] = { p: (p) => { const q = r([p[0] - f[0], p[1], p[2] - f[2]]); return [q[0] + k * (.10 + hs), q[1], q[2] - .012]; }, n: r }; }
 const TO = (n) => { const L = n.startsWith('Left') ? 0 : 1, r = n.replace(/^Left|^Right/, ''); if (n === 'Hips') return [[0, 1]]; if (n === 'Spine') return [[0, .67], [1, .33]]; if (n === 'Spine1') return [[0, .3], [1, .7]]; if (n === 'Spine2' || r === 'Shoulder') return [[1, 1]]; if (n === 'Neck') return [[1, .5], [2, .5]]; if (n.startsWith('Head')) return [[2, 1]];
 	if (r === 'Arm') return [[3 + L, 1]]; if (r === 'ForeArm' || r.startsWith('Hand')) return [[5 + L, 1]]; if (r === 'UpLeg') return [[7 + L, 1]]; if (r === 'Leg') return [[9 + L, 1]]; if (r.startsWith('Foot') || r.startsWith('Toe')) return [[11 + L, 1]]; throw n; };
+const st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function byHand(p, w) { const u = [p[0] / s, p[1] / s, p[2] / s], j = O.joints, x = u[0] - O.centre, L = x > 0 ? 0 : 1, S = L ? 'Right' : 'Left', ax = Math.abs(x), y = u[1], q = (n) => [Math.abs(j[S + n][0] - O.centre), j[S + n][1]];
+	const h = st(j.Neck[1] - .012, j.Neck[1] + .02, y) * st(O.mane ?? .1, (O.mane ?? .1) - .012, ax); if (h > 0) { w[2] = h; w[1] = 1 - h; if (h === 1) return; }
+	const [a, e, d] = [q('Arm'), q('ForeArm'), q('Hand')], dx = d[0] - a[0], dy = d[1] - a[1], l = Math.hypot(dx, dy), t = ((ax - a[0]) * dx + (y - a[1]) * dy) / l, off = Math.abs((ax - a[0]) * dy - (y - a[1]) * dx) / l, te = Math.hypot(e[0] - a[0], e[1] - a[1]);
+	const arm = (1 - h) * (off < .075 || ax > .2 ? st(-.012, .030, t) : 0) * st(.07, .10, ax), f = st(te - .03, te + .03, t); w[3 + L] = arm * (1 - f); w[5 + L] = arm * f; const rest = 1 - h - arm; if (rest <= 0) return;
+	const hy = q('UpLeg')[1], ky = q('Leg')[1], fy = q('Foot')[1], leg = st(hy + .02, hy - .07, y), side = st(-.012, .012, x), k = st(ky + .035, ky - .035, y), an = st(fy + .012, fy - .012, y), c = st(hy + .02, hy + .14, y);
+	w[0] += rest * (1 - leg) * (1 - c); w[1] += rest * (1 - leg) * c; for (const [i, m] of [[0, side], [1, 1 - side]]) { w[7 + i] += rest * leg * m * (1 - k); w[9 + i] += rest * leg * m * k * (1 - an); w[11 + i] += rest * leg * m * k * an; } }
 const to = jn.map(TO), P = new Float32Array(V * 3), Q = new Float32Array(V * 3), U = new Float32Array(V * 2), BI = new Uint8Array(V * 4), BW = new Uint8Array(V * 4), wt = new Float32Array(V * 13), f2 = [];
-for (let i = 0; i < V; i++) { const w = wt.subarray(i * 13, i * 13 + 13); J.getElement(i, e); W.getElement(i, f2); for (let k = 0; k < 4; k++) if (f2[k] > 0) for (const [b, a] of to[e[k]]) w[b] += a * f2[k];
+for (let i = 0; i < V; i++) { const w = wt.subarray(i * 13, i * 13 + 13); if (O.joints) byHand(P0[i], w); else { J.getElement(i, e); W.getElement(i, f2); } if (!O.joints) for (let k = 0; k < 4; k++) if (f2[k] > 0) for (const [b, a] of to[e[k]]) w[b] += a * f2[k];
 	const top = [...w].map((a, b) => [a, b]).sort((a, b) => b[0] - a[0]).slice(0, 4), sum = top.reduce((a, b) => a + b[0], 0) || 1, p = [0, 0, 0], n = [0, 0, 0]; let left = 255;
 	top.forEach(([a, b], k) => { a /= sum; const q = map[b].p(P0[i]), m = (map[b].n ?? ((x) => x))(N0[i]); for (let c = 0; c < 3; c++) { p[c] += q[c] * a; n[c] += m[c] * a; } BI[i * 4 + k] = b; const z = k === 3 ? left : Math.min(left, Math.round(a * 255)); BW[i * 4 + k] = z; left -= z; }); 
 	const l = Math.hypot(...n) || 1; P.set(p, i * 3); Q.set(n.map((x) => x / l), i * 3); T.getElement(i, e); U.set(e.slice(0, 2), i * 2); }
@@ -55,5 +64,10 @@ const m0 = prim.getMaterial(), im = async (t, z, u) => o.createTexture().setMime
 // Uniforms a shade less royal
 if (O.navy) { const { data, info } = await sharp(tex.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true }); for (let i = 0; i < data.length; i += 3) { const [r, g, b] = [data[i], data[i + 1], data[i + 2]], k = Math.min(1, Math.max(0, (b - Math.max(r, g) - 8) / 24)); if (!k) continue; const l = (r + g + b) / 3; for (const [j, x, t] of [[0, r, .86], [1, g, .95], [2, b, 1.22]]) data[i + j] = Math.round(x + (l * t * .78 - x) * k); } tex.setImage(new Uint8Array(await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).png({ compressionLevel: 2 }).toBuffer())); }
 pr.setMaterial(o.createMaterial(name).setBaseColorTexture(await im(tex, c, 84)).setNormalTexture(await im(m0.getNormalTexture(), c / 2, 84)).setMetallicRoughnessTexture(await im(m0.getMetallicRoughnessTexture(), c / 2, 80)));
-o.createScene().addChild(o.createNode(name).setMesh(o.createMesh(name).addPrimitive(pr)).setExtras({ sh: +ws.toFixed(3), hp: +hs.toFixed(3), splay: O.splay ?? 0, neck: nk.map((q) => +q.toFixed(4)), eyes: O.eyes, mouth: O.mouth, skin: O.skin, hair: O.hair, face: O.face, dome: O.dome }));
+// The same person from across the street
+const few = O.far ?? 3000, XP = new Float32Array(X), XA = new Float32Array(X.length / 3 * 6); for (let i = 0; i < XP.length / 3; i++) XA.set([Y[i * 3], Y[i * 3 + 1], Y[i * 3 + 2], Z[i * 2], Z[i * 2 + 1], PT[i * 3 + 1] ? 1 : 0], i * 6);
+const [far] = S.simplifyWithAttributes(new Uint32Array(idx), XP, 3, XA, 6, [.08, .08, .08, O.far ? 2 : .6, O.far ? 2 : .6, 2], null, few * 3, .2, O.far ? ['Prune'] : ['Permissive', 'Prune']);
+const pf = o.createPrimitive(); for (const k of pr.listSemantics()) pf.setAttribute(k, pr.getAttribute(k)); pf.setIndices(a('SCALAR', new Uint16Array(far))).setMaterial(pr.getMaterial()); console.log('  far away', far.length / 3);
+const scene = o.createScene(); scene.addChild(o.createNode(name + '_far').setMesh(o.createMesh(name + '_far').addPrimitive(pf)));
+scene.addChild(o.createNode(name).setMesh(o.createMesh(name).addPrimitive(pr)).setExtras({ sh: +ws.toFixed(3), hp: +hs.toFixed(3), splay: O.splay ?? 0, neck: nk.map((q) => +q.toFixed(4)), eyes: O.eyes, mouth: O.mouth, skin: O.skin, hair: O.hair, face: O.face, dome: O.dome }));
 const out = new URL(`../../block/assets/${name}.glb`, import.meta.url).pathname; fs.writeFileSync(out, await new NodeIO().writeBinary(o)); console.log(name, 'tris', q.length / 3, 'verts', X.length / 3, 'comes off', tri.filter((t) => t[1]).length, 'shoulders +', ws.toFixed(3), 'hips +', hs.toFixed(3), 'err', err.toFixed(4), 'MB', (fs.statSync(out).size / 1e6).toFixed(2));

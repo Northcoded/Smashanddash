@@ -147,13 +147,13 @@ function body(kind, only) {
 // Hats and hair come off, faces still go to rubber, and a photo still fits over the front.
 export const MADE = {};
 const TEXTURED = 13, UNLESS_BALD = 31, NO_CAP = 30;
-export async function loadPeople(names = ['silas', 'vern', 'rafe', 'perry', 'merrow', 'koski']) {
+export async function loadPeople(names = ['silas', 'vern', 'rafe', 'perry', 'merrow', 'koski', 'yuppie', 'boss', 'tourist']) {
 	const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), from = new GLTFLoader();
-	await Promise.all(names.map(async (name) => { const g = await from.loadAsync(new URL(`./assets/${name}.glb`, import.meta.url).href); g.scene.traverse((o) => { if (o.isMesh) MADE[name] = { geo: o.geometry, mat: o.material, ...o.userData, cop: name === 'merrow' || name === 'koski' }; }); }));
+	await Promise.all(names.map(async (name) => { const g = await from.loadAsync(new URL(`./assets/${name}.glb`, import.meta.url).href); let far; g.scene.traverse((o) => { if (o.isMesh && o.name.endsWith('_far')) far = o.geometry.index; }); g.scene.traverse((o) => { if (o.isMesh && !o.name.endsWith('_far')) MADE[name] = { geo: o.geometry, far, mat: o.material, ...o.userData, cop: name === 'merrow' || name === 'koski', street: ['yuppie', 'boss', 'tourist'].includes(name) }; }); }));
 }
-function madeBody(kind) {
-	const { geo, eyes, mouth, dome, sh, cop } = MADE[kind], out = [], n = geo.attributes.position.count;
-	const base = new THREE.BufferGeometry(); base.setIndex([...geo.index.array]);
+function madeBody(kind, low) {
+	const { geo, eyes, mouth, dome, sh, cop, street, far } = MADE[kind], out = [], n = geo.attributes.position.count;
+	const base = new THREE.BufferGeometry(); base.setIndex(Array.from((low ? far : geo.index).array));
 	const f32 = (a, size) => { const v = new Float32Array(a.count * size); for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) v[i * size + k] = a.getComponent(i, k); return new THREE.BufferAttribute(v, size); };
 	base.setAttribute('position', f32(geo.attributes.position, 3)); base.setAttribute('normal', f32(geo.attributes.normal, 3)); base.setAttribute('uv', f32(geo.attributes.uv, 2));
 	base.setAttribute('bon', f32(geo.attributes.skinIndex, 4)); base.setAttribute('wgt', f32(geo.attributes.skinWeight, 4)); base.setAttribute('part', f32(geo.attributes._part, 3)); out.push(base);
@@ -165,8 +165,9 @@ function madeBody(kind) {
 	// What's under the hat, or the hair: a skull, flat underneath so it stays inside the face
 	const skull = new THREE.SphereGeometry(1, 24, 16), at = skull.attributes.position; for (let i = 0; i < at.count; i++) if (at.getY(i) < 0) at.setY(i, at.getY(i) * .25);
 	face(skull.scale(dome[3], dome[4], dome[5]).translate(dome[0], dome[1], dome[2]), cop ? HAIR : SKIN, 0, cop ? NO_CAP : HAS.bald);
-	const extras = body(cop ? 'cop' : 'crew', cop ? [HAS.face] : [HAS.face, HAS.case]).toNonIndexed(), bone = extras.attributes.bone, part = extras.attributes.part, pos = extras.attributes.position;
-	for (let i = 0; i < pos.count; i++) if (bone.getX(i) === B.FAL) pos.setX(i, pos.getX(i) + sh);
+	// A photo, and whatever's in hand
+	const extras = body(cop ? 'cop' : street ? 'jacket' : 'crew', cop ? [HAS.face] : street ? [HAS.face, HAS.case, HAS.phone, HAS.bag, HAS.brolly] : [HAS.face, HAS.case]).toNonIndexed(), bone = extras.attributes.bone, part = extras.attributes.part, pos = extras.attributes.position;
+	for (let i = 0; i < pos.count; i++) if (bone.getX(i) !== B.HEAD) pos.setX(i, pos.getX(i) + (bone.getX(i) === B.FAL ? sh : -sh));
 	const parts = Float32Array.from(part.array); tie(extras, (i) => [bone.getX(i), bone.getY(i), bone.getZ(i), [parts[i * 3], parts[i * 3 + 1], 0]]);
 	return mergeGeometries(out.map((g) => g.index ? g.toNonIndexed() : g));
 }
@@ -249,6 +250,19 @@ function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, 
 	writeBone(buf, o, B.HELD, up ? upright : h, p, HAR, size, sh);
 }
 
+// Somebody sat in a car, from the knees up. The head's at the origin, so whoever's seating them just says where it goes
+export function seated(name, q, size = .92) {
+	const made = MADE[name], src = made.geo, w = new Float64Array(POINTS * 3), buf = new Float32Array(WIDE * 4); place(pose({ hip: 0, ...q }), w, 0, 0, 0, 0, size); bones(buf, 0, w, { size }, made);
+	const { position: P, normal: N, uv: T, skinIndex: J, skinWeight: W } = src.attributes, n = P.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), low = new Uint8Array(n);
+	for (let i = 0; i < n; i++) {
+		let shin = 0; const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = N.getX(i), b = N.getY(i), c = N.getZ(i);
+		for (let k = 0; k < 4; k++) { const t = W.getComponent(i, k), j = J.getComponent(i, k); if (!t) continue; if (j >= B.SHL && j <= B.FTR) shin += t; const o = (INFO + j * 3) * 4; for (let r = 0; r < 3; r++) { const e = o + r * 4; pos[i * 3 + r] += t * (buf[e] * x + buf[e + 1] * y + buf[e + 2] * z + buf[e + 3]); nor[i * 3 + r] += t * (buf[e] * a + buf[e + 1] * b + buf[e + 2] * c); } }
+		for (let r = 0; r < 3; r++) pos[i * 3 + r] -= w[HEAD * 3 + r]; low[i] = shin > .5 ? 1 : 0;
+	}
+	const idx = [], I = src.index.array; for (let i = 0; i < I.length; i += 3) if (!(low[I[i]] && low[I[i + 1]] && low[I[i + 2]])) idx.push(I[i], I[i + 1], I[i + 2]);
+	const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => T.getComponent(i >> 1, i & 1)), 2)); g.normalizeNormals(); return g;
+}
+
 // ---- Drawing
 const COLOURS = ['top', 'legs', 'skin', 'hair', 'shoe', 'inner'];
 export class Figures {
@@ -288,23 +302,29 @@ export class Figures {
 			vec3 fleshed(vec3 p,vec3 n){int has=int(part.y+.5),all=int(bodyAt(0).w+.5),s=int(part.x+.5);
 				if(has==${UNLESS_BALD}?((all>>${HAS.bald})&1)==1:has==${NO_CAP}?((all>>${HAS.police})&1)==1:has>0&&((all>>has)&1)==0)return vec3(0.,1.,0.);
 				float Y=bodyAt(4).w,hw=dot(step(abs(bon-2.),vec4(.5)),wgt);bool face=((all>>${HAS.face})&1)==1;
-				if(s==12){p.y-=.05*Y*smoothstep(1.68,1.59,p.y);p=vec3(uPic.x+p.x*uPic.w,uPic.y+(p.y-1.7155)*uPic.w,uPic.z+(p.z-.127)*uPic.w);}
-				else if(s==${TEXTURED}){if(face&&hw>.5){float a=clamp((p.x-uPic.x)/(.1045*uPic.w),-1.,1.),z=uPic.z-.127*uPic.w*(1.-sqrt(1.-a*a)*.65-.35)-.012;if(abs(p.y-uPic.y)<.15*uPic.w)p.z=min(p.z,max(z,uPic.z-.13*uPic.w));}
+				if(s==12){p.y-=.05*Y*smoothstep(1.68,1.59,p.y);p=vec3(uPic.x+p.x*uPic.w*.90,uPic.y-.012+(p.y-1.7155)*uPic.w*.84,uPic.z+(p.z-.127)*uPic.w);}
+				else if(s==${TEXTURED}){if(face&&hw>.5){float a=clamp((p.x-uPic.x)/(.1045*uPic.w),-1.,1.),z=uPic.z-.127*uPic.w*(1.-sqrt(1.-a*a)*.65-.35)-.026;if(abs(p.y-uPic.y)<.15*uPic.w)p.z=min(p.z,max(z,uPic.z-.13*uPic.w));}
 					p.y-=.050*Y*part.z;}
 				else if(part.z>.5){if(face)return vec3(uNeck.x,uNeck.y+.1,0.);vec3 c=part.z<1.5?uEyeL:part.z<2.5?uEyeR:uMouth;float k=smoothstep(.04,.30,Y);
 					p=part.z>2.5?c+(p-c)*vec3(k*(1.+.5*Y),k*(.6+1.5*Y),k)-vec3(0.,.012,-.002)*Y:c+(p-c)*k*(.8+.8*Y)-vec3(0.,0.,.012*(1.-k));}
 				return mix(p,uNeck+(p-uNeck)*(face?1.20+.42*Y:1.+.45*Y),hw);}\n`;
 		const patch = (m, look, made) => {
-			const suit = made && { uEyeL: { value: new THREE.Vector3(...made.eyes[0]) }, uEyeR: { value: new THREE.Vector3(...made.eyes[1]) }, uMouth: { value: new THREE.Vector3(...made.mouth) }, uNeck: { value: new THREE.Vector3(...made.neck) }, uPic: { value: new THREE.Vector4(...made.face) } };
+			const suit = made && { uEyeL: { value: new THREE.Vector3(...made.eyes[0]) }, uEyeR: { value: new THREE.Vector3(...made.eyes[1]) }, uMouth: { value: new THREE.Vector3(...made.mouth) }, uNeck: { value: new THREE.Vector3(...made.neck) }, uPic: { value: new THREE.Vector4(...made.face) }, uTone: { value: new THREE.Color(made.skin) }, uLocks: { value: new THREE.Color(made.hair) }, uVary: { value: new THREE.Vector2(made.street ? 1 : 0, made.street || made.cop ? 1 : 0) } };
 			m.userData.suit = suit;
 			m.onBeforeCompile = (s) => {
 				Object.assign(s.uniforms, shared, FACES, { uBody }, suit);
-				s.vertexShader = (made ? headMade : head) + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
+				s.vertexShader = (made ? headMade : head) + (look && made ? 'varying vec3 vTone,vLocks;varying float vHairy,vSkinny;\n' : '') + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
 					.replace('#include <begin_vertex>', `vec3 transformed=skinned(fleshed(position,normal),1.);${look ? `
 						float S=part.x;int k=int(S+.5);vC=k<6?bodyAt(k).rgb:k==6?vec3(.80):k==7?vec3(.018):k==10?vec3(.75,.52,.14):vec3(.018,.028,.062);
 						float seed=fract(bodyAt(3).w);vBl=floor(bodyAt(3).w)/8.;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):mix(bodyAt(2).rgb*vec3(.72,.42,.40),vec3(.012,.001,.002),bodyAt(4).w);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
-						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);if(k==12){vC=bodyAt(2).rgb;vInfo=vec3(S,bodyAt(5).w,bodyAt(4).w);}` : ''}`);
-				if (look) s.fragmentShader = `varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;uniform float uTime,uNight;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `${made ? 'if(vInfo.x<12.5)diffuseColor.rgb=vC;' : 'diffuseColor.rgb*=vC;'}float isFace=0.;
+						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);if(k==12){vC=bodyAt(2).rgb;vInfo=vec3(S,bodyAt(5).w,bodyAt(4).w);}` : ''}${look && made ? `vTone=bodyAt(2).rgb;vLocks=bodyAt(3).rgb;vHairy=int(part.y+.5)==${UNLESS_BALD}?1.:0.;vSkinny=dot(step(abs(bon-2.),vec4(.5))*2.+step(abs(bon-5.5),vec4(.6)),wgt);` : ''}`);
+				if (look) s.fragmentShader = `${made ? 'varying vec3 vTone,vLocks;varying float vHairy,vSkinny;uniform vec3 uTone,uLocks;uniform vec2 uVary;' : ''}varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;uniform float uTime,uNight;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `${made ? `if(vInfo.x<12.5)diffuseColor.rgb=vC;else if(uVary.y>.5){
+						// One model, many people: everyone has their own skin and hair, and nobody on the street bought the same suit
+						vec3 t=diffuseColor.rgb;float l=dot(t,vec3(.30,.59,.11)),like=smoothstep(.955,.985,dot(normalize(t+1e-4),normalize(uTone)))*smoothstep(.02,.07,l)*(vSkinny>.35?1.:smoothstep(.985,.996,dot(normalize(t+1e-4),normalize(uTone))));
+						if(vHairy>.5)t*=mix(vec3(1.),clamp(vLocks/uLocks,vec3(.25),vec3(2.5)),uVary.x);else{
+							if(uVary.x>.5&&vSkinny<1.5){float a=vInfo.z*6.2832,c=cos(a),q=sin(a);vec3 k=vec3(.57735),turned=t*c+cross(k,t)*q+k*dot(k,t)*(1.-c);turned=mix(vec3(dot(turned,vec3(.33))),turned,.35+.5*fract(vInfo.z*7.3))*(.45+.75*fract(vInfo.z*13.7));t=mix(max(turned,0.),t,like);}
+							t*=mix(vec3(1.),clamp(vTone/uTone,vec3(.30),vec3(1.5)),like);}
+						diffuseColor.rgb=t;}` : 'diffuseColor.rgb*=vC;'}float isFace=0.;
 					if(vInfo.x>11.5&&vInfo.x<12.5){vec4 f=faceAt(vP.xy,vInfo.y,vInfo.z);if(f.a<=0.)discard;diffuseColor.rgb=mix(vC,f.rgb,f.a);isFace=1.;}
 					// Cloth: stripes, checks and knits, and creases that gather where it bends
 					float fine=smoothstep(.02,.006,fwidth(vP.y)),S=vInfo.x,w=vInfo.y;
@@ -325,15 +345,19 @@ export class Figures {
 		for (const [kind, n] of Object.entries(room)) {
 			const made = MADE[kind], geo = made ? madeBody(kind) : body(kind), who = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
 			geo.setAttribute('who', who);
-			const make = (mat) => { const m = new THREE.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) m.setMatrixAt(i, new THREE.Matrix4()); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); return m; };
+			// Close up, or from across the street: the same person in fewer triangles. Outlines only ever need the second
+			const count = () => new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage), whoFar = made && count(), whoAll = made ? count() : who, geoFar = made && madeBody(kind, true).setAttribute('who', whoFar);
+			const geoAll = made ? new THREE.BufferGeometry().copy(geoFar).setAttribute('who', whoAll) : geo;
+			const make = (mat, shape = geo) => { const m = new THREE.InstancedMesh(shape, mat, n); for (let i = 0; i < n; i++) m.setMatrixAt(i, new THREE.Matrix4()); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); return m; };
 			const own = made && patch(new THREE.MeshStandardMaterial({ map: made.mat.map, normalMap: made.mat.normalMap, roughnessMap: made.mat.roughnessMap, roughness: 1 }), true, made);
 			const mesh = make(own ?? skin), g = { kind, made, mesh, who, first: this.free, room: n, used: 0, list: [] };
 			mesh.customDepthMaterial = made ? patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false, made) : depth; mesh.customDistanceMaterial = made ? patch(new THREE.MeshDistanceMaterial(), false, made) : far; mesh.castShadow = mesh.receiveShadow = true; mesh.renderOrder = 2;
+			if (made) { const far = make(own, geoFar); far.customDepthMaterial = mesh.customDepthMaterial; far.customDistanceMaterial = mesh.customDistanceMaterial; far.castShadow = far.receiveShadow = true; far.renderOrder = 2; Object.assign(g, { far, whoFar, whoAll }); }
 			if (outlined[kind] !== undefined) {
 				const m = new THREE.ShaderMaterial({ uniforms: { uBody, ...own?.userData.suit, color: { value: new THREE.Color(outlined[kind]).multiplyScalar(1.5) } }, depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
 					vertexShader: (made ? headMade : head) + 'varying vec3 n,v;void main(){vec4 p=viewMatrix*vec4(skinned(fleshed(position,normal),1.),1.);n=normalize(mat3(viewMatrix)*skinned(normal,0.));v=normalize(-p.xyz);gl_Position=projectionMatrix*p;vec4 q=projectionMatrix*vec4(p.xy,min(p.z+3.,-1.5),1.);gl_Position.z=q.z/q.w*gl_Position.w;}',
 					fragmentShader: 'uniform vec3 color;varying vec3 n,v;void main(){float e=pow(1.-clamp(abs(dot(n,v)),0.,1.),1.4);gl_FragColor=vec4(color*(.75+1.1*e),mix(.62,1.,e));}' });
-				g.ghost = make(m); g.ghost.renderOrder = 1; g.ghost.layers.set(1);
+				g.ghost = make(m, geoAll); g.ghost.renderOrder = 1; g.ghost.layers.set(1);
 			}
 			this.free += n; this.groups.push(g);
 		}
@@ -342,7 +366,7 @@ export class Figures {
 	// Someone new. look: { top, legs, skin, hair, shoe, inner, has: [names], girth, cloth, seed }
 	add(kind, look) {
 		const g = this.groups.find((q) => q.kind === look.body) ?? this.groups.find((q) => q.kind === kind), row = g.first + g.used++;
-		const f = { row, g, at: row * WIDE * 4, p: new Float64Array(POINTS * 3), size: look.size ?? 1, hidden: false, look, made: g.made }; if (g.made) Object.assign(look, { skin: g.made.skin, hair: g.made.hair });
+		const f = { row, g, at: row * WIDE * 4, p: new Float64Array(POINTS * 3), size: look.size ?? 1, hidden: false, look, made: g.made }; if (g.made && !g.made.street) Object.assign(look, { skin: g.made.cop ? look.skin : g.made.skin, hair: g.made.hair });
 		const c = new THREE.Color();
 		COLOURS.forEach((k, i) => { c.set(look[k] ?? 0x888888); this.data.set([c.r, c.g, c.b, 0], f.at + i * 4); });
 		this.data[f.at + 7] = look.girth ?? 0; this.data[f.at + 11] = look.cloth ?? 0; this.data[f.at + 15] = look.seed ?? Math.random();
@@ -360,11 +384,14 @@ export class Figures {
 	wear(f) { let m = 0; for (const h of f.has) m |= 1 << HAS[h]; this.data[f.at + 3] = m; }
 
 	// Draws whoever can be seen. extras: how the head and toes are held
-	begin() { for (const g of this.groups) g.n = 0; }
-	show(f, extras) { this.data[f.at + 19] = f.yell ?? 0; bones(this.data, f.at, f.p, extras, f.made); f.g.who.array[f.g.n++] = f.row; }
+	begin() { for (const g of this.groups) g.n = g.m = 0; }
+	show(f, extras) { this.data[f.at + 19] = f.yell ?? 0; bones(this.data, f.at, f.p, extras, f.made); const g = f.g, e = this.eye, p = f.p;
+		if (!g.far) { g.who.array[g.n++] = f.row; return; }
+		const e2 = e ? Math.hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z) * e.wide : 0;
+		g.whoAll.array[g.n + g.m] = f.row; if (e2 > 6) g.whoFar.array[g.m++] = f.row; else g.who.array[g.n++] = f.row; }
 	end() {
-		for (const g of this.groups) for (const m of [g.mesh, g.ghost]) if (m) { m.count = g.n; m.visible = g.n > 0; }
-		for (const g of this.groups) g.who.needsUpdate = true;
+		for (const g of this.groups) for (const [m, n] of [[g.mesh, g.n], [g.far, g.m], [g.ghost, g.n + g.m]]) if (m) { m.count = n; m.visible = n > 0; }
+		for (const g of this.groups) { g.who.needsUpdate = true; if (g.far) g.whoFar.needsUpdate = g.whoAll.needsUpdate = true; }
 		this.tex.needsUpdate = true;
 	}
 }

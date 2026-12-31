@@ -264,11 +264,11 @@ export class People {
 	constructor(scene, routes, count, street) {
 		const n = Math.ceil(count / 3);
 		this.stationary=[]; this.cells=new WallCells(); this.floor = street.floor; this.street = street;
-		this.figures = new Figures(scene, { jacket: n, coat: n, hoodie: n, hotdog: 1, ...(MADE.silas ? { silas: 1, vern: 1, rafe: 1, perry: 1, merrow: 2, koski: 2 } : { cop: 4, crew: 4 }) }, { cop: 0x3f7bff, merrow: 0x3f7bff, koski: 0x3f7bff, crew: 0xffb03c, silas: 0xffb03c, vern: 0xffb03c, rafe: 0xffb03c, perry: 0xffb03c });
+		this.figures = new Figures(scene, { ...(MADE.boss ? { yuppie: count, boss: count, tourist: count } : { jacket: n, coat: n, hoodie: n }), hotdog: 1, ...(MADE.silas ? { silas: 1, vern: 1, rafe: 1, perry: 1, merrow: 2, koski: 2 } : { cop: 4, crew: 4 }) }, { cop: 0x3f7bff, merrow: 0x3f7bff, koski: 0x3f7bff, crew: 0xffb03c, silas: 0xffb03c, vern: 0xffb03c, rafe: 0xffb03c, perry: 0xffb03c });
 		this.groups = this.figures.groups; this.loose = new Loose(scene, street.floor);
 		this.list = []; this.police = []; this.crew = [];
 		for (const kind of ['jacket', 'coat', 'hoodie']) for (let i = 0; i < n; i++) {
-			const c = random(), h = Math.random(), has = [], woman = kind === 'coat' ? Math.random() < .75 : Math.random() < .4;
+			const c = random(), h = Math.random(), has = [], woman = kind === 'coat' ? Math.random() < .65 : Math.random() < .22;
 			const under = woman ? pick(['long', 'long', 'bun', 'short']) : pick(['short', 'short', 'short', 'bald']), hat = Math.random();
 			has.push(hat < (kind === 'hoodie' ? .32 : .18) ? pick(kind === 'jacket' ? ['brim', 'brim', 'cap'] : kind === 'coat' ? ['beanie', 'brim'] : ['cap', 'beanie']) : under);
 			if (kind === 'jacket' && Math.random() < .5) has.push('tie');
@@ -276,7 +276,8 @@ export class People {
 			// Habits: umbrella up in the rain, shopping, briefcase, nose in a phone, hands in pockets
 			const habit = h < .40 ? 'brolly' : h < .56 ? 'phone' : h < .70 ? 'bag' : h < .82 && kind === 'jacket' ? 'case' : h < .9 ? 'pocket' : null;
 			if (['brolly', 'phone', 'bag', 'case'].includes(habit)) has.push(habit);
-			const p = new Person(this, kind, { ...c, has, under, girth: Math.random() < .3 ? .6 + Math.random() * .9 : Math.random() * .35, cloth: Math.random() < .2 ? 1 : Math.random() < .25 ? 2 : 0, size: (woman ? .94 : 1) + Math.random() * .09 });
+			const body = woman ? 'boss' : kind === 'hoodie' || i % 3 === 0 ? 'tourist' : 'yuppie'; if (MADE.boss) has.splice(0, has.length, 'short', ...has.filter((h) => ['brolly', 'phone', 'bag', 'case'].includes(h)));
+			const p = new Person(this, kind, { ...c, body, has, under: MADE.boss ? 'short' : under, girth: Math.random() < .3 ? .6 + Math.random() * .9 : Math.random() * .35, cloth: Math.random() < .2 ? 1 : Math.random() < .25 ? 2 : 0, size: (woman ? .94 : 1) + Math.random() * .09 });
 			const r = pick(routes), loop = 2 * (r[2] - r[0] + r[3] - r[1]);
 			Object.assign(p, { habit, r, loop, u: Math.random() * loop, dir: Math.random() < .5 ? 1 : -1, off: rnd() * 2.2, stroll: 1.05 + Math.random() * .75, idle: Math.random() < .2, chat: Math.random() < .5 });
 			if (p.idle) p.off = rnd() > 0 ? -1.2 : 1.1;

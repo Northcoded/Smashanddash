@@ -121,11 +121,14 @@ The police car (`patrol.glb`) goes together the same way; `SPECS` in `getaway.js
 
 ## The people
 
-The crew and the police are one textured model each, about 15,000 triangles, standing in the same pose and tied to the same fourteen bones as everybody else (`figure.js`, `loadPeople`). Walks, tumbles, replays, blood, outlines through walls and uploaded photo faces all work on them as they did on the simple bodies, which are still there for anyone without a model.
+The crew, the police and the people on the street are textured models, 9,000 to 15,000 triangles each, standing in the same pose and tied to the same fourteen bones as everybody else (`figure.js`, `loadPeople`). Walks, tumbles, replays, blood, outlines through walls and uploaded photo faces all work on them as they did on the simple bodies, which are still there for anyone without a model.
 
 - Hair and police caps are separate, so they still fly off. There's a skull underneath.
 - Broad people carry their shoulders and hips out (`sh`, `hp`), and `splay` keeps arms off a belly.
 - Screaming swells the head, drops the jaw and pops the eyes. The eye and mouth positions are per person.
+- Everyone also has a version of about 4,000 triangles, used when they're small on the screen. `Figures.show` picks.
+- Three street models make the whole crowd. The shader gives each person their own clothes, skin and hair colour. The hot dog is still a simple body.
+- The same models sit in the cars (`seated` in `figure.js`, `aboard` in `getaway.js`).
 - `tools/people/person.mjs` turns a rigged A-pose model into one of these. `people.json` says where each face is and where the hair starts.
 
 ## Towns

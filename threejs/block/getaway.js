@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { canDent, decal, dentable, engineBay, Fleet, materials, riderM, riders } from './cars80.js';
 import { shared as weather } from '../materials.js';
 import { rig } from './cabin.js';
+import { MADE, seated } from './figure.js';
 
 const load = async (name) => { const g = await new GLTFLoader().loadAsync(new URL(`./assets/${name}.glb`, import.meta.url).href), out = {}; g.scene.traverse((o) => { if (o.isMesh) out[o.name] = o; }); return out; };
 export async function loadCars() {
@@ -104,7 +105,7 @@ export function hero(kind, parts, crew, number) {
 	data.bumpers = new Map();
 	for (const [side, n, at] of spec.bumpers) { const m = make(n, { soft: false, move: at }); m.position.set(...at); m.userData.home = m.position.clone(); g.add(m); data.bumpers.set(side, m); }
 	dentable(g);
-	const riding = new THREE.Mesh(riders(spec.crew, crew), riderM); riding.castShadow = riding.receiveShadow = true; g.add(riding);
+	const riding = new THREE.Mesh(riders(spec.crew, crew), riderM); riding.castShadow = riding.receiveShadow = true; g.add(riding); aboard(riding, kind === 'patrol' ? ['merrow', 'koski'] : ['silas', 'vern', 'rafe', 'perry']);
 	// Front doors, and the little windows behind them for the two in the back
 	const doors = spec.doors.map(([n, at, half]) => {
 		const h = new THREE.Group(); h.position.set(...at); h.userData.home = h.position.clone(); h.userData.half = half; h.add(make(n, { soft: false, move: at })); g.add(h); return h;
@@ -116,6 +117,20 @@ export function hero(kind, parts, crew, number) {
 	data.wheels = wheels;
 	rig(g, riding, coat, M.chrome, wheels, doors.slice(0, crew.length));   // a door for everybody aboard. Any more just stay shut
 	return g;
+}
+
+// The real people, sat where the simple ones would be. They sway from the waist, on the graphics card
+const sat = {};
+function aboard(mesh, names) {
+	if (!names.every((n) => MADE[n])) return;
+	const { place } = mesh.geometry.userData; mesh.userData.people = []; mesh.material = new THREE.MeshBasicMaterial({ visible: false }); mesh.castShadow = false;
+	names.slice(0, place.length).forEach((n, i) => {
+		const legs = [[1.42, .12, .75], [1.42, .12, .75]], geo = sat[n + i] ??= seated(n, { lean: -.10, legs, arms: i ? [[.55, .06, .85, .35], [.55, .06, .85, .35]] : [[.92, .02, .42, .10], [.92, .02, .42, .10]] }), M = MADE[n].mat;
+		const sway = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ map: M.map, normalMap: M.normalMap, roughnessMap: M.roughnessMap, roughness: 1 });
+		m.onBeforeCompile = (h) => { h.uniforms.uSway = sway; h.vertexShader = 'uniform vec3 uSway;\n' + h.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed+=uSway*smoothstep(-.57,-.12,position.y)*${i ? '1.' : '(1.-smoothstep(.2,.48,position.z))'};`); };
+		m.customProgramCacheKey = () => 'aboard' + (i ? 1 : 0);
+		const who = new THREE.Mesh(geo, m); who.position.set(place[i][0], place[i][1] - .015, place[i][2]); who.castShadow = who.receiveShadow = true; who.userData.sway = sway; mesh.add(who); mesh.userData.people.push(who);
+	});
 }
 
 // ---- Everybody else on the road. The model is painted red; whatever's red takes the colour that car was given
