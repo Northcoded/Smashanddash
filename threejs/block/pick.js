@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { upgrades } from './upgrades.js';
 import { clearing } from './show.js';
+import { emit } from './events.js';
 import { shared } from '../materials.js';
 
 const CSS = `
@@ -22,7 +23,7 @@ export function makePick({ camera, car, cops, parts, mods, film, hidden, traffic
 	const el = document.body.lastElementChild, row = el.querySelector('.row'), original = camera.clone(false), hole = new THREE.Vector4(), to = new THREE.Vector3(), yaw0 = .5, q = new THREE.Quaternion();
 	let S = null;
 	function look(i) { if (!S || S.got || i === S.i && S.cards[i].classList.contains('on')) return; S.i = i; S.cards.forEach((c, k) => c.classList.toggle('on', k === i)); parts.show(mods.owned, S.ids[i]); }
-	function take(i) { if (!S || S.got || S.t < .45) return; look(i); S.got = .0001; S.cards[i].classList.add('got'); S.cards[i].children[0].textContent = 'BOLTED ON'; mods.add(S.ids[i]); navigator.vibrate?.(20); }
+	function take(i) { if (!S || S.got || S.t < .45) return; look(i); S.got = .0001; S.cards[i].classList.add('got'); S.cards[i].children[0].textContent = 'BOLTED ON'; mods.add(S.ids[i]); emit('part.fitted', { part: S.ids[i], position: { x: S.x, y: 1, z: S.z } }); navigator.vibrate?.(20); }
 	function open(ids, heading, done) {
 		const side = car.group.position.x >= 0 ? 0 : -76, x = 37 + side, z = 13, g = car.group;
 		S = { ids, done, t: 0, got: 0, i: -1, x, z, back: [g.position.clone(), g.quaternion.clone()], seen: hidden.map((m) => m.visible), cops: cops.map((u) => u.car.group.visible), clear: clearing(traffic(), moved, x, z), fill: copLight[1].color.getHex(), a: null };

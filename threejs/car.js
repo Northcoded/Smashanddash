@@ -253,7 +253,7 @@ export class Car {
 
 		if (this.grounded) {
 			let a = 0;
-			if (gas && fs < fastest && !standing) a = lerp(this.tune.engineAccel * (1.42 - .5 * clamp(fs / this.tune.maxSpeed, 0, 1)), 18, spin) * pull * (.35 + .65 * this.foot) * (bits?.pull ?? 1);   // jumps off the line
+			if (gas && fs < fastest && !standing) a = lerp(this.tune.engineAccel * (1.42 - .92 * clamp(fs / this.tune.maxSpeed, 0, 1) ** 1.5), 18, spin) * pull * (.35 + .65 * this.foot) * (bits?.pull ?? 1);   // jumps off the line
 			if (input.down) a = fs > .5 ? -this.tune.brakeDecel * stop * (.3 + .7 * this.stamp) : fs > -this.tune.maxReverse ? -this.tune.engineAccel * 1.2 * pull : 0;
 			this.body.addForce({ x: fwd.x * a * mass, y: 0, z: fwd.z * a * mass }, true);
 			// Locked back wheels drag it to a stop
@@ -261,7 +261,7 @@ export class Car {
 			const drag = standing ? 6 : hand && !gas ? Math.min(steer ? 1.2 : 10, speed * 4) : 0;
 			if (drag && speed > .05) this.body.addForce({ x: -v.x / speed * drag * mass, y: 0, z: -v.z / speed * drag * mass }, true);
 			// A corner taken flat out scrubs off speed
-			const over = Math.max(0, fs - 12.5) * Math.abs(turned) * 2.5 * (1 - spin);
+			const over = Math.max(0, fs - 14) * Math.abs(turned) * 1.25 * (1 - spin);
 			this.body.addForce({ x: -fwd.x * over * mass, y: 0, z: -fwd.z * over * mass }, true);
 			// A doughnut that wanders off is no fun: lean against wherever the circle has been drifting
 			const way = 1 - Math.exp(-dt * 1.1), w = this.wander ??= { x: 0, z: 0 };
@@ -272,7 +272,7 @@ export class Car {
 		}
 
 		// Turning: with the wheels gripping it follows the road speed; with the back loose the engine swings it round
-		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = turned * (this.eased ? 2.5 - .92 * pace : 2.55 - .7 * pace) * clamp(fs / 6, -1, 1) * bend;
+		const pace = clamp((Math.abs(fs) - 7) / 16, 0, 1), held = turned * (this.eased ? 2.25 - 1.22 * pace : 2.35 - .95 * pace) * clamp(fs / 6, -1, 1) * bend;
 		let free = turned * (this.burning ? 3.15 : hand ? 3.5 * Math.min(1, speed / 7) : 2.7 * Math.min(1, speed / 5)) * bend;
 		// Off the handbrake the nose wants to follow where the car is really going, so a slide can be held or caught
 		if (!hand && speed > 3) free -= Math.atan2(side, Math.abs(fs) + .5) * (steer ? 1.9 : 2.8);

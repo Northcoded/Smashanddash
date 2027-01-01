@@ -5,7 +5,7 @@ const rate = 24000;
 const loops = ['engine', 'load', 'road', 'tyres', 'city', 'siren', 'pass', 'hiss'];
 // These only exist as recordings. Silent until there are some, except an explosion, which borrows the crash
 const recorded = { rain: null, alarm: null, cash: null, cardoor: null, blast: 'crash', brick: 'crash', water: 'metal', fruit: 'wood', shutter: 'metal' };
-const hits = ['crash', 'metal', 'wood', 'plastic', 'window', 'glass', 'shelf', 'bumper', 'door', 'horn'];
+const hits = ['crash', 'metal', 'wood', 'plastic', 'window', 'glass', 'shelf', 'bumper', 'door', 'horn', 'nitro', 'oil', 'tick', 'bank', 'lost', 'boost', 'bolt'];
 
 function source(ctx, kind, seed) {
 	const motor = kind === 'engine' || kind === 'load';
@@ -48,6 +48,24 @@ function source(ctx, kind, seed) {
 		} else if (kind === 'hiss') {
 			// A garden hose with a thumb over it
 			y = (n-mid)*.62*(.8+.2*Math.sin(tau*31*t)) + mid*.22;
+		} else if (kind === 'nitro' || kind === 'boost') {
+			// A valve cracking open, then a jet that roars and tails off. The little one is a short version
+			const long = kind === 'nitro' ? 1 : .55, k = t / long, e = Math.min(1, t * 60) * Math.exp(-Math.max(0, k - .55) * 7) * (k < 1.15 ? 1 : 0);
+			phase += tau / rate * (150 + 240 * Math.min(1, k * 2.2)); y = Math.tanh(((n - mid) * .42 + mid * 1.25 + bass * 3.1 + .22 * Math.sin(phase) + .12 * Math.sin(phase * 2.02)) * 1.25) * e + (t < .05 ? n * .7 * (1 - t / .05) : 0);
+		} else if (kind === 'oil') {
+			// Glug, glug, slap
+			const g = t * 7.5, a = g % 1, blob = Math.sin(tau * (150 + 210 * a) * t) * Math.exp(-a * 5) * (t < .5 ? 1 : 0), slap = t > .34 ? (mid * 1.5 + bass * 2.5) * Math.exp(-(t - .34) * 13) : 0; y = blob * .55 + slap;
+		} else if (kind === 'tick') {
+			// Two notes of a cash register bell. Pitch climbs with the chain
+			y = (Math.sin(tau * 1046 * t) + .5 * Math.sin(tau * 2093 * t) + .25 * Math.sin(tau * 3141 * t)) * Math.exp(-t * 17) * .42 + n * Math.exp(-t * 240) * .4;
+		} else if (kind === 'bank') {
+			// The drawer, and a handful of change
+			const bell = (Math.sin(tau * 1318 * t) + .6 * Math.sin(tau * 1976 * t) + .3 * Math.sin(tau * 2637 * t)) * Math.exp(-t * 5.5), c = Math.floor(t * 23), coin = t > .16 && t < .75 ? Math.sin(tau * (3400 + 700 * Math.sin(c * 7.1)) * t) * Math.exp(-(t * 23 - c) * 7) : 0, drawer = (bass * 3 + mid) * Math.exp(-t * 26); y = bell * .36 + coin * .16 + drawer * .8;
+		} else if (kind === 'lost') {
+			phase += tau / rate * (330 - 210 * Math.min(1, t * 2.4)); y = Math.tanh(2.2 * Math.sin(phase)) * Math.exp(-t * 4.2) * .42;
+		} else if (kind === 'bolt') {
+			// An air wrench: brrrp, clunk
+			const on = t < .42 ? 1 : 0, a = (t * 46) % 1; y = on * (Math.exp(-a * 6) * (n * .6 + Math.sin(tau * 620 * t) * .5) + (n - mid) * .14) + (t > .44 ? (Math.sin(tau * 190 * t) * .8 + mid) * Math.exp(-(t - .44) * 30) : 0);
 		} else if (kind === 'road') y = bass * 1.7 + .12 * (n-mid);
 		else if (kind === 'city') y = rumble * (2.3 + .7*Math.sin(tau*t)) + .14*mid;
 		else if (kind === 'siren') {
@@ -114,6 +132,14 @@ export class DriveSound {
 		on('vehicle.partLost', e => ({ hood: 'door', trunk: 'door', roof: 'crash', wheel: 'metal' })[e.part] ?? e.part, () => .77);
 		on('vehicle.crash', () => 'crash', e => clamp(e.impactSpeed/15));
 		on('police.collision', () => 'metal', () => .65);
+		on('gadget.used', e => e.kind, e => e.kind === 'nitro' ? 1 : .8);
+		on('police.slipped', () => 'bumper', () => .5);
+		on('slide.boost', () => 'boost', () => .7);
+		on('hustle.bank', () => 'bank', () => .85);
+		on('hustle.lost', () => 'lost', () => .7);
+		events.addEventListener('hustle.add', ({ detail: e }) => this.hit('tick', e.position, .55, 2 ** (Math.min(14, e.count - 1) / 12)), { signal: this.controller.signal });
+		// On the pick screen, where everything else has gone quiet
+		events.addEventListener('part.fitted', ({ detail: e }) => this.hit('bolt', e.position, .9, 1, true), { signal: this.controller.signal });
 	}
 	// Make the built-in hits a few at a time once sound is on, so none of them is made in the middle of a crash
 	warm() {
@@ -125,9 +151,9 @@ export class DriveSound {
 		if (!this.buffers.has(cue)) this.buffers.set(cue, source(this.v.ctx, cue, this.buffers.size+13));
 		return this.buffers.get(cue);
 	}
-	hit(cue, position, level) {
+	hit(cue, position, level, pitch = 0, alone = false) {
 		const v = this.v;
-		if (!position || !v.ear || !this.sources.size || v.mode === 'off' || v.ctx.state !== 'running') return;
+		if (!position || !v.ear || !alone && !this.sources.size || v.mode === 'off' || v.ctx?.state !== 'running') return;
 		const now = v.ctx.currentTime;
 		if (now - (this.last.get(cue) ?? -1) < .085 || this.hits.size >= 12 || level < .08) return;
 		const sample = this.pack?.loaded.get(cue) ?? (take => take && { buffer: take })(this.kit?.hit(cue));
@@ -135,7 +161,7 @@ export class DriveSound {
 		this.last.set(cue, now);
 		const node = v.ctx.createBufferSource(), gain = v.ctx.createGain();
 		node.buffer = sample?.buffer ?? this.buffer(cue);
-		node.playbackRate.value = .9 + (now*3.719 % 1)*.17;
+		node.playbackRate.value = pitch || .9 + (now*3.719 % 1)*.17;
 		gain.gain.value = level * (cue === 'crash' || cue === 'blast' ? 1 : sample ? .78 : .52);
 		node.connect(gain).connect(v._spot({ pos: v.ear.clone().copy(position) }, 'effects'));
 		node.onended = () => this.hits.delete(node);

@@ -42,27 +42,27 @@ const make = {
 		b.soft(plain, 0x0c0d0e, 0, y + .01, z, .46, .05, .74, .02); b.soft(metal, A, 0, y + .10, z, .30, .15, .56, .05); for (let i = 0; i < 9; i++) b.soft(metal, 0xb4b9bd, 0, y + .105, z - .24 + i * .06, .325, .135, .014, .005);
 		b.soft(metal, 0x6e7377, 0, y + .195, z - .01, .25, .05, .40, .015);
 		const p = new THREE.Shape(); p.moveTo(-.20, 0); p.lineTo(.17, 0); p.quadraticCurveTo(.215, .01, .22, .05); p.lineTo(.215, .125); p.quadraticCurveTo(.19, .155, .12, .15); p.quadraticCurveTo(-.10, .135, -.21, .045); p.closePath();
-		b.add(metal, new THREE.ExtrudeGeometry(p, { depth: .30, bevelEnabled: true, bevelSize: .018, bevelThickness: .018, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, -.15).rotateY(-Math.PI / 2).translate(0, y + .22, z + .01), 0x15171a);
+		b.add(plain, new THREE.ExtrudeGeometry(p, { depth: .30, bevelEnabled: true, bevelSize: .018, bevelThickness: .018, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, -.15).rotateY(-Math.PI / 2).translate(0, y + .22, z + .01), 0xb9bdbf);
 		for (const x of [-.095, 0, .095]) { b.add(metal, new THREE.TorusGeometry(.040, .007, 8, 22).translate(x, y + .305, z + .252), 0xc4c8cb); b.can(plain, 0x020202, .036, .012, x, y + .305, z + .248, 'z'); b.soft(metal, 0xb3a06a, x, y + .305, z + .256, .068, .006, .006, .002); }
 		b.can(metal, 0x777c80, .072, .035, 0, y + .115, z + .325, 'z').can(metal, 0x777c80, .05, .035, 0, y - .02, z + .325, 'z'); for (const s of [-1, 1]) b.tube(plain, 0x101113, .010, [s * .070, y + .115, z + .325], [s * .049, y - .02, z + .325]); b.add(plain, new THREE.TorusGeometry(.072, .010, 8, 20, Math.PI).translate(0, y + .115, z + .325), 0x101113);
 		b.tube(metal, 0x8a4a1c, .009, [.15, y + .16, z - .1], [.22, y + .12, z - .16], [.215, y + .03, z - .24]); return b.build();
 	},
 	rack() {
-		const b = new Bits(), y = 1.36, a = -.96, f = -.02, K = 0x1b1c1f, q = y + .075;
-		for (const s of [-1, 1]) { b.tube(metal, K, .012, [s * .52, y + .13, a], [s * .52, y + .13, f]); b.tube(metal, K, .012, [s * .52, y + .06, a], [s * .52, y + .06, f]); for (let i = 0; i < 4; i++) b.tube(metal, K, .009, [s * .52, y + .05, a + i * .313], [s * .52, y + .13, a + i * .313]); for (const z of [a + .12, f - .12]) b.soft(metal, K, s * .52, y + .015, z, .05, .09, .06, .012); } for (const z of [a, f]) b.tube(metal, K, .012, [-.52, y + .13, z], [.52, y + .13, z]); for (let i = 0; i < 8; i++) b.soft(metal, K, 0, y + .06, a + .04 + i * .125, 1.03, .012, .03, .004);
+		const b = new Bits(), y = 1.36, a = -.96, f = -.02, K = 0xa9adaf, q = y + .075;
+		for (const s of [-1, 1]) { b.tube(plain, K, .012, [s * .52, y + .13, a], [s * .52, y + .13, f]); b.tube(plain, K, .012, [s * .52, y + .06, a], [s * .52, y + .06, f]); for (let i = 0; i < 4; i++) b.tube(plain, K, .009, [s * .52, y + .05, a + i * .313], [s * .52, y + .13, a + i * .313]); for (const z of [a + .12, f - .12]) b.soft(plain, K, s * .52, y + .015, z, .05, .09, .06, .012); } for (const z of [a, f]) b.tube(plain, K, .012, [-.52, y + .13, z], [.52, y + .13, z]); for (let i = 0; i < 8; i++) b.soft(plain, K, 0, y + .06, a + .04 + i * .125, 1.03, .012, .03, .004);
 		// A proper old suitcase: rounded, piped edge, belts, a handle and two catches
 		const suitcase = (hex, x, yy, z, w, h, d, turn) => { const B = new Bits(), dark = new THREE.Color(hex).multiplyScalar(.45).getHex(); B.soft(plain, hex, 0, h / 2, 0, w, h, d, .035); B.soft(plain, dark, 0, h / 2, 0, w + .008, .018, d + .008, .008); for (const s of [-1, 1]) { B.soft(plain, 0x3a2112, s * w * .28, h / 2, 0, .035, h + .010, d + .010, .01); B.soft(metal, 0xa8905a, s * w * .28, h / 2, d / 2 + .010, .045, .032, .008, .004); for (const t of [-1, 1]) for (const u of [0, 1]) B.soft(metal, 0x8c7a4e, s * (w / 2 - .022), .022 + u * (h - .044), t * (d / 2 - .022), .050, .050, .050, .020); } B.tube(plain, 0x2c190d, .011, [-.06, h / 2 + .01, d / 2 + .005], [-.05, h / 2 + .01, d / 2 + .04], [.05, h / 2 + .01, d / 2 + .04], [.06, h / 2 + .01, d / 2 + .005]);
 			for (const [m, l] of B.lots) for (const g of l) { g.rotateY(turn).translate(x, yy, z); if (!b.lots.has(m)) b.lots.set(m, []); b.lots.get(m).push(g); } };
-		suitcase(0x6b3d22, -.20, q, -.27, .58, .19, .38, .05); suitcase(0x35505a, -.17, q + .195, -.29, .48, .15, .32, -.10); suitcase(0x8a7a58, .32, q, -.28, .34, .24, .40, .03);
+		suitcase(0xa85c2c, -.20, q, -.27, .58, .19, .38, .05); suitcase(0x3f8794, -.17, q + .195, -.29, .48, .15, .32, -.10); suitcase(0xd0b47a, .32, q, -.28, .34, .24, .40, .03);
 		// The chair, on its back
-		const W = 0x7a4a26, X = .12, Z = -.72; b.soft(plain, W, X, q + .035, Z, .42, .035, .40, .012); b.soft(plain, 0x7d1f22, X, q + .012, Z, .38, .03, .36, .014); for (const s of [-1, 1]) for (const k of [-1, 1]) b.tube(plain, W, .016, [X + s * .17, q + .05, Z + k * .16], [X + s * .20, q + .44, Z + k * .19]); for (const s of [-1, 1]) b.tube(plain, W, .010, [X + s * .185, q + .25, Z - .175], [X + s * .185, q + .25, Z + .175]); b.tube(plain, W, .010, [X - .185, q + .29, Z + .178], [X + .185, q + .29, Z + .178]);
+		const W = 0xa8703c, X = .12, Z = -.72; b.soft(plain, W, X, q + .035, Z, .42, .035, .40, .012); b.soft(plain, 0x7d1f22, X, q + .012, Z, .38, .03, .36, .014); for (const s of [-1, 1]) for (const k of [-1, 1]) b.tube(plain, W, .016, [X + s * .17, q + .05, Z + k * .16], [X + s * .20, q + .44, Z + k * .19]); for (const s of [-1, 1]) b.tube(plain, W, .010, [X + s * .185, q + .25, Z - .175], [X + s * .185, q + .25, Z + .175]); b.tube(plain, W, .010, [X - .185, q + .29, Z + .178], [X + .185, q + .29, Z + .178]);
 		// A rolled-up rug
-		b.can(plain, 0x5b2a2e, .075, .86, -.36, q + .078, -.56 - .02, 'z'); for (const k of [-.25, .2]) b.add(plain, new THREE.TorusGeometry(.077, .007, 6, 20).translate(-.36, q + .078, -.58 + k), 0xcbb78a);
+		b.can(plain, 0x9c3136, .075, .86, -.36, q + .078, -.56 - .02, 'z'); for (const k of [-.25, .2]) b.add(plain, new THREE.TorusGeometry(.077, .007, 6, 20).translate(-.36, q + .078, -.58 + k), 0xcbb78a);
 		for (const z of [-.16, -.38]) b.tube(plain, 0xb59a5c, .007, [-.52, y + .13, z], [-.46, q + .20, z], [-.38, q + .352, z], [.06, q + .352, z], [.16, q + .25, z], [.48, q + .245, z], [.52, y + .13, z]); b.tube(plain, 0xb59a5c, .007, [-.52, y + .13, -.72], [-.36, q + .16, -.72], [-.08, q + .065, -.72], [.34, q + .06, -.72], [.52, y + .13, -.72]); return b.build();
 	},
 	nitro() {
-		const b = new Bits(), B = 0x12386e, y = 1.045, z = -1.80, r = .078, L = .25; const prof = [[0, -L], [r * .7, -L], [r, -L + .025], [r, L - .07], [r * .86, L - .03], [r * .45, L], [r * .34, L + .035], [0, L + .035]].map((p) => new THREE.Vector2(...p));
-		for (const s of [-1, 1]) { const x = s * .12; b.add(metal, new THREE.LatheGeometry(prof, 28).rotateX(Math.PI / 2).translate(x, y, z), B); b.can(metal, 0xa08a4c, .020, .05, x, y, z + L + .055, 'z'); b.soft(metal, 0xa08a4c, x, y + .03, z + L + .06, .03, .045, .03, .006); b.can(metal, 0x7b2420, .024, .012, x, y + .060, z + L + .06); b.tube(metal, 0x85898d, .008, [x, y, z + L + .08], [x * .6, y - .01, z + L + .14], [s * .03, y - .055, z + L + .17]);
+		const b = new Bits(), B = 0x1f5fc0, y = 1.045, z = -1.80, r = .078, L = .25; const prof = [[0, -L], [r * .7, -L], [r, -L + .025], [r, L - .07], [r * .86, L - .03], [r * .45, L], [r * .34, L + .035], [0, L + .035]].map((p) => new THREE.Vector2(...p));
+		for (const s of [-1, 1]) { const x = s * .12; b.add(plain, new THREE.LatheGeometry(prof, 28).rotateX(Math.PI / 2).translate(x, y, z), B); b.can(metal, 0xa08a4c, .020, .05, x, y, z + L + .055, 'z'); b.soft(metal, 0xa08a4c, x, y + .03, z + L + .06, .03, .045, .03, .006); b.can(metal, 0x7b2420, .024, .012, x, y + .060, z + L + .06); b.tube(metal, 0x85898d, .008, [x, y, z + L + .08], [x * .6, y - .01, z + L + .14], [s * .03, y - .055, z + L + .17]);
 			for (const k of [-.15, .12]) { b.add(metal, new THREE.TorusGeometry(r + .004, .006, 6, 24).scale(1, 1, 3).translate(x, y, z + k), 0x9fa4a8); b.soft(metal, 0x2a2c30, x, y - r - .012, z + k, .13, .05, .035, .006); b.bolt(x + .055, y - r + .016, z + k); b.bolt(x - .055, y - r + .016, z + k); } }
 		b.soft(metal, 0x2a2c30, 0, y - .105, z - .01, .42, .012, .46, .004); for (const s of [-1, 1]) b.can(metal, 0x6d7175, .038, .16, s * .50, .31, -2.38, 'z').can(plain, 0x050505, .031, .004, s * .50, .31, -2.462, 'z');
 		const g = b.build(); for (const s of [-1, 1]) { const d = face(.15, .085, 256, 144, (c, w, h) => { c.fillStyle = '#d9d4c4'; c.fillRect(0, 0, w, h); words(c, 'N₂O', w / 2, 52, '900 64px Arial Black,Arial', '#12386e', 220); words(c, 'DENTAL USE ONLY', w / 2, 112, '700 24px Arial,sans-serif', '#7b2420', 236); }); d.position.set(s * .12, y + r + .002, z - .02); d.rotation.set(-Math.PI / 2, 0, Math.PI); g.add(d); } return g;
@@ -97,7 +97,10 @@ const make = {
 
 export function makeParts(car) {
 	const d = car.body80.userData, g = car.body80, on = {}, flames = [];
-	const fix = (id, part, parent, home) => { if (home) part.position.copy(home).negate(); part.visible = false; parent.add(part); (on[id] ??= []).push(part); return part; };
+	// From up here a true-to-life scoop is a speck. Everything's a size up, grown from where it bolts on
+	const big = { blower: [1.45, 0, .90, 1.36], rack: [1.24, 0, 1.36, -.50], taxi: [1.7, 0, 1.37, -.13], nitro: [1.5, 0, .95, -1.80], oil: [1.28, 0, .44, -2.40], ram: [1.06, 0, .55, 2.3] };
+	const fix = (id, part, parent, home) => {
+		if (big[id]) { const [k, x, y, z] = big[id]; part.scale.setScalar(k); part.position.set(x, y, z).multiplyScalar(1 - k); } if (home) part.position.copy(home).negate(); part.visible = false; parent.add(part); (on[id] ??= []).push(part); return part; };
 	fix('ram', make.ram(), g); fix('blower', make.blower(), d.panels?.hood ?? g); fix('rack', make.rack(), d.panels?.roof ?? g); fix('taxi', make.taxi(), d.panels?.roof ?? g); fix('nitro', make.nitro(), d.panels?.trunk ?? g); fix('oil', make.oil(), g); fix('belts', make.belts(), g);
 	d.doors.slice(0, 2).forEach((h) => fix('plates', make.plates(Math.sign(h.userData.home?.x ?? h.position.x) || 1), h)); d.wheels.forEach((w) => fix('tyres', make.tyres(), w));
 	// Blue fire from the back, while it's shoving
@@ -105,7 +108,7 @@ export function makeParts(car) {
 	for (const s of [-1, 1]) for (const [m, r, l] of [[M, .13, 1.15], [H, .065, .6]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(r, l, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -l / 2), m); f.position.set(s * .50, .31, -2.47); f.visible = false; f.layers.set(1); f.renderOrder = 7; g.add(f); flames.push(f); }
 	return {
 		// has: a set of ids. try_: one more, just to look at
-		show(has, try_) { for (const id in on) for (const p of on[id]) p.visible = has.has(id) || id === try_; },
+		show(has, try_) { for (const id in on) for (const p of on[id]) p.visible = has.has(id) || id === try_; const both = (has.has('rack') || try_ === 'rack') && (has.has('taxi') || try_ === 'taxi'); for (const p of on.taxi) p.position.z = -.13 * (1 - big.taxi[0]) + (both ? .30 : 0); },
 		burn(k, t) { flames.forEach((f, i) => { f.visible = k > 0; if (k > 0) f.scale.set(1, 1, k * (.8 + .3 * Math.sin(t * 61 + i * 2))); }); },
 		all: on,
 	};

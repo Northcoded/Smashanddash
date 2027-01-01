@@ -90,6 +90,10 @@
 		#hud > #crew { background:none; color:#fff; font-weight:700; font-size:clamp(12px,1.1vw,17px); padding:0 }
 		#hud > #toast,#hud > #toast.bad { color:#fff; font-weight:900; font-size:clamp(22px,3.4vw,52px); text-shadow:0 2px 0 #000,0 0 14px #000c }
 		#gadgets span,#gadgets span:last-child:not(:first-child),#gadgets span.oil { background:#000000a8; border:0; border-radius:0; font-weight:700; font-size:16px }
+		#chain { position:fixed; right:max(3.2vw,26px); top:31%; text-align:right; font-family:'Arial Narrow','Liberation Sans Narrow','Helvetica Neue',Arial,sans-serif; color:#fff; text-shadow:0 2px 0 #000,0 0 12px #000b; opacity:0; transition:opacity .25s; transform-origin:100% 40% } #chain.on { opacity:1 }
+		#chain b { font-size:clamp(28px,3.9vw,62px); line-height:.95; font-weight:900 } #chain em { font-style:normal; font-weight:900; font-size:clamp(22px,2.8vw,44px); color:#ffe08a; margin-left:.25em } #chain i { display:block; font-style:normal; font-weight:700; font-size:clamp(14px,1.5vw,24px); color:#ffe08a } #chain u { display:block; height:4px; margin-top:6px; background:#fff; transform-origin:100% 50%; min-width:120px; box-shadow:0 1px 0 #000 }
+		#chain.hit { animation:link .22s ease-out } @keyframes link { from { transform:scale(1.28) } }
+		body.touch #chain { top:30%; right:max(16px,env(safe-area-inset-right)) }
 		#pauseOpen { background:#0009; transform:none; border-radius:0 }
 		#pause { background:#0b0d12; border-top:0; border-image:none; border-left:7px solid #ff2a2a } #pause h1 { font:900 44px/1 'Arial Narrow','Liberation Sans Narrow',Arial,sans-serif; letter-spacing:0; text-shadow:none } #pause small { color:#ffe08a } #pause button,#pause summary { background:#1b1f28; border-radius:0 } #pause button:hover,#pause summary:hover { background:#2b313e } #pause #resume { background:#fff; color:#0b0d12 }
 		#damageReport:not(:empty) { border-top:1px solid #ffffff40; margin:22px auto; padding:16px; font:700 clamp(12px,1.7vw,18px) monospace; white-space:pre-wrap }
@@ -138,7 +142,7 @@
 		<div id="goal"></div>
 		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path id="arrowShape" d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span><small id="then"></small></div>
 		<div id="spree"></div><div id="cash"></div><div id="bag"></div><div id="toast"></div>
-		<div id="crew"></div><div id="gadgets" hidden></div>
+		<div id="crew"></div><div id="gadgets" hidden></div><div id="chain"></div>
 		<div id="fps"></div>
 	</div>
 	<div id="fade"><div id="cardA"></div><div id="cardB"></div><div id="damageReport"></div></div>

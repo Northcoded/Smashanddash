@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { shared } from '../materials.js';
 import { pose, place } from './figure.js';
+import { manner } from './people.js';
 import { Captions, clock, corner, excuses, lines, picker, places, quotes } from './episode.js';
 
 const CSS = `
@@ -93,6 +94,7 @@ export function makeShow({ camera, renderer, scene, people, car, cops, units, lo
 		shared.uHeat.value = v; look.grade.uniforms.heat.value = v; air.hidden = !yes; if (yes) [`AIR 3\nWHITE HOT`, `${time()}\nTRACKING`, 'SUSPECT VEHICLE: RED. PROBABLY'].forEach((t, i) => { air.children[i].textContent = t; }); }
 
 	// ---- The kerb. Everyone stands where they're told, a man with a camera on his shoulder films it, and it ends with a black card
+	const pad = new THREE.Mesh(new THREE.BoxGeometry(.13, .19, .015), new THREE.MeshStandardMaterial({ color: 0xe9e2c8, roughness: .9 })), pen = new THREE.Mesh(new THREE.BoxGeometry(.012, .16, .012), new THREE.MeshStandardMaterial({ color: 0x15171c })); pad.visible = false; scene.add(pad); scene.add(pen); pen.visible = false;
 	let kerb = null; const original = camera.clone(false), v = new THREE.Vector3(), q = new THREE.Quaternion(), hole = new THREE.Vector4();
 	function busted(done) {
 		if (kerb) return;
@@ -105,26 +107,35 @@ export function makeShow({ camera, renderer, scene, people, car, cops, units, lo
 		hidden.forEach((m) => { m.visible = false; }); original.copy(camera, false); hole.copy(shared.uHole.value); shared.uHole.value.w = 0; document.body.classList.add('watching'); captions.clear();
 		write({ title: names[star], line: pick('excuse', [...excuses[job().id], ...excuses[job().id], ...excuses.any]) });
 	}
-	const stand = (p, x, z, yaw, set, t) => { const b = { legs: [[0, .05, 0], [0, .05, 0]], arms: [arms.down(), arms.down()] }, extra = { headNod: 0, headYaw: 0 }; p.f.yell = 0; set(b, extra, p); place(pose(b), p.f.p, x + kerb.side, .04, z, yaw, p.f.size); people.figures.show(p.f, { size: p.f.size, ...extra }); };
+	// Everybody starts from how they really stand, breathing and shifting their weight, and does their bit on top
+	const mixed = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), ease = (t, a, b) => THREE.MathUtils.smoothstep(t, a, b);
+	const stand = (p, x, z, yaw, habits, set) => { p.t = kerb.t + (p.seat ?? p.badge ?? 5) * 7.3 + 3; p.phase = 0; p.weight = Math.sin(kerb.t * .55 + x) > 0 ? 1 : -1; const b = manner(p, habits), extra = { headNod: p.nod ?? 0, headYaw: p.look ?? 0 }, turn = { yaw: 0 }; b.sway = (b.sway ?? 0) + Math.sin(kerb.t * .8 + x * 3) * .028; b.roll = (b.roll ?? 0) + Math.sin(kerb.t * .8 + x * 3) * .030; b.twist = Math.sin(kerb.t * .6 + x) * .10; p.f.yell = 0; set?.(b, extra, p, turn); place(pose(b), p.f.p, x + kerb.side, .04, z, yaw + turn.yaw, p.f.size); people.figures.show(p.f, { size: p.f.size, ...extra }); };
 	const talk = (t) => Math.max(0, Math.sin(t * 13) * .5 + Math.sin(t * 7.3) * .5) * (Math.sin(t * 1.7) > -.55 ? .55 : 0);
 	function kerbFrame(dt) {
 		const k = kerb, t = k.t += dt, C = people.crew, P = people.police, F = people.figures, side = k.side;
 		if (t > 6.4) { leave(); return; }
 		F.begin();
-		stand(C[k.star], 38.0, 15.5, -.12 + Math.sin(t * .9) * .06, (b, e, p) => { const point = THREE.MathUtils.smoothstep(t, 2.6, 2.9) * (1 - THREE.MathUtils.smoothstep(t, 4.1, 4.5)); b.arms = [arms.up(t, 0), arms.up(t, 2)]; b.arms[1] = b.arms[1].map((x, i) => x + ([1.35, 1.15, .1, 0][i] - x) * point); b.sway = Math.sin(t * 1.4) * .02; b.lean = .04; p.f.yell = talk(t); e.headNod = Math.sin(t * 5) * .06; });
-		stand(C[k.pal], 36.9, 15.9, .3, (b, e) => { b.arms = [arms.up(t, 4), arms.up(t, 5)]; b.lean = .08; b.sway = Math.sin(t * 1.1 + 1) * .02; e.headYaw = Math.sin(t * .8) * .5; });
-		stand(C[k.sat], 34.5, 14.4, 1.0, (b, e) => { b.legs = [[1.5, .14, .45], [1.44, .12, .62]]; b.hip = .32; b.arms = [[.75, .1, .9, .5], [.75, .1, .9, .5]]; b.lean = .34; e.headNod = .25; });
-		// There's always one
-		const go = 6.5 * (t - 1.1), step = t * 15, running = (s) => (b) => { b.legs = [[.95 * Math.sin(step + s), 0, .5 + .9 * Math.max(0, Math.cos(step + s))], [-.95 * Math.sin(step + s), 0, .5 + .9 * Math.max(0, -Math.cos(step + s))]]; b.arms = [[-.9 * Math.sin(step + s), .1, 1.3, .2], [.9 * Math.sin(step + s), .1, 1.3, .2]]; b.lean = .22; };
-		if (go < 26) { stand(C[k.runs], 28.5 + go, 5.6, Math.PI / 2, (b, e, p) => { running(0)(b); p.f.yell = .7; }); if (P[3]) stand(P[3], 25.2 + go * .93, 5.9, Math.PI / 2, running(1.7)); }
-		if (P[0]) stand(P[0], 39.35, 16.0, -1.1, (b, e, p) => { b.arms = [[1.45 + Math.sin(t * 8) * .06, .05, .15, 0], [.2, .2, 1.1, 0]]; b.lean = .1; p.f.yell = t > 4.3 ? talk(t * 1.2) * 1.5 : 0; });
-		if (P[1]) stand(P[1], 35.7, 15.1, 1.2, (b, e) => { b.arms = [arms.belt(), arms.belt()]; e.headNod = .1 + Math.sin(t * .7) * .05; });
+		const HEAD = [2.55, .95, 1.05, 1.75], SHRUG = [.28, .42, 1.95, -.55];
+		const beat = (a) => [.45 + a * .35, .22, 1.15 + a * .75, -.15];
+		// The one with the story: leans in, throws his hands about, points at his mate, then a great big shrug
+		stand(C[k.star], 38.0, 15.6, -.10, { talk: .9 * (1 - ease(t, 4.2, 4.5)) }, (b, e, p, turn) => { const point = ease(t, 2.3, 2.5) * (1 - ease(t, 3.5, 3.8)), shrug = ease(t, 4.2, 4.5); b.arms[1] = mixed(b.arms[1], [1.45, 1.05 + Math.sin(t * 17) * .05, .1, 0], point); b.arms = b.arms.map((a, i) => mixed(mixed(a, beat(Math.max(0, Math.sin(t * 5.3 + i * 2.1))), i && point > .1 ? 0 : .85 * (1 - shrug)), SHRUG, shrug)); b.lean += .14 * Math.max(0, Math.sin(t * 1.9)) + .05; b.roll += shrug * .07; turn.yaw = Math.sin(t * 1.3) * .16 - point * .25; e.headYaw = -turn.yaw * .7 - point * .55; e.headNod = Math.sin(t * 6.1) * .09 - shrug * .18; p.f.yell = talk(t) + shrug * .1; });
+		// His mate: on his knees, hands on his head, looking for the camera, then caught looking
+		stand(C[k.pal], 36.75, 16.1, .28, {}, (b, e) => { b.legs = [[-.04, .10, 1.50], [.10, .13, 1.56]]; b.hip = .50; b.arms = [HEAD.slice(), HEAD.slice()]; b.lean = .06 + .05 * Math.sin(t * 1.1); b.arms[0][0] += Math.sin(t * 1.7) * .08; const peek = ease(t, 1.5, 1.8) * (1 - ease(t, 3.0, 3.2)); e.headYaw = -.35 + peek * .9 + Math.sin(t * .9) * .12; e.headNod = .22 - peek * .34; });
+		// One sat in the road with his head in his hands. He looks up, sees the camera, and goes back to it
+		stand(C[k.sat], 35.25, 14.9, .55, {}, (b, e) => { const up = ease(t, 3.1, 3.5) * (1 - ease(t, 4.7, 5.0)); b.legs = [[2.20, .20, 1.56], [2.12, .16, 1.42]]; b.hip = .13; b.lean = .62 - up * .42 + Math.sin(t * 1.3) * .03; b.arms = [[1.35, .12, 1.15, .55], [1.35, .12, 1.15, .55]].map((a) => mixed(a, [.9, .2, .5, .2], up)); e.headNod = .55 - up * .75; e.headYaw = up * -.35; });
+		// There's always one. And the one chasing him isn't built for it
+		const go = 6.1 * (t - .9), step = t * 14, running = (s, puff) => (b) => { b.legs = [[.95 * Math.sin(step + s), .03, .5 + .95 * Math.max(0, Math.cos(step + s))], [-.95 * Math.sin(step + s), .03, .5 + .95 * Math.max(0, -Math.cos(step + s))]]; b.arms = puff ? [[-.6 * Math.sin(step + s), .35, 1.5, .1], [.6 * Math.sin(step + s), .35, 1.5, .1]] : [[2.5 + Math.sin(step) * .4, .5, .4, 0], [2.5 - Math.sin(step) * .4, .5, .4, 0]]; b.lean = puff ? .30 : .12; b.roll = Math.sin(step + s) * (puff ? .10 : .05); b.twist = Math.sin(step + s) * .22; };
+		if (go < 27) { stand(C[k.runs], 28.0 + go, 5.6, Math.PI / 2, {}, (b, e, p) => { running(0)(b); p.f.yell = .8; e.headYaw = go > 9 ? .9 : 0; }); if (P[3]) stand(P[3], 25.4 + go * .86, 5.9, Math.PI / 2, {}, running(1.7, 1)); }
+		// Taking it all down in a notebook. Stops, looks at him, shakes his head, carries on
+		if (P[0]) stand(P[0], 39.55, 15.9, -1.0, {}, (b, e) => { const stop = ease(t, 2.5, 2.8) * (1 - ease(t, 4.6, 4.9)); b.arms = [[.72, .10, 1.45, .62], [.66, .10, 1.55, .80 + Math.sin(t * 19) * .10 * (1 - stop)]]; e.headNod = .42 - stop * .42; e.headYaw = stop * (.25 + Math.sin(t * 7) * .22); b.lean += .04; }); if (P[0]) { const p = P[0].f.p, at = (n) => [p[n * 3], p[n * 3 + 1], p[n * 3 + 2]], [L, R] = [at(6), at(7)]; pad.visible = pen.visible = true; pad.position.set(L[0] - .03, L[1] + .05, L[2] + .03); pad.rotation.set(-.9, -1.0, 0, 'YXZ'); pen.position.set(R[0] - .02, R[1] + .07, R[2] + .02); pen.rotation.set(.5, 0, .5); }
+		// Thumbs in his belt, rocking on his heels, checking nobody else is filming
+		if (P[1]) stand(P[1], 35.0, 12.9, .75, {}, (b, e, p, turn) => { const wave = ease(t, 3.6, 3.9) * (1 - ease(t, 5.1, 5.4)); b.arms = [[.12, .42, 1.45, .75], mixed([.12, .42, 1.45, .75], [1.25, .45, .35 + Math.sin(t * 9) * .25, 0], wave)]; b.lean = -.05 + Math.sin(t * 1.9) * .045; turn.yaw = Math.sin(t * .7) * .22 + wave * -.5; e.headYaw = Math.sin(t * 1.1) * .45 * (1 - wave) + wave * .3; p.f.yell = wave * .35; });
 		F.end();
 		// On somebody's shoulder, walking in a little
 		const w = still ? 0 : 1, sway = (a, f) => (Math.sin(t * f + a) + .6 * Math.sin(t * f * 2.3 + a * 3)) * w, near = THREE.MathUtils.smoothstep(t, .2, 5.5);
 		camera.position.set(37.15 + side + sway(0, 1.3) * .035, 1.7 + sway(2, 1.9) * .025, 20.7 - near * .9); camera.up.set(0, 1, 0); camera.lookAt(37.5 + side + sway(1, .9) * .05, 1.16 + near * .12 + sway(4, 1.2) * .03, 15); camera.rotateZ(.035 * Math.sin(t * .8) * w); camera.fov = 38 - near * 5; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 		// The light on top of the camera, and the one on top of the car
-		const fill = copLight[1]; fill.color.setHex(0xfff1da); fill.position.copy(camera.position); fill.position.y += .35; fill.intensity = 62; fill.distance = 15;
+		const fill = copLight[1]; fill.color.setHex(0xfff1da); fill.position.copy(camera.position); fill.position.y += .35; fill.intensity = 30 * Math.min(1.1, camera.position.z - 15.2) ** .8; fill.distance = 15;
 		for (const u of cops) u.car.siren(dt, 1);
 		const red = cops[0]?.car.bar[0].on; copLight[0].color.setHex(red ? 0xff2222 : 0x2a55ff); copLight[0].position.set(36 + side, 2.4, 10.3); copLight[0].intensity = 46; copLight[0].shadow.needsUpdate = true;
 		// One of them signed the form to have his face hidden
@@ -132,7 +143,7 @@ export function makeShow({ camera, renderer, scene, people, car, cops, units, lo
 		film(v.set(37.5 + side, 1, 15), dt);
 	}
 	function leave() {
-		const k = kerb; if (!k) return; kerb = null; blur.hidden = true; write(null); document.body.classList.remove('watching');
+		const k = kerb; if (!k) return; kerb = null; blur.hidden = true; pad.visible = pen.visible = false; write(null); document.body.classList.remove('watching');
 		[car, ...cops.map((u) => u.car)].forEach((c, i) => { c.group.position.copy(k.back[i][0]); c.group.quaternion.copy(k.back[i][1]); c.group.visible = k.back[i][2]; });
 		k.clear();
 		hidden.forEach((m, i) => { m.visible = k.seen[i]; }); copLight[1].color.setHex(k.fill); copLight[1].distance = 14;

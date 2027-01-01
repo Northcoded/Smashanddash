@@ -143,6 +143,12 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `units.js` builds the helicopter and the SWAT truck in code. `response.js` decides when they turn up. The helicopter stays ahead of the car, off to one side, so it never hangs between the camera and you.
 
+## The chase
+
+`hustle.js` has the rules and numbers, with no drawing in it. Near misses, slides, cops on your tail and wrecks start a cash chain. Each one adds to it and resets the clock; the multiplier goes up every three. Let the clock run out and it's banked in the bag. Hit something hard and it's gone. Hold a slide and you get a shove out of it.
+
+`keen()` sets how fast a cop will go: quicker than you when he's far behind, about your speed when he's close. Every 20 seconds on the run with loot aboard the heat goes up one, more cops come, and the drop pays 25% more.
+
 ## Upgrades
 
 After every drop you pick one of three parts. `upgrades.js` has the nine of them and every number they change (tested without drawing), `parts.js` builds the models on their sockets, and `pick.js` is the screen. Nitro (Shift, B, or a button on a phone) and oil (Q, RB) get three goes a job. Parts stay on through a bust; Restart the run takes them off. What's bolted to the bonnet, roof or boot leaves with it in a crash and comes back with the repair.

@@ -2,7 +2,7 @@
 // thrown out or robbing, it pulls back and up until the car and everyone outside fit in frame.
 import * as THREE from 'three';
 
-const CHASE = { back: 22, up: 15.5, ahead: 10 };
+const CHASE = { back: 17.5, up: 12.2, ahead: 7.6 };
 const WIDE = { back: 15, up: 20, perSpread: 1.35, maxSpread: 45 };
 const UP = new THREE.Vector3(0, 1, 0);
 const PULL_BACK_SPEED = 2.6;   // per second
@@ -59,7 +59,7 @@ export class ChaseCamera {
 		const v = car.horizontalSpeed(), push = THREE.MathUtils.clamp((v - (this.was ?? v)) / Math.max(dt, .004), -30, 16); this.was = v;
 		this.rush = (this.rush ?? 0) + (THREE.MathUtils.clamp((v - 5) / 18, 0, 1) - (this.rush ?? 0)) * (1 - Math.exp(-2.2 * dt));
 		this.surge = (this.surge ?? 0) + (push - (this.surge ?? 0)) * (1 - Math.exp(-5 * dt));
-		const stretch = 2.6 * this.rush + this.surge * .085;
+		const stretch = 1.6 * this.rush + this.surge * .11;
 
 		const at = (base, back, up) => base.clone().addScaledVector(this.dir, -back).setY(up);
 		// Room behind for something on a rope

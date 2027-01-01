@@ -20,6 +20,11 @@ Events are notifications, not commands. Use window.game.events in the browser co
 | loot.grabbed | crewId, amount, safe, position |
 | loot.loaded | crewId, amount, total |
 | police.heatChanged | previousLevel, currentLevel (0 or 1 for Quick Stop) |
+| gadget.used | kind (nitro or oil), position |
+| slide.boost | time, position |
+| hustle.add | kind, count (place in the chain, from 1), position |
+| hustle.bank, hustle.lost | amount, position |
+| part.fitted | part, position. Fires on the pick screen, when everything else is silent |
 | vehicle.crash | vehicleId, position, impactSpeed (speed lost in metres per second) |
 
 Keep playback state in the sound module. Remove listeners when replacing a sound system during development. A restart reuses the same event target.

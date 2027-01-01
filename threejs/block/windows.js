@@ -12,29 +12,39 @@ export const PANES = `if (gGlass > .01) {
 	float face = max(-dot(look, N), .06), wallAt = floor(dot(vWorld, N) * 2. + .27) * .5, day = 1. - uNight, u0 = dot(vWorld, T);
 	if (vWorld.y < 3.75) {
 		vec3 o = vec3(u0, vWorld.y, 0.), d = vec3(dot(look, T), look.y, face);
-		float shop = floor(u0 / 6.6 + wallAt * .31), a = h2(vec2(shop, wallAt)), b = h2(vec2(shop, wallAt + 7.)), open = mix(1., step(.16, a), uNight);
+		float shop = floor(u0 / 6.6 + wallAt * .31), a = h2(vec2(shop, wallAt)), b = h2(vec2(shop, wallAt + 7.)), open = mix(1., step(.16, a), uNight), type = gKind >= 0. ? gKind : 0.; if (gKind >= 0.) { shop = floor(wallAt * .31) + gKind * 7.; a = h2(vec2(shop, wallAt)); b = h2(vec2(shop, wallAt + 7.)); open = 1.; }   // 0 stock, 1 laundry, 2 clothes, 3 diner, 4 bar
 		// Back wall, floor and ceiling
 		float t = 5. / d.z; vec3 c; vec3 q = o + d * t; float shade = 1.;
 		{ float row = q.y / .52, ry = floor(row), k = floor(q.x / .24), on1 = step(.14, fract(row)) * step(fract(row), .50 + .35 * h2(vec2(floor(k / 3.), ry))) * step(h2(vec2(floor(k / 4.), ry + 3.)), .88) * step(.10, fract(q.x / .24));
-		  c = mix(vec3(.21, .16, .11) * mix(.55, 1., step(fract(row), .14)), stock(h2(vec2(floor(k / 3.), ry)), b), on1); if (q.y > 2.5) c = mix(vec3(.58, .52, .42), vec3(.40, .50, .48), step(.5, b)); }
+		  c = mix(vec3(.21, .16, .11) * mix(.55, 1., step(fract(row), .14)), stock(h2(vec2(floor(k / 3.), ry)), b), on1); if (q.y > 2.5) c = mix(vec3(.58, .52, .42), vec3(.40, .50, .48), step(.5, b));
+		  if (type == 1.) { vec2 m = vec2(fract(q.x / .92) - .5, fract((q.y - .16) / 1.12) - .46) * vec2(.92, 1.12); float r = length(m); c = mix(vec3(.62, .66, .66), vec3(.70, .72, .70), step(.44, abs(m.y))); c = mix(c, vec3(.34, .37, .39), step(r, .33)); c = mix(c, mix(vec3(.07, .11, .15), vec3(.34, .40, .48), smoothstep(-.10, .22, m.y + .6 * m.x) * .7), step(r, .25)); c *= .55 + .45 * step(.018, abs(abs(m.x) - .46)); if (q.y > 2.4) c = vec3(.44, .58, .62); }
+		  if (type == 2.) { float g0 = floor(q.x / .13), hg = h2(vec2(g0, shop)), low = .62 + .34 * h2(vec2(g0, 4.)); c = mix(vec3(.66, .58, .50), vec3(.50, .40, .36), step(.5, b)); if (q.y < 1.72 && q.y > low && hg > .12) { c = mix(vec3(.16, .18, .24), mix(vec3(.50, .17, .15), mix(vec3(.62, .55, .40), vec3(.22, .36, .33), step(.72, hg)), step(.48, hg)), step(.3, hg)); c *= .62 + .55 * sin(fract(q.x / .13) * 3.14); } c = mix(c, vec3(.30), step(abs(q.y - 1.76), .018)); }
+		  if (type == 3.) { c = q.y < 1.2 ? mix(vec3(.60, .56, .48), vec3(.16, .15, .15), mod(floor(q.x / .16) + floor(q.y / .16), 2.)) : vec3(.34, .50, .46); vec2 m = vec2(fract(q.x / 1.9) - .5, q.y - 1.95); c = mix(c, mix(vec3(.72, .62, .40), vec3(.42, .20, .12), step(.24, abs(m.x))), step(abs(m.x), .27) * step(abs(m.y), .24)); c = mix(c, vec3(.56, .14, .12), step(abs(q.y - 1.26), .05)); }
+		  if (type == 4.) { vec2 m = vec2(fract(q.x / .14) - .5, fract((q.y - .2) / .58)); float hb = h2(vec2(floor(q.x / .14), floor((q.y - .2) / .58))); c = vec3(.15, .085, .05); if (q.y > 1.1 && q.y < 2.7) { c = mix(vec3(.50, .24, .10), vec3(.12, .06, .04), m.y) * 1.5; float bottle = step(abs(m.x), m.y < .48 ? .34 : .12) * step(m.y, .50 + .25 * hb) * step(.1, hb); c = mix(c, mix(vec3(.10, .24, .12), mix(vec3(.50, .24, .06), vec3(.52, .50, .44), step(.72, hb)), step(.42, hb)) * (1.5 - m.y), bottle); } } }
 		if (d.y < 0.) { float f = (.16 - o.y) / d.y; if (f < t) { t = f; q = o + d * f; vec2 g = floor(q.xz / .45); c = mix(vec3(.46, .42, .36), mix(vec3(.17, .15, .14), vec3(.38, .16, .12), step(.6, a)), mod(g.x + g.y, 2.) * step(.35, b)) * mix(.85, 1.05, h2(g)); } }
 		else { float f = (3.5 - o.y) / max(d.y, 1e-3); if (f < t) { t = f; q = o + d * f; c = vec3(.62, .60, .55); shade = 1. + 2.4 * uNight * step(abs(fract(q.x / 2.2) - .5), .16) * step(abs(fract(q.z / 1.7) - .5), .1); } }
 		// Aisles: two rows of stands with stock on them
 		for (int j = 0; j < 2; j++) { float z0 = 1.75 + float(j) * 1.75;
 			for (int i = -1; i <= 1; i++) {
-				float cell = floor((o.x + d.x * (z0 / d.z)) / 2.5) + float(i), h = h2(vec2(cell, shop + float(j) * 5.)); if (h < .2) continue;
+				float cell = floor((o.x + d.x * (z0 / d.z)) / 2.5) + float(i), h = h2(vec2(cell, shop + float(j) * 5.)); if (h < .2 || type == 4. && j == 0) continue;
 				vec3 lo = vec3(cell * 2.5 + .35 + h * .3, .16, z0), hi = lo + vec3(1.45 + h * .3, .75 + .55 * h, .62), inv = 1. / (d + vec3(1e-4)), p0 = (lo - o) * inv, p1 = (hi - o) * inv, n0 = min(p0, p1), n1 = max(p0, p1);
 				float e = max(n0.x, max(n0.y, n0.z)), x = min(n1.x, min(n1.y, n1.z));
 				if (e > 0. && e < x && e < t) { t = e; q = o + d * e; bool top = e == n0.y; vec2 s = top ? q.xz / vec2(.36, .31) : vec2(q.x + q.z, q.y) / vec2(.24, .36); vec2 id = floor(s), f = fract(s);
 					vec3 goods = stock(h2(vec2(floor(id.x / 3.), id.y) + h * 40.), b), frame = vec3(.23, .18, .13);
-					c = top ? mix(frame * 1.3, goods, step(.55, h2(id + h * 17.)) * step(.14, f.x) * step(.14, f.y)) : mix(frame, goods, step(.08, f.x) * step(.16, f.y) * step(f.y, .86)); shade = top ? 1.15 : .72; } } }
+					c = top ? mix(frame * 1.3, goods, step(.55, h2(id + h * 17.)) * step(.14, f.x) * step(.14, f.y)) : mix(frame, goods, step(.08, f.x) * step(.16, f.y) * step(f.y, .86)); shade = top ? 1.15 : .72;
+					if (type == 1.) { vec2 m = vec2(fract((q.x + q.z) / .72) - .5, q.y - .62) * vec2(.72, 1.); float r = length(m); c = top ? vec3(.66, .68, .68) : mix(mix(vec3(.60, .63, .63), vec3(.30, .33, .35), step(r, .24)), vec3(.10, .15, .19), step(r, .17)); }
+					if (type == 2.) c = top ? vec3(.36, .24, .16) : mix(vec3(.24, .16, .11), goods * 1.2, step(.2, f.y));
+					if (type == 3.) c = top ? vec3(.58, .54, .46) : mix(vec3(.50, .11, .10), vec3(.34, .07, .07), step(.5, fract((q.x + q.z) * 5.))) * (q.y > hi.y - .07 ? 1.6 : 1.);
+					if (type == 4.) c = top ? vec3(.30, .16, .08) : vec3(.16, .085, .045) * (.7 + .5 * step(.08, fract((q.x + q.z) * 2.)));
+				} } }
 		float inside = q.z;
 		// The display just behind the pane
-		{ float f = .42 / d.z; vec3 w = o + d * f; if (f < t && w.y > .1) { float k = floor(w.x / .52), h = h2(vec2(k, shop + 2.)), tall = .78 + .70 * h * step(.38, h); vec2 l = vec2(fract(w.x / .52) - .5, w.y);
+		{ float f = .42 / d.z; vec3 w = o + d * f; if (type != 1. && type != 3. && f < t && w.y > .1) { float k = floor(w.x / .52), h = h2(vec2(k, shop + 2.)), tall = .78 + .70 * h * step(.38, h); vec2 l = vec2(fract(w.x / .52) - .5, w.y);
 			if (w.y < .74) { c = mix(vec3(.30, .20, .12), vec3(.46, .43, .38), step(.5, b)) * (.8 + .2 * step(.03, abs(fract(w.x / 1.1) - .5))); inside = .42; shade = 1.; }
-			else if (w.y < tall && abs(l.x) < .36 - .16 * smoothstep(tall - .22, tall, w.y) * step(.5, h)) { c = stock(h2(vec2(k, 11.)), b) * 1.15 + .02; c *= .75 + .5 * smoothstep(.35, -.35, l.x); inside = .42; shade = 1.25; } } }
+			else if (type == 2.) { float K = floor(w.x / 1.35), H = h2(vec2(K, shop + 6.)), X = (fract(w.x / 1.35) - .5) * 1.35, y1 = w.y - .74, body = y1 < .62 ? .085 + .05 * step(.5, H) * (1. - y1) : y1 < 1.08 ? .13 + .05 * smoothstep(.72, 1.02, y1) : y1 < 1.14 ? .04 : .07; if (H > .25 && abs(X) < body && y1 < 1.34) { c = y1 > 1.08 ? vec3(.74, .66, .56) : mix(vec3(.16, .17, .22), mix(vec3(.55, .16, .15), mix(vec3(.66, .60, .46), vec3(.20, .36, .34), step(.75, H)), step(.5, H)), step(.62, y1)) ; c *= .7 + .6 * smoothstep(body, -body, X); inside = .42; shade = 1.3; } }
+			else if (type == 0. && w.y < tall && abs(l.x) < .36 - .16 * smoothstep(tall - .22, tall, w.y) * step(.5, h)) { c = stock(h2(vec2(k, 11.)), b) * 1.15 + .02; c *= .75 + .5 * smoothstep(.35, -.35, l.x); inside = .42; shade = 1.25; } } }
 		// Daylight reaches in from the street; lamps do the rest
-		vec3 warm = mix(vec3(1., .78, .48), vec3(.86, .95, 1.), step(.72, b));
+		vec3 warm = type == 1. ? vec3(.80, .96, 1.) : type == 2. ? vec3(1., .88, .70) : type == 4. ? vec3(1., .52, .22) * .8 : type == 3. ? vec3(1., .80, .52) : mix(vec3(1., .78, .48), vec3(.86, .95, 1.), step(.72, b));
 		float pool = .5 + .7 * exp(-3.5 * pow(abs(fract(q.x / 2.2) - .5) * 2., 2.));
 		vec3 lit = vec3(.80, .86, .95) * day * (.10 + .55 * exp(-inside * .85)) + warm * mix(.16, 1.15, uNight) * pool * open + vec3(.03, .04, .06);
 		// Too far off to make things out: let it settle to the shop's overall tone

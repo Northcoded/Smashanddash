@@ -37,7 +37,10 @@ function faces([x0, x1, z0, z1], street, each) {
 	}
 }
 const lamp = (F, u, c, power = .8, r = 7) => { const [x, , z] = F.at(u, 2.4, 0); K.lights.push({ x, z, r, color: RGB[c] ?? c, power }); };
-const name = (F, u, y, w) => K.signs.push({ pos: new THREE.Vector3(...F.at(u, .5, y)), yaw: F.ry, w, h: w * .25, pick: Math.floor(R() * 16), base: new THREE.Vector3(), tall: .01 }) && knob(...F.at(u, .5, y), F.ry, w, w * .25, .24);
+const name = (F, u, y, w, sign = null) => K.signs.push({ pos: new THREE.Vector3(...F.at(u, .5, y)), yaw: F.ry, w, h: w * .25, pick: sign ?? Math.floor(R() * 16), base: new THREE.Vector3(), tall: .01 }) && knob(...F.at(u, .5, y), F.ry, w, w * .25, .24);
+// What's in the window is what it says over the door. Signs by number, from signs.js; glass by how green it is, which windows.js reads
+const TRADES = [[5, 6, 9, 13, 15], [11], [14, 9, 10], [0, 1, 4, 7, 8], [12, 2, 3]], FRONTS = TRADES.map((_, k) => K.shopGlass(.505 + k * .05));
+let traded = 7; const trade = () => { traded = (traded * 48271) % 2147483647; const kind = [0, 3, 2, 0, 4, 3, 1, 2, 3, 4][traded % 10]; traded = (traded * 48271) % 2147483647; return { kind, sign: TRADES[kind][traded % TRADES[kind].length] }; };
 // Flat ones, over the shops. Anyone who lands on one slides off the front, eventually
 const canopy = (F, w, deep, y) => { const [x, , z] = F.at(0, 0, 0), [x1, , z1] = F.at(0, 1, 0), [x2, , z2] = F.at(1, 0, 0); K.awnings.push({ x, z, nx: x1 - x, nz: z1 - z, tx: x2 - x, tz: z2 - z, half: w / 2, deep, y, drop: 0, thick: .2 }); };
 // Everything that sticks out of a building or stands on its roof, so a flying body hits it. out: which way a ledge sheds people
@@ -89,7 +92,7 @@ function sunset(x0, x1, z0, z1, floors, o) {
 		F.bit(NEON[c2], 0, h + .46, .3, L, .06, .06);
 		// Shops: glass wall to wall under one flat canopy
 		const n = Math.max(1, Math.round(L / 8)), s = L / n;
-		for (let i = 0; i < n; i++) { const u = -L / 2 + (i + .5) * s; F.card(glassM, u, 1.85, .05, s - .9, 2.8); for (const v of [-.5, -.18, .18, .5]) F.bit(metalM, u + v * (s - .9), 1.85, .08, .08, 2.8, .1); F.bit(W, u, .3, .1, s - .9, .5, .14); name(F, u, 4.02, Math.min(4.6, s * .62)); lamp(F, u, i % 2 ? c : 'white', .5); }
+		for (let i = 0; i < n; i++) { const u = -L / 2 + (i + .5) * s; const shop = trade(); F.card(FRONTS[shop.kind], u, 1.85, .05, s - .9, 2.8); for (const v of [-.5, -.18, .18, .5]) F.bit(metalM, u + v * (s - .9), 1.85, .08, .08, 2.8, .1); F.bit(W, u, .3, .1, s - .9, .5, .14); name(F, u, 4.02, Math.min(4.6, s * .62), shop.sign); lamp(F, u, i % 2 ? c : 'white', .5); }
 		inst('u' + trim.uuid, unit, trim, ...F.at(0, .95, 3.42), F.ry, L - .3, .2, 1.9); canopy(F, L - .3, 1.9, 3.52); F.bit(NEON[c], 0, 3.42, 1.93, L - .3, .07, .07); F.bit(NEON.white, 0, 3.3, .8, L * .8, .03, .16);
 		if (deco && L > 9) {   // the stepped tower over the door
 			for (const [w, up, out] of [[3.2, .9, .2], [2.2, 1.9, .34], [1.1, 3.1, .5]]) F.bit(trim, 0, (h + up + 3.5) / 2, out / 2, w, h + up - 3.5, out);
@@ -206,7 +209,9 @@ leafM.onBeforeCompile = (h) => {
 	h.vertexShader = 'uniform float uTime;\n' + h.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 		float away=length(position.xz),beat=uTime*1.5+instanceMatrix[3].x*.7+instanceMatrix[3].z*.4;transformed.y+=sin(beat+position.x*1.3+position.z*1.7)*.055*away;transformed.x+=sin(beat*.7+position.y)*.035*away;`);
 	// Both faces take the light the same way
-	h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
+	h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
+		// A lamp a metre away turns green leaves into limeade. Real ones go olive
+		.replace('#include <opaque_fragment>', 'outgoingLight/=1.+1.5*max(outgoingLight.r,outgoingLight.g);outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.66);\n#include <opaque_fragment>');
 }; leafM.customProgramCacheKey = () => 'frond';
 export function palm(x, z) {
 	const h = rng(6.2, 8.4), lean = rng(-.25, .25), turn = lean * 12 + x, i = Math.abs(Math.floor(h * 97)) % 3; inst('trunk', trunkG, barkM, x, .1, z, turn, 1, h, 1);

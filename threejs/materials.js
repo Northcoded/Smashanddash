@@ -37,7 +37,7 @@ export const TOGETHER = `
 	uniform sampler2D uContact;uniform sampler2D uGlow;uniform vec3 uSunDir;uniform vec3 uSunCol;
 	vec2 mapUv(vec3 w){return vec2(w.x/480.+.5,.5-w.z/480.);}
 	// Lamps make pools, not a wash: the dim outer half of each falls away
-	vec3 spill(vec3 w){vec3 g=texture2D(uGlow,mapUv(w)).rgb;return g*mix(.30,1.,smoothstep(.12,.85,max(g.r,max(g.g,g.b))))*uNight*exp(-max(w.y,0.)*.3);}\n`;
+	vec3 spill(vec3 w){vec3 g=texture2D(uGlow,mapUv(w)).rgb;g.g=min(g.g,max(g.r*.70,g.b));/* teal over amber must not add up to lime */return g*mix(.30,1.,smoothstep(.12,.85,max(g.r,max(g.g,g.b))))*uNight*exp(-max(w.y,0.)*.3);}\n`;
 export const HAZE = (w) => `
 	#ifdef USE_FOG
 		{
@@ -87,7 +87,7 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 			vec4 mvPosition = viewMatrix * wp;
 			gl_Position = projectionMatrix * mvPosition;`);
 		s.fragmentShader = `uniform float uNight;uniform float uTime;varying vec3 vWorld;${NOISE}${TOGETHER}
-			${windows ? 'float gGlass = 0.;uniform vec3 uSkyTop;uniform vec3 uSkyMid;uniform vec3 uSkyLow;' : ''}
+			${windows ? 'float gGlass = 0., gKind = -1.;uniform vec3 uSkyTop;uniform vec3 uSkyMid;uniform vec3 uSkyLow;' : ''}
 			${windows ? `varying float vTint;${glslColors('ROOF', ROOFS)}${glslColors('WALL', WALLS)}` : ''}\n` + s.fragmentShader;
 		if (windows) {
 			// Repaint the kit's one green roof and one grey-white wall.
@@ -105,7 +105,7 @@ export function townMaterial(src, { windows = false, seeThrough = false, broken 
 				}`);
 		}
 		s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-			${windows ? 'gGlass = smoothstep(.12, .3, diffuseColor.b - diffuseColor.r);' : ''}
+			${windows ? 'gGlass = smoothstep(.12, .3, diffuseColor.b - diffuseColor.r); gKind = floor((diffuseColor.g - .48) / .05);' : ''}
 			${road ? `
 				// Grime gathers in shaded edges
 				diffuseColor.rgb *= 1. - .5 * texture2D(uContact, mapUv(vWorld)).r * step(vWorld.y, .3);

@@ -103,6 +103,8 @@ function stance(a) {
 	if(a.balance) a.balance.pose(a,result);
 	return a.balance || a.badge!==undefined ? react(a,result) : result;
 }
+// Somebody standing about as themselves, with these habits turned up. For the camera crew
+export const manner = (a, habits = {}) => { for (const k in a.w) a.w[k] = habits[k] ?? 0; a.hanging = null; return stance(a); };
 const lift = (a) => a.w.run * .05 * Math.abs(Math.cos(a.phase)) + a.w.dance * .05 * Math.abs(Math.sin(a.t * 6.4));
 // On the way up: sat dazed on the road, or on hands and knees, then a crouch
 const SIT = { hip: .13, lean: -.16, legs: [[1.50, .24, .16], [1.42, .30, .42]], arms: [[-.45, .40, .10, 0], [-.45, .40, .10, 0]] };
