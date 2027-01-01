@@ -1,6 +1,5 @@
-// Two finishing touches worked out from the depth of the picture:
-//   sun shafts: how much of the hazy air between you and each thing is actually lit by the sun
-//   edges: corners catch a little light and creases gather a little dark, as if everything were bevelled
+// Sun shafts, worked out from the depth of the picture: how much of the hazy air between you and each thing is lit by the sun.
+// Nothing here may draw along the edge of a thing. Depth has one value a pixel, so that would put back the jaggies the street's four samples took out.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
@@ -47,17 +46,8 @@ export class FinishPass extends Pass {
 					float s=0.,w=0.;
 					for(int i=0;i<12;i++){float a=float(i)*2.39996;vec2 o=vec2(cos(a),sin(a))*sqrt(float(i)+.5)*px*3.4;s+=texture2D(tShafts,v+o).r;w+=1.;}
 					s=s/w*strength;
-					// Inverse depth is flat across a flat surface, so any bend shows up here
-					float c=z(v),e=0.;
-					for(int k=1;k<=2;k++){vec2 o=px*float(k)*1.1;
-						float x=1./z(v+vec2(o.x,0.))+1./z(v-vec2(o.x,0.))-2./c,y=1./z(v+vec2(0.,o.y))+1./z(v-vec2(0.,o.y))-2./c;
-						e+=(x+y)*c*c/float(k);}
-					float reach=1.-smoothstep(45.,110.,c),bend=clamp(e*5.5,-1.,1.);
-					// Big jumps are outlines against the background, not corners
-					bend*=1.-smoothstep(.5,2.2,abs(e));
-					float shade=1.+reach*(bend<0.?-bend*.30:-bend*.34);
 					vec3 air=sunCol*s;
-					gl_FragColor=vec4(air,shade*(1.-min(.45,s*.5)));
+					gl_FragColor=vec4(air,1.-min(.45,s*.5));
 				}`,
 		}));
 	}

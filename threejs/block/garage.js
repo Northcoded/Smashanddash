@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { batch, hang, lintel } from './store.js';
 import { cv } from './kit.js';
 import { dress } from './town.js';
+import { headline } from './signs.js';
 import { MID } from './layout.js';
 import { strike, cracks } from './breach.js';
 import { restore } from './destruction.js';
@@ -59,11 +60,10 @@ export function makeGarage(scene,fixed,walls,broken) {
 	const texture=cv(1536,160,(g,w,h)=>{
 		g.fillStyle='#183841'; g.fillRect(0,0,w,h);
 		g.fillStyle='#ffae31'; g.fillRect(0,0,w,9); g.fillRect(0,h-9,w,9);
-		g.fillStyle='#ffebbd'; g.font='italic 900 109px Arial';g.textAlign='center';
-		g.fillText('BELL  ★  AUTO BODY',w/2,118);
 	});
 	const face=new THREE.Mesh(new THREE.PlaneGeometry(14.9,1.45),new THREE.MeshBasicMaterial({map:texture}));
 	face.rotation.y=-Math.PI/2; face.position.set(-25.43,4.5,MID); marquee.add(face);
+	const big=headline([['BELL','bungee',2.8,.92,-4.0,'#ffb52e','#6a3410','face',.15],['★','bungee',1,1.0,-1.75,'#ff4a34','#5c160e','tube'],['AUTO BODY','bungee',6.3,.92,2.5,'#fff0cc','#5a4a34','face',.15]]); big.position.set(-25.44,4.5,MID); big.rotation.y=-Math.PI/2; marquee.add(big);
 	const front=new THREE.Group(); front.position.set(-25.42,0,MID); front.rotation.y=-Math.PI/2; marquee.add(front); dress(front,14.95,5.25,.04,'cyan','amber');
 	structure.finish(); top.finish(); sign.finish();
 	const spans=new Spans('Bell Auto Body');

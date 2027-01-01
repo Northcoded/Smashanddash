@@ -3,7 +3,7 @@
 export const severity = (force) => Math.max(0, Math.min(1, (force - 2.5) / 11));
 export function plan(force, luck = Math.random(), luck2 = Math.random()) {
 	const s = severity(force);
-	return { s, drops: Math.round(4 + s * s * 170), pool: s < .25 ? 0 : .28 + s * .62, stain: s < .12 ? .08 : .14 + s * .34,
+	return { s, drops: Math.round(4 + s * s * 110), pool: s < .25 ? 0 : .28 + s * .62, stain: s < .12 ? .08 : .14 + s * .34,
 		// The fountain. Only when it's really earned, and not every time, or it stops being funny
 		jet: s > .45 && luck < .3 + s * .4 ? 1.1 + s * 1.3 : 0, bit: s > .35 && luck2 < .55 };
 }

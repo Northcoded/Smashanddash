@@ -5,7 +5,7 @@ import { bead, plan, pressure, severity } from './wounds.js';
 test('a trip is a few drops, being run over is a mess',()=>{
 	const trip=plan(2,0,0), knock=plan(6,0,0), smash=plan(15,0,0);
 	assert.deepEqual([trip.jet,trip.bit,trip.pool],[0,false,0]);
-	assert.ok(trip.drops<6 && knock.drops<60 && smash.drops>150);
+	assert.ok(trip.drops<6 && knock.drops<60 && smash.drops>100);
 	assert.equal(knock.jet,0);
 	assert.ok(smash.jet>2 && smash.bit && smash.pool>.8);
 	assert.equal(severity(999),1);

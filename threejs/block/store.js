@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cv, pbr } from './kit.js';
 import { FRONT, MID, fixtures, spots } from './layout.js';
 import { dress, knobs } from './town.js';
+import { headline } from './signs.js';
 import { Bench, Room, checkout, coolers, prize, seeded, shelving } from './fitout.js';
 import { quickFloor, quickWall } from './fitted.js';
 
@@ -43,11 +44,6 @@ function fascia(g, w, h) {
 	}
 	g.fillStyle = '#f6e8bc'; g.fillRect(388, 0, 1272, h);
 	g.textAlign = 'center';
-	g.font = 'italic 1000 191px Arial';
-	g.fillStyle = '#0c453e'; g.fillText('QUICK', 720, 194);
-	g.fillStyle = '#bc281f'; g.fillText('STOP', 1325, 194);
-	g.font = 'bold 86px Arial'; g.fillStyle = '#ffdc7d';
-	g.fillText('24 HR', 192, 215); g.fillText('OPEN', w - 192, 215);
 	for (let i = 0; i < w; i += 256) { g.fillStyle = '#38291033'; g.fillRect(i, 0, 3, h); }
 }
 
@@ -191,6 +187,8 @@ export function makeStore(scene, fixed, lights, broken) {
 	roof.updateWorldMatrix(true, false);
 	for (const b of [new THREE.Box3().setFromObject(roof), new THREE.Box3(new THREE.Vector3(24.5, 3.54, MID - 7.6), new THREE.Vector3(25.2, 5.3, MID + 7.6))]) knobs.push(Object.assign(b, { on: shell }));
 	const sign = plane(shell, 15, 1.77, cv(2048, 256, fascia), 25.17, 4.43, MID, true);
+	const big = headline([['QUICK', 'bungee', 4.0, 1.25, -2.28, '#0f6a54', '#07332a', 'solid', .2], ['STOP', 'bungee', 3.7, 1.25, 2.15, '#e5291c', '#6e130c', 'solid', .2], ['24HR', 'bungee', 1.25, .5, -5.45, '#ffd34d', '#3a2a10', 'tube'], ['OPEN', 'bungee', 1.25, .5, 5.55, '#ff4a3a', '#3a1210', 'tube']]);
+	big.position.set(25.18, 4.43, MID); big.rotation.y = Math.PI / 2; shell.add(big);
 	fit.at(0, 0, 0); fit.print(12.5, 14.7, quickFloor(12.5, 14.7, [...[-1, 1].flatMap((s) => [[3.2, 7.35 + s * 3.05 - .5, 4.4, 1], [1.1, 7.35 + s * 6.85 - .42, 10.6, .85], [10.6, 7.35 + s * 4.95 - 1.35, .8, 2.7]]), [0, 6.35, 1.2, 2]]), 18.2, .166, MID, { rx: -Math.PI / 2, gloss: .42 });
 	fit.finish(); indoor.finish(); const facadeM = outside.finish();
 	const loot = spots.map(s => {

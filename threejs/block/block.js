@@ -43,9 +43,9 @@ import { DriveSound } from './drive-sound.js';
 import { Auditions } from './auditions.js';
 import { SoundKit } from './sound-kit.js';
 import { Springs } from './springs.js';
-import { bend, Route, soon } from './route.js';
+import { bend, Route, soon, street as roadName } from './route.js';
 import { makeCargo } from './cargo.js';
-import { hung, knobs, makeTown, palm, TOWNS } from './town.js';
+import { hung, knobs, makeTown, palm, TOWNS, upright } from './town.js';
 import { hero, loadCars } from './getaway.js';
 import { eyes, loadPeople } from './figure.js';
 import { HAULS } from './haul.js';
@@ -539,7 +539,7 @@ for(const shop of shops) store.replayParts.push(...shop.replayParts);
 // The real thing stands where the gold box used to
 if (cargo) { store.loot[3].children[0].visible = false; for (const shop of shops) shop.tokens[3].children.find((m) => m !== shop.tokens[3].userData.ring).visible = false; }
 if (garage) store.replayParts.push(...garage.parts);
-buildSigns(K.stage, K.signs, K.cutaway);
+buildSigns(K.stage, K.signs, K.cutaway, upright);
 bakeContact({ boxes: near, trunks: K.trunks, paths: [], drives: [], roads: [] });
 for (const l of K.lights) {
 	const s = K.signs.reduce((a, b) => (Math.hypot(b.pos.x - l.x, b.pos.z - l.z) < Math.hypot(a.pos.x - l.x, a.pos.z - l.z) ? b : a), K.signs[0]);
@@ -594,7 +594,7 @@ const beamU = { c: { value: new THREE.Color() }, t: shared.uTime, uNight: shared
 	const glow = { uniforms: beamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 	const ring = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...glow, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 c;uniform float t,uNight;varying vec2 p;void main(){float r=length(p),a=atan(p.y,p.x)/6.2832,w=fwidth(r)*1.2;
 		float dash=smoothstep(.0,.03,abs(fract(a*12.+t*.12)-.5)-.09),line=smoothstep(.13+w,.13,abs(r-3.1))*dash,thin=smoothstep(.035+w,.035,abs(r-2.7))*.6;
-		float pulse=fract(t*.55),wave=smoothstep(.3,0.,abs(r-pulse*3.))*(1.-pulse)*.35,fill=exp(-r*r*.16)*.22*smoothstep(5.,3.,r);gl_FragColor=vec4(c*(line*1.7+thin+wave+fill)*mix(1.5,1.,uNight),1.);}` }));
+		float pulse=fract(t*.55),wave=smoothstep(.3,0.,abs(r-pulse*3.))*(1.-pulse)*.35,fill=exp(-r*r*.16)*.22*smoothstep(5.,3.,r);gl_FragColor=vec4(c*mix(1.15,1.5,uNight),min(.95,line*1.2+thin+wave+fill));}`, blending: THREE.NormalBlending }));   // laid over the road, not added to it: in full sun there's nothing left to add to
 	ring.position.y = .06;
 	const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.55, 1.1, 15, 24, 1, true).translate(0, 7.5, 0), new THREE.ShaderMaterial({ ...glow, vertexShader: 'varying float y;varying vec3 n,v;void main(){y=position.y/15.;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}', fragmentShader: 'uniform vec3 c;uniform float uNight;varying float y;varying vec3 n,v;void main(){float e=pow(clamp(abs(dot(n,v)),0.,1.),2.4);gl_FragColor=vec4(c*e*pow(max(0.,1.-y),1.5)*mix(1.15,.75,uNight),1.);}' }));
 	for (const m of [ring, shaft]) { m.layers.set(1); m.renderOrder = 3; beam.add(m); }
@@ -1484,8 +1484,8 @@ function draw(dt, elapsed = dt) {
 	chase.hid = rise > .1 ? (chase.hid ?? 0) + dt : 0; if (chase.hid < .45 && rise > (chase.lift ?? 0)) rise = chase.lift ?? 0;
 	chase.lift = (chase.lift ?? 0) + (rise - (chase.lift ?? 0)) * (1 - Math.exp(-dt * (rise > (chase.lift ?? 0) ? 2.4 : 1.1)));
 	if (store) {
-		beam.visible = state.phase === 'run' || (state.phase === 'pickup' && (state.drops || guidance.stalled));
-		beam.children[1].visible = guidance.stalled && distance(p, state.at) > 7;
+		beam.visible = state.phase !== 'loading' && !heist.robbing;
+		beam.children[1].visible = distance(p, state.at) > 7;
 	}
 	groundShadows([car, ...cops.filter(c => c.on).map(c => c.car)], people.crewOut, people.floor);
 	garage?.update(p,people.crew);
@@ -1562,7 +1562,7 @@ function hud() {
 	const owed = Math.round(state.cash) - counted; if (owed) { const up = owed > 0; counted += up ? Math.min(owed, Math.max(7, Math.ceil(owed * .09))) : owed; $('cash').classList.toggle('paid', up && counted !== Math.round(state.cash)); }
 	labelText('cash',`$${counted.toLocaleString()}`);
 	labelText('bag',[state.bag ? `BAG $${Math.round(state.bag).toLocaleString()}` : '', cargo?.label].filter(Boolean).join('   +   '));
-	let goal = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : 'GET THE BAG TO THE GOLD LIGHT';
+	let goal = state.phase === 'pickup' ? 'PULL UP AT THE GREEN LIGHT' : state.phase === 'loading' ? 'LOADING THE BAG...' : state.bust > .3 ? 'THEY HAVE YOU! DRIVE!' : `DROP THE BAG ON ${roadName(state.at)}`;
 	$('goal').className = state.bust > .3 ? 'bad' : '';
 	if (heist) {
 		const onFoot = heist.humansOut;
@@ -1580,7 +1580,7 @@ function hud() {
 			label=heist.alert && !people.crewOut.some(q=>q.hop) ? 'G / Y  LEAVE WITHOUT '+waiting : 'WAITING FOR '+waiting;
 		}
 		const help = guidance.stalled;
-		const prompt = state.phase==='pickup' || heist.robbing || near || onFoot.length;
+		const prompt = state.phase!=='loading' || heist.robbing || near || onFoot.length;
 		const critical = state.bust > .3 || people.crewOut.some(q => q.cuffed);
 		if (label && state.bust<=.3) goal = label;
 		$('goal').hidden = !prompt && !help && !critical;
@@ -1597,7 +1597,7 @@ function hud() {
 	const to = turning ? null : go.lost ? wayTo(p, state.at) : state.at, a = to ? Math.atan2(to.x - p.x, to.z - p.z) - Math.atan2(chase.dir.x, chase.dir.z) : 0;
 	const shape = SIGNS[turning ?? 'ahead']; if (shape !== shown) { shown = shape; $('arrowShape').setAttribute('d', shape); }
 	$('arrow').style.transform = turning === 'left' ? 'scaleX(-1)' : `rotate(${-a}rad)`; $('way').classList.toggle('soon', !!close);
-	labelText('dist', turning === 'around' ? 'TURN ROUND' : `${Math.round(turning ? go.distance : d)}m`); labelText('then', turning && turning !== 'around' ? `${Math.round(go.total)}m to go` : '');
+	labelText('dist', turning === 'around' ? 'TURN ROUND' : `${Math.round(turning ? go.distance : d)}m`); labelText('then', turning && turning !== 'around' ? roadName({ x: go.corner.x + go.out.x * 20, z: go.corner.z + go.out.z * 20 }) : '');
 	$('way').style.opacity = d < 4.5 || heist?.robbing ? 0 : 1; $('way').style.color = state.phase === 'run' ? '#ffc93c' : '#6dff9d';
 }
 

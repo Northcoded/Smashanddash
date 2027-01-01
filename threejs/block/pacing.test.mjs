@@ -8,9 +8,10 @@ function play(r, seconds, hz) {
 	return changes;
 }
 
-test('normal view caps 4K and Retina at 1080p while high permits extra pixels', () => {
-	assert.equal(pixelRatio(3840,2160,1,'normal'),.5);
-	assert.equal(pixelRatio(1920,1080,2,'normal'),1);
+test('small windows are drawn bigger than shown, and 4K smaller', () => {
+	assert.ok(pixelRatio(3840,2160,1,'normal')<.6);
+	assert.ok(pixelRatio(1920,1080,1,'normal')>1.1);
+	assert.equal(pixelRatio(1069,810,1,'normal'),1.5);
 	assert.equal(pixelRatio(1280,720,2,'high'),2);
 	assert.equal(pixelRatio(1920,1080,1,'low'),2/3);
 });

@@ -4,6 +4,7 @@ import {jobs} from './spree.js';
 import {strike,cracks} from './breach.js';
 import {restore} from './destruction.js';
 import {dress,knobs} from './town.js';
+import {headline} from './signs.js';
 import {Bench,Room,checkout,prize,seeded} from './fitout.js';
 import {LIGHT,furnish,smashable} from './fitted.js';
 
@@ -73,12 +74,9 @@ export function premises(scene,fixed,near,broken,glow) {
 		dress(roof,16.6,5,.72,site.id==='liquor'?'amber':site.id==='bank'?'mint':'cyan','pink');
 		const lid=(u,v,w,d,y,h)=>{const p=site.at(u,v),a=site.dx?d:w,b=site.dx?w:d;knobs.push(Object.assign(new THREE.Box3(new THREE.Vector3(p.x-a/2,y-h/2,p.z-b/2),new THREE.Vector3(p.x+a/2,y+h/2,p.z+b/2)),{on:roof}));};
 		lid(0,8,16.7,16.4,4.85,.4); lid(0,-.28,16.6,.8,3.97,1.7);
-		const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;
-		const ctx=canvas.getContext('2d');
-		ctx.fillStyle='#ffecbb';ctx.textAlign='center';ctx.font='900 104px Georgia';ctx.fillText(site.name,512,100,980);
-		const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-		const sign=new THREE.Mesh(new THREE.PlaneGeometry(13,1.5),new THREE.MeshBasicMaterial({map,transparent:true}));
-		sign.position.set(0,4,.71);roof.add(sign);
+		const [font,lettersIn,side,how,trim]={liquor:['bungee','#ffab22','#4a2408','tube','#ff3f6c'],jewels:['limelight','#ffd58a','#6a4a1c','face','#7ad8ff'],bank:['limelight','#f4e2b0','#4a3c1c','face','#58d8a0']}[site.id];
+		const sign=headline([[site.name,font,11.6,1.0,0,lettersIn,side,how]],{board:[13,1.5,'#'+new THREE.Color(site.color).multiplyScalar(.45).getHexString(),trim]});
+		sign.position.set(0,3.98,.79);roof.add(sign);
 		const tokens=site.loot.map(item=>{
 			const {u,v}=site.local(item),group=new THREE.Group(),b=batch(group);
 			group.position.set(u,.21,-v);root.add(group);

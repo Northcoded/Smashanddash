@@ -3,8 +3,10 @@
 export function pixelRatio(width, height, dpr, quality) {
 	// Phones have far more pixels than they need to look sharp, and no fan
 	if (quality === 'phone') return Math.min(dpr, 2, Math.sqrt(820000 / Math.max(1, width * height)));
-	const pixels = quality === 'high' ? 3686400 : quality === 'low' ? 921600 : 2073600;
-	return Math.min(dpr, quality === 'high' ? 2 : 1, Math.sqrt(pixels / Math.max(1,width*height)));
+	const pixels = quality === 'high' ? 3686400 : quality === 'low' ? 921600 : 2900000;
+	// Draw it bigger than it's shown where there's room in the budget. Nothing smooths an edge or a far-off sign like more pixels.
+	// Resolution below takes it back down on a machine that can't keep up
+	return Math.min(quality === 'low' ? Math.min(dpr, 1) : quality === 'high' ? 2 : 1.5, Math.sqrt(pixels / Math.max(1,width*height)));
 }
 
 // Evaluate a whole window of presentation intervals. Isolated shader compiles,

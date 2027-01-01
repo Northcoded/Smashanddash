@@ -26,7 +26,8 @@ const HOME = rooms([['#ffe2a6', '#e8a04e', '#7a3c1c', '#c98a52'], ['#ffd08a', '#
 const OFFICE = rooms([['#eafff6', '#9fd8c4', '#38605a', '#8fb8ac'], ['#f2f6ff', '#a6bede', '#3a4c6e', '#94a8c8'], ['#fff3d6', '#e6c184', '#7a5a34', '#caa878'], ['#e4fff0', '#86c9a4', '#2c5644', '#7fb096']]);
 const night = mat(0x10141c, null, {}), dimGlass = new THREE.MeshStandardMaterial({ color: 0x0c1420, roughness: .12, metalness: .6, envMapIntensity: 1.6 });
 // Tall signs that stand out from the wall, lettered down their length
-const blades = ['MOTEL', 'VIDEO', 'BAR', 'PIZZA', 'HOTEL', 'CLUB', 'LIQUOR', 'DINER'].map((word, i) => { const c = Object.keys(RGB)[i % 6], hex = '#' + RGB[c].toString(16).padStart(6, '0'); return { c, n: word.length, m: lit(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.7, 1.7), map: cv(128, 96 * word.length + 48, (g, w, h) => { g.fillStyle = '#0d0b14'; g.fillRect(0, 0, w, h); g.strokeStyle = hex; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff'; g.shadowColor = hex; g.shadowBlur = 22; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 86px Arial Narrow, Arial'; for (let k = 0; k < word.length; k++) { g.fillStyle = hex; g.fillText(word[k], w / 2, 72 + k * 96); g.fillStyle = 'rgba(255,255,255,.65)'; g.fillText(word[k], w / 2, 72 + k * 96); } }) }), .5) }; });
+export const upright = [];
+const blades = ['MOTEL', 'VIDEO', 'BAR', 'PIZZA', 'HOTEL', 'CLUB', 'LIQUOR', 'DINER'].map((word, i) => { const c = Object.keys(RGB)[i % 6]; return { c, word, n: word.length, ink: '#' + RGB[c].toString(16).padStart(6, '0') }; });
 
 // The walk round the outside: calls each(face) with the tools to put things on it
 function faces([x0, x1, z0, z1], street, each) {
@@ -92,7 +93,7 @@ function sunset(x0, x1, z0, z1, floors, o) {
 		F.bit(NEON[c2], 0, h + .46, .3, L, .06, .06);
 		// Shops: glass wall to wall under one flat canopy
 		const n = Math.max(1, Math.round(L / 8)), s = L / n;
-		for (let i = 0; i < n; i++) { const u = -L / 2 + (i + .5) * s; const shop = trade(); F.card(FRONTS[shop.kind], u, 1.85, .05, s - .9, 2.8); for (const v of [-.5, -.18, .18, .5]) F.bit(metalM, u + v * (s - .9), 1.85, .08, .08, 2.8, .1); F.bit(W, u, .3, .1, s - .9, .5, .14); name(F, u, 4.02, Math.min(4.6, s * .62), shop.sign); lamp(F, u, i % 2 ? c : 'white', .5); }
+		for (let i = 0; i < n; i++) { const u = -L / 2 + (i + .5) * s; const shop = trade(); F.card(FRONTS[shop.kind], u, 1.85, .05, s - .9, 2.8); for (const v of [-.5, -.18, .18, .5]) F.bit(metalM, u + v * (s - .9), 1.85, .08, .08, 2.8, .1); F.bit(W, u, .3, .1, s - .9, .5, .14); name(F, u, 4.16, Math.min(5.1, s * .70), shop.sign); lamp(F, u, i % 2 ? c : 'white', .5); }
 		inst('u' + trim.uuid, unit, trim, ...F.at(0, .95, 3.42), F.ry, L - .3, .2, 1.9); canopy(F, L - .3, 1.9, 3.52); F.bit(NEON[c], 0, 3.42, 1.93, L - .3, .07, .07); F.bit(NEON.white, 0, 3.3, .8, L * .8, .03, .16);
 		if (deco && L > 9) {   // the stepped tower over the door
 			for (const [w, up, out] of [[3.2, .9, .2], [2.2, 1.9, .34], [1.1, 3.1, .5]]) F.bit(trim, 0, (h + up + 3.5) / 2, out / 2, w, h + up - 3.5, out);
@@ -101,7 +102,7 @@ function sunset(x0, x1, z0, z1, floors, o) {
 	});
 	return h;
 }
-function blade(F, b, u, y, hh) { const w = .96, [x, , z] = F.at(u, .3 + w / 2, 0); box(...(Math.abs(Math.sin(F.ry)) > .5 ? [w, hh, .2] : [.2, hh, w]), darkM, x, y, z); knob(x, y, z, F.ry, .24, hh, w); for (const s of [-1, 1]) { const [px, , pz] = F.at(u + s * .115, .3 + w / 2, 0); inst('bl' + b.m.uuid, pane, b.m, px, y, pz, F.ry + s * Math.PI / 2, w, hh); } }
+function blade(F, b, u, y, hh) { const w = .96, [x, , z] = F.at(u, .3 + w / 2, 0); upright.push({ pos: new THREE.Vector3(x, y, z), yaw: F.ry - Math.PI / 2, word: b.word, ink: b.ink, h: hh }); knob(x, y, z, F.ry, .24, hh, w); }
 
 const STONE = [['c1', 0xd9d6d0, 4.2], ['b6', 0xb9b0aa, 3.0], ['c1', 0xaeb8c2, 4.0], ['p1', 0xd8cdbb, 2.3], ['c1', 0xc7b9a6, 3.8], ['p4', 0xa9b2b8, 2.6]];
 function hard(x0, x1, z0, z1, floors, o) {
@@ -206,12 +207,13 @@ function trunk() {
 const crowns = [crown(11), crown(29), crown(53)], trunkG = trunk(), leafM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, side: THREE.DoubleSide, envMapIntensity: .7 }), barkM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
 leafM.onBeforeCompile = (h) => {
 	Object.assign(h.uniforms, { uTime: shared.uTime });
+	h.uniforms.uNight = shared.uNight; h.fragmentShader = 'uniform float uNight;\n' + h.fragmentShader;
 	h.vertexShader = 'uniform float uTime;\n' + h.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 		float away=length(position.xz),beat=uTime*1.5+instanceMatrix[3].x*.7+instanceMatrix[3].z*.4;transformed.y+=sin(beat+position.x*1.3+position.z*1.7)*.055*away;transformed.x+=sin(beat*.7+position.y)*.035*away;`);
 	// Both faces take the light the same way
 	h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
 		// A lamp a metre away turns green leaves into limeade. Real ones go olive
-		.replace('#include <opaque_fragment>', 'outgoingLight/=1.+1.5*max(outgoingLight.r,outgoingLight.g);outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.66);\n#include <opaque_fragment>');
+		.replace('#include <opaque_fragment>', 'if(uNight>.01){vec3 dim=outgoingLight/(1.+1.5*max(outgoingLight.r,outgoingLight.g));outgoingLight=mix(outgoingLight,mix(vec3(dot(dim,vec3(.3,.59,.11))),dim,.66),uNight);}\n#include <opaque_fragment>');
 }; leafM.customProgramCacheKey = () => 'frond';
 export function palm(x, z) {
 	const h = rng(6.2, 8.4), lean = rng(-.25, .25), turn = lean * 12 + x, i = Math.abs(Math.floor(h * 97)) % 3; inst('trunk', trunkG, barkM, x, .1, z, turn, 1, h, 1);

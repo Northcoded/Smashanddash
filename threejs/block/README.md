@@ -149,6 +149,14 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `keen()` sets how fast a cop will go: quicker than you when he's far behind, about your speed when he's close. Every 20 seconds on the run with loot aboard the heat goes up one, more cops come, and the drop pays 25% more.
 
+## Signs
+
+`signs.js` builds them as solid shapes from real letter outlines: letters on a rail, lit boxes, painted boards with lamps, and neon tube. `headline()` makes the big ones over the shops you rob. The outlines are in `lettering.js`, baked by `tools/lettering.py`; a new word in a font needs its letters listed there first.
+
+## Smooth edges
+
+The street is drawn with four samples a pixel, at up to one and a half times the size it's shown, and FXAA goes over the finished colours. Don't add a pass that darkens or brightens along edges from the depth picture: it has one value a pixel, and that's what made everything jagged before.
+
 ## Upgrades
 
 After every drop you pick one of three parts. `upgrades.js` has the nine of them and every number they change (tested without drawing), `parts.js` builds the models on their sockets, and `pick.js` is the screen. Nitro (Shift, B, or a button on a phone) and oil (Q, RB) get three goes a job. Parts stay on through a bust; Restart the run takes them off. What's bolted to the bonnet, roof or boot leaves with it in a crash and comes back with the repair.

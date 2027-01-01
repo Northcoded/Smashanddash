@@ -5,6 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TIMES } from './presets.js';
 import { shared } from './materials.js';
@@ -122,6 +124,9 @@ export class Look {
 		const f = out.material.fragmentShader, main = f.indexOf('void main'), end = f.lastIndexOf('}');
 		out.material.fragmentShader = f.slice(0, main) + this.grade.head + f.slice(main, end) + this.grade.body + '\n}';
 		c.addPass(out);
+		// Four samples a pixel are averaged while the light is still raw, so white paint in full sun against dark road swamps the
+		// average and steps anyway. One more look at the finished colours catches those
+		if (!low) { const soft = this.soft = new ShaderPass(FXAAShader); soft.setSize = (w, h) => soft.uniforms.resolution.value.set(1 / w, 1 / h); soft.setSize(size.x, size.y); c.addPass(soft); }
 	}
 
 	// quads: [x, z, width, depth] patches of asphalt that mirror the scene.
@@ -322,7 +327,7 @@ export class Look {
 			this.finish.u.tDepth.value = d;
 			this.bounce.u.tDepth.value = d;
 		}
-		if (timer) this.composer.passes.forEach((p, i) => { p.plain ??= p.render; const name = ['scene', 'corners', 'bounce', 'shafts', 'bloom', 'output'][i] ?? i; p.render = function (...a) { return timer.run(name, () => this.plain(...a)); }; });
+		if (timer) this.composer.passes.forEach((p, i) => { p.plain ??= p.render; const name = ['scene', 'corners', 'bounce', 'shafts', 'bloom', 'output', 'edges'][i] ?? i; p.render = function (...a) { return timer.run(name, () => this.plain(...a)); }; });
 		else for (const p of this.composer.passes) if (p.plain) { p.render = p.plain; p.plain = undefined; }
 		this.composer.render();
 	}

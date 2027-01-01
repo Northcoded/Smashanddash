@@ -9,9 +9,9 @@ import { bead, plan, pressure } from './wounds.js';
 
 const WIDE = 132, LONG = 165, STAMPS = 6000, PER_DRAW = 900, DROPS = 1500, WALLS = 180, CELL = .5, G = 10.5;
 const NX = Math.ceil(WIDE / CELL), NZ = Math.ceil(LONG / CELL), rnd = () => Math.random() - .5, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const HEAD = 0, NECK = 1, KIND = { drop: 0, burst: 1, smear: 2, pool: 3, tyre: 4, shoe: 5, fan: 6 };
+const HEAD = 0, NECK = 1, KIND = { drop: 0, burst: 1, smear: 2, pool: 3, tyre: 4, shoe: 5, fan: 6, mist: 7 };
 // Fine speckle, in any amount from 0 to 1. The dots are worked out where they're seen, so they're far finer than the picture that says how many
-export const SPECKLE = `float sp(vec2 p,float d){float o=0.;for(int i=0;i<3;i++){float s=i==0?8.:i==1?21.:47.,k=i==0?.30:i==1?.55:.85;vec2 g=p*s+float(i)*7.3,c=floor(g),f=fract(g)-.5-(vec2(h2(c+3.1),h2(c+8.7))-.5)*.5;float r=(.09+.34*h2(c+5.3)*min(1.,d*1.4))*step(h2(c),d*k),w=(fwidth(g.x)+fwidth(g.y))*.7;o=max(o,mix(step(.001,r)*smoothstep(r+w*.5,r-w*.5,length(f)),d*k*.42,smoothstep(.45,1.3,w)));}return o;}`;
+export const SPECKLE = `float sp(vec2 p,float d){float o=0.;for(int i=0;i<3;i++){float s=i==0?13.:i==1?31.:70.,k=i==0?.16:i==1?.5:.9;vec2 g=p*s+float(i)*7.3,c=floor(g),f=fract(g)-.5-(vec2(h2(c+3.1),h2(c+8.7))-.5)*.5;float r=(.09+.34*h2(c+5.3)*min(1.,d*1.4))*step(h2(c),d*k),w=(fwidth(g.x)+fwidth(g.y))*.7;o=max(o,mix(step(.001,r)*smoothstep(r+w*.5,r-w*.5,length(f)),d*k*.42,smoothstep(.45,1.3,w)));}return o;}`;
 const only = interactionGroups(GROUP.CREW, GROUP.WORLD);
 
 const STAMP = `varying vec2 p;varying vec4 k;
@@ -19,7 +19,8 @@ const STAMP = `varying vec2 p;varying vec4 k;
 	float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 	float blob(vec2 q){float r=1.-dot(q,q);return r>0.?r*r:0.;}
 	void main(){float deep=0.,film=0.,push=0.,fan=0.,s=k.z,a=atan(p.y,p.x);
-		if(k.x<.5){deep=blob(p*(1.+.16*sin(a*3.+s)+.10*sin(a*7.-s*2.)));}
+		if(k.x<.5){   // Fat where it hit, running out to a point the way it was going
+			vec2 q=vec2(p.x*(1.+1.5*smoothstep(-.3,1.,p.y)),p.y);deep=blob(q*(1.+.16*sin(a*3.+s)+.10*sin(a*7.-s*2.)));}
 		else if(k.x<1.5){   // A heavy landing: a ragged middle, fingers, and a scatter thrown ahead
 			vec2 q=p+vec2(0.,.22);float r=length(q),A=atan(q.y,q.x);deep=blob(q/(.36+.10*sin(A*4.+s)+.07*sin(A*9.-s)))*1.1;
 			for(int i=0;i<11;i++){float I=float(i),t=(h2(vec2(I,s))-.5)*4.4+1.571,l=.30+.62*h2(vec2(I+9.,s))*(.55+.45*sin(t)),w=.022+.030*h2(vec2(I+3.,s));vec2 d=vec2(cos(t),sin(t));float u=dot(q,d),v=abs(dot(q,vec2(-d.y,d.x)));
@@ -28,6 +29,7 @@ const STAMP = `varying vec2 p;varying vec4 k;
 		else if(k.x<2.5){float side=1.-p.x*p.x,b=n2(vec2(p.x*7.+s,k.w*.8+p.y*.5))*.6+n2(vec2(p.x*19.+s*3.,k.w*1.3))*.4;film=smoothstep(0.,.5,side)*smoothstep(.22,.62,b+.22*side);deep=film*smoothstep(.55,.85,b)*.55;push=film*.35;}
 		else if(k.x<3.5){float w=n2(vec2(cos(a),sin(a))*1.6+s)*.34+n2(vec2(cos(a),sin(a))*4.+s)*.10;deep=blob(p/(.72+w));}
 		else if(k.x<4.5){float e=smoothstep(1.,.75,abs(p.x)),t=.45+.55*smoothstep(.2,.4,abs(fract(p.x*2.5)-.5)),b=n2(vec2(p.x*4.+s,k.w*6.))*.5+n2(vec2(p.x*2.,k.w*1.7))*.5;film=e*t*smoothstep(.15,.6,b+.25);deep=film*.35*smoothstep(.5,.8,b);push=e*t*.62;}
+		else if(k.x>6.5){fan=blob(p)*(.5+n2(p*3.+s));}   // What the finest drops leave: a haze, not dots
 		else if(k.x>5.5){   // A great sweep of speckle, opening out from whoever it came from
 			float y=(p.y+1.)*.5,x=p.x/(.10+.86*y),t=atan(p.x,y*2.+.05);fan=exp(-x*x*1.7)*smoothstep(0.,.05,y)*pow(max(0.,1.-y),.6)*(.45+.8*n2(vec2(t*13.+s,y*1.5+s)))*smoothstep(1.,.7,abs(p.x));}
 		else {float sole=blob((p-vec2(0.,.34))/vec2(.62,.62)),heel=blob((p+vec2(0.,.62))/vec2(.5,.34));film=smoothstep(.08,.3,max(sole,heel))*(.55+.45*step(.35,fract(p.y*7.)))*smoothstep(.25,.6,n2(p*6.+s)+.2);deep=film*.2;push=max(sole,heel)>.08?.22:0.;}
@@ -91,7 +93,7 @@ export class Blood {
 		// ---- In the air
 		const dm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, envMapIntensity: .5 });
 		dm.onBeforeCompile = (h) => { Object.assign(h.uniforms, shared); h.vertexShader = 'varying vec3 vW;\n' + h.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-			h.fragmentShader = `varying vec3 vW;uniform float uTime,uNight;${NOISE}${TOGETHER}` + h.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb=vec3(.60,.006,.008);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.60,.006,.008)*(spill(vW)*2.2+.10+uNight*.16);'); };
+			h.fragmentShader = `varying vec3 vW;uniform float uTime,uNight;${NOISE}${TOGETHER}` + h.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb=vec3(.36,.005,.007);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.36,.005,.007)*(spill(vW)*2.2+.05+uNight*.14);'); };
 		dm.customProgramCacheKey = () => 'blooddrop';
 		// A fat front end and a thin tail
 		const tear = new THREE.IcosahedronGeometry(1, 1), tp = tear.attributes.position; for (let i = 0; i < tp.count; i++) { const k = .22 + .78 * Math.min(1, (tp.getZ(i) + 1) / 1.5); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i)); }
@@ -123,7 +125,7 @@ export class Blood {
 	stamp(kind, x, z, w, l, angle = 0, strength = 1, along = 0) {
 		if (!this.on || Math.abs(x) > WIDE / 2 - 1 || Math.abs(z) > LONG / 2 - 1) return;
 		const k = this.n++ % STAMPS * 8; this.log.set([x, z, angle, kind + .5, w, l, strength, Math.floor(along * 100) % 9000 + .01 + Math.random() * .98], k);
-		if (kind !== KIND.tyre && kind !== KIND.shoe && w > .09) { const r = Math.max(w, .3) * .6; for (let i = Math.floor((x - r + WIDE / 2) / CELL); i <= (x + r + WIDE / 2) / CELL; i++) for (let j = Math.floor((z - r + LONG / 2) / CELL); j <= (z + r + LONG / 2) / CELL; j++) { const g = j * NX + i; this.grid[g] = Math.min(1.5, this.grid[g] + strength * w * .7); } }
+		if (kind !== KIND.tyre && kind !== KIND.shoe && kind !== KIND.mist && w > .09) { const r = Math.max(w, .3) * .6; for (let i = Math.floor((x - r + WIDE / 2) / CELL); i <= (x + r + WIDE / 2) / CELL; i++) for (let j = Math.floor((z - r + LONG / 2) / CELL); j <= (z + r + LONG / 2) / CELL; j++) { const g = j * NX + i; this.grid[g] = Math.min(1.5, this.grid[g] + strength * w * .7); } }
 	}
 	// Touch the surface. strength: 0 to 1
 	stir(x, z, strength) { this.u.uStir.value[this.stirs++ % 10].set(x, z, shared.uTime.value, Math.min(.3, strength * .3)); }
@@ -157,8 +159,14 @@ export class Blood {
 		p.bleed = Math.max(p.bleed ?? 0, H.s); p.puddle = Math.max(p.puddle ?? 0, H.pool); p.pooled = false;
 		if (H.jet && !this.jets.some((j) => j.p === p) && this.jets.length < 3) this.jets.push({ p, t: -.18, long: H.jet, owed: 0, spin: Math.random() * 6 });
 		if (H.s > .3) this.sweep(p, from, v, H.s);
+		if (H.s > .2) this.cast(p.pos, v, H.s);
 		p.stained = Math.min(1, (p.stained ?? 0) + H.stain); this.stain?.(p.f, p.stained);
 		return H;
+	}
+	// Where it happened: one heavy splash, and long heavy drops thrown on ahead of it, all pointing back to the same spot
+	cast({ x, z }, v, s) {
+		const a = Math.atan2(v.x, v.z), big = .45 + s * .75; this.stamp(KIND.burst, x + Math.sin(a) * big * .5, z + Math.cos(a) * big * .5, big, big * 1.45, a, .7 + s * .45);
+		for (let i = 0, n = Math.round(4 + s * 12); i < n; i++) { const b = a + rnd() * (.5 + Math.random() * .9), far = big * 1.3 + Math.random() ** 1.5 * (1.2 + s * 3.4), w = (.035 + .075 * Math.random() ** 2) * (1.3 - far / 9), l = Math.min(.42, w * (1.8 + far * 1.1)); this.stamp(KIND.drop, x + Math.sin(b) * far, z + Math.cos(b) * far, Math.max(.05, w), l, b, .85); }
 	}
 	// The one off the poster: a fan of speckle across the road, up whatever wall's in the way, and over anything parked in between
 	sweep(p, from, v, s) {
@@ -210,13 +218,18 @@ export class Blood {
 		for (let i = this.jets.length - 1; i >= 0; i--) {
 			const j = this.jets[i], p = j.p; j.t += dt; if (j.t > j.long || !p.out && !p.r || p.cuffed) { this.jets.splice(i, 1); continue; } if (j.t < 0) continue;
 			const k = pressure(j.t, j.long), n = this.at(p, NECK), up = this.at(p, HEAD).sub(n).normalize(); up.y = up.y * .5 + .75; up.x += Math.sin(j.t * 7 + j.spin) * .16; up.z += Math.cos(j.t * 9 + j.spin) * .16; up.normalize(); j.owed += dt * 820 * k;
-			while (j.owed >= 1) { j.owed--; const s = (4.0 + 5.4 * k) * (.9 + Math.random() * .16), w = .045 + .42 * Math.random() ** 5; this.drip(n.clone().addScaledVector(up, Math.random() * s * dt), V(up.x * s + rnd() * s * w, up.y * s + rnd() * s * w * .5, up.z * s + rnd() * s * w), bead() * 1.15); }
+			while (j.owed >= 1) { j.owed--; const s = (4.0 + 5.4 * k) * (.9 + Math.random() * .16), w = .03 + .30 * Math.random() ** 7; this.drip(n.clone().addScaledVector(up, Math.random() * s * dt), V(up.x * s + rnd() * s * w, up.y * s + rnd() * s * w * .5, up.z * s + rnd() * s * w), bead() * 1.15); if (this.drops.length && w < .09) this.drops.at(-1).jet = j; }
 			if (k > this.spray) { this.spray = k; this.sprayAt.copy(n); }
 		}
 		for (let i = this.drops.length - 1; i >= 0; i--) {
 			const o = this.drops[i]; o.t += dt; o.v.y -= G * dt; o.p.addScaledVector(o.v, dt);
 			if (o.t >= o.wall) { this.splash(o); this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; }
-			const g = this.floor(o.p.x, o.p.z); if (o.p.y > g + .02) continue; const flat = Math.hypot(o.v.x, o.v.z), r = Math.max(.062, o.size * (4.4 + Math.random() * 2.8)); this.stamp(KIND.drop, o.p.x, o.p.z, r, r * (1 + Math.min(1.6, flat * .16)), Math.atan2(o.v.x, o.v.z), .62 + Math.random() * .3); this.drops[i] = this.drops.at(-1); this.drops.pop();
+			const g = this.floor(o.p.x, o.p.z); if (o.p.y > g + .02) continue;
+			// The fountain comes down as a line, not as rain
+			const J = o.jet; if (J) { const L = J.last, d = L ? Math.hypot(o.p.x - L.x, o.p.z - L.z) : 9; if (d > .07) { if (d < .9 && o.t - 0 > .1) this.stamp(KIND.drop, (o.p.x + L.x) / 2, (o.p.z + L.z) / 2, .055 + .05 * Math.random(), d * .5 + .09, Math.atan2(o.p.x - L.x, o.p.z - L.z), .8); J.last = { x: o.p.x, z: o.p.z }; if (d < .9) { this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; } } else { this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; } }
+			// The little ones only tint the road between them
+			if (o.size < .0115) { if (Math.random() < .2) this.stamp(KIND.mist, o.p.x, o.p.z, .34 + Math.random() * .3, .34 + Math.random() * .4, 0, .16); this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; }
+			const flat = Math.hypot(o.v.x, o.v.z), r = Math.max(.05, o.size * (3 + Math.random() * 4)); this.stamp(KIND.drop, o.p.x, o.p.z, r, r * (1 + Math.min(3.2, flat * .42)), Math.atan2(o.v.x, o.v.z), .62 + Math.random() * .3); this.drops[i] = this.drops.at(-1); this.drops.pop();
 		}
 		for (let i = this.pools.length - 1; i >= 0; i--) {
 			const q = this.pools[i]; q.t += dt; q.due = (q.due ?? 0) - dt; if (q.due > 0) continue; q.due = .09; q.r += (q.to - q.r) * .055; this.stamp(KIND.pool, q.x, q.z, q.r * 1.35, q.r * 1.35, 0, .13); this.log[((this.n - 1) % STAMPS) * 8 + 7] = 3.37 + (Math.abs(q.x * 7 + q.z) % 1) * .3;
@@ -231,6 +244,6 @@ export class Blood {
 		let n = 0; const a = this.pose; for (const o of this.drops) { const v = o.v, l = v.length(), k = n * 8; a[k] = o.p.x; a[k + 1] = o.p.y; a[k + 2] = o.p.z; a[k + 3] = v.x; a[k + 4] = v.y; a[k + 5] = v.z; a[k + 6] = l; a[k + 7] = o.size; n++; }
 		for (let k = n * 8; k < (this.had ?? 0) * 8; k += 8) a[k + 7] = 0; this.had = n; this.redraw();
 	}
-	redraw() { const a = this.pose, d = this.air, o = this.tmp ??= new THREE.Object3D(), to = V(); let n = 0; for (let k = 0; k < a.length; k += 8) { const s = a[k + 7]; if (!s) continue; o.position.set(a[k], a[k + 1], a[k + 2]); o.lookAt(to.set(a[k] + a[k + 3], a[k + 1] + a[k + 4], a[k + 2] + a[k + 5])); o.scale.set(s, s, Math.max(s, Math.min(.17, a[k + 6] * .0145 + s))); o.updateMatrix(); d.setMatrixAt(n++, o.matrix); } d.count = n; d.visible = n > 0; if (n) d.instanceMatrix.needsUpdate = true; }
+	redraw() { const a = this.pose, d = this.air, o = this.tmp ??= new THREE.Object3D(), to = V(); let n = 0; for (let k = 0; k < a.length; k += 8) { const s = a[k + 7]; if (!s) continue; o.position.set(a[k], a[k + 1], a[k + 2]); o.lookAt(to.set(a[k] + a[k + 3], a[k + 1] + a[k + 4], a[k + 2] + a[k + 5])); o.scale.set(s * .85, s * .85, Math.max(s, Math.min(.17, a[k + 6] * .013 + s))); o.updateMatrix(); d.setMatrixAt(n++, o.matrix); } d.count = n; d.visible = n > 0; if (n) d.instanceMatrix.needsUpdate = true; }
 	clear() { this.n = this.done = this.wall = 0; this.wash = this.spray = 0; this.fresh = true; this.pastAt = -1; this.showing = undefined; this.marks.count = 0; this.grid.fill(0); this.pose.fill(0); this.air.count = 0; for (const l of [this.drops, this.jets, this.pools, this.trickles]) l.length = 0; this.wheels.clear(); this.feet.clear(); }
 }

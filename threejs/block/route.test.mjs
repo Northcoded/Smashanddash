@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bend, project, Route, soon } from './route.js';
+import { bend, project, Route, soon, street } from './route.js';
 import { jobs } from './spree.js';
 
 const N={x:0,z:-1}, S={x:0,z:1}, E={x:1,z:0}, W={x:-1,z:0};
@@ -63,3 +63,29 @@ test('finds the road from anywhere near it',()=>{
 	assert.ok(project({x:30,z:1.75}).off<9);
 	assert.equal(project({x:0,z:0}).off,38);
 });
+test('comes in off the end of a road and still knows left from right',()=>{
+	// Heading in from past the junction at the south-east corner, wanting the south street
+	assert.equal(new Route().plan({x:38,z:78},N,{x:.5,z:59}).turn,'left');
+	// Heading in from the east end of the south street, wanting the east avenue: a right turn going north
+	assert.equal(new Route().plan({x:66,z:52},W,{x:30,z:1.75}).turn,'right');
+	// Driving out of town
+	assert.equal(new Route().plan({x:38,z:78},S,{x:.5,z:59}).turn,'around');
+	// Straight over a junction isn't a turn
+	assert.equal(new Route().plan({x:38,z:78},N,{x:30,z:1.75}).turn,null);
+});
+test('following it always gets there, from anywhere, facing any way',()=>{
+	const goals=[...jobs.map(j=>j.curb),{x:-29.95,z:12},{x:29.95,z:-16},{x:6,z:43.95},{x:-9,z:-43.95},{x:46.05,z:20},{x:-46.05,z:-20}];
+	for(const to of goals) for(const [x,z] of [[38,0],[-38,30],[10,52],[-20,-52],[38,80],[-38,-80],[66,52],[-66,-52],[38,52],[-38,-50]]) for(const g of [N,S,E,W]) {
+		// Pointing along the road, that is. Side on to it, it just points
+		const corner=Math.abs(x)===38 && Math.abs(z)>=50 && Math.abs(z)<=52, avenue=Math.abs(x)===38; if(!corner && avenue!==!!g.z) continue;
+		const r=new Route(), p={x,z}; let f=g, seen='';
+		for(let i=0;i<12;i++) {
+			const q=r.plan(p,f,to); seen+=(q.turn??'ahead')+' '; if(!q.turn) break;
+			if(q.turn==='around') { f={x:-f.x,z:-f.z}; continue; }
+			// Do as it says, not as it means
+			const k=q.turn==='right'?1:-1; f={x:-q.into.z*k,z:q.into.x*k}; p.x=q.corner.x+f.x*12; p.z=q.corner.z+f.z*12;
+		}
+		const dx=to.x-p.x, dz=to.z-p.z; assert.ok(!seen.match(/(\w+ ){9}/),seen); assert.ok((dx*f.x+dz*f.z)>-13 && Math.abs(dx*-f.z+dz*f.x)<10,`${x},${z} facing ${g.x},${g.z} to ${to.x},${to.z}: ${seen}`);
+	}
+});
+test('names the streets',()=>{ assert.equal(street({x:30,z:1.75}),'PALM AVENUE'); assert.equal(street({x:-9,z:-43.95}),'NINTH STREET'); });
