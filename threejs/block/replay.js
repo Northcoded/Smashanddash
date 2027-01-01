@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Reel, sample } from './reel.js';
 import { snapshots } from './snapshots.js';
 import { shared } from '../materials.js';
-import { lens, pace, round, shotAt, stand } from './director.js';
+import { AGAIN, CUT, cut as edit, HOLD, lens, pace, round, shotAt, stand, START, vantage } from './director.js';
 
 const angles = ['Director','Street','Overhead','Follow','Reaction'];
 const speeds = [1,.5,.25,2];
@@ -18,13 +18,16 @@ export function replay(options) {
 	const previous=new Set(), steady=matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let active=null, angle=0, speed=0, paused=false, time=0, start=0, stop=0;
 	let finish, visible, automatic=true, quiet=false, shown=0, post, was, held=0;
-	const aim=new THREE.Vector3(), path=[];
+	const aim=new THREE.Vector3(), path=[], gone=new THREE.Vector3(), seen=new THREE.Vector3();
+	let part=0, froze=0, still=0, from=null, lost=0;
 	function event(label,value,pos,actor) {
 		if (active || !pos || car.group.position.distanceToSquared(pos)>42*42) return;
 		reel.event(label,value,pos,actor);
 	}
 	const on=(type,fn)=>events.addEventListener(type,e=>fn(e.detail));
 	on('crew.ejected',e=>event('Unexpected departure',14,e.position,people.crew[e.crewId]));
+	// A copper through his own windscreen beats everything
+	on('police.ejected',e=>event('Officer down',21,e.position,people.police[e.officerId]));
 	on('crew.slipped',e=>event('Lost the grip',9,e.position,people.crew[e.crewId]));
 	on('vehicle.crash',e=>event('Hard stop',Math.min(12,e.impactSpeed*.65),e.position));
 	on('street.impact',e=>event('Street demolition',3,e.position));
@@ -52,6 +55,8 @@ export function replay(options) {
 		shown=held=0;
 		was=undefined;
 		tape.write(live);
+		part=froze=still=lost=0; from=null;
+		if(quiet && !capture && clip.time!==undefined) start=time=Math.max(start,clip.time+START);
 		// Everywhere the car goes on the way in, to find a spot that sees it all
 		path.length=0;
 		const moment=clip.time ?? stop;
@@ -60,7 +65,7 @@ export function replay(options) {
 		const scene=path.at(-1).clone();
 		if(clip.focus && !capture) scene.lerp(clip.focus,.5);
 		scene.y=.8;
-		post=new THREE.Vector3().copy(stand(path,scene,(a,b)=>!blocked(a,b,a.y,(b.y??0)+.8,.3),clip.frames.filter(f=>Math.abs(f.time-moment)<2.4).filter((f,i)=>i%16===0).flatMap(tape.traffic)));
+		post=new THREE.Vector3().copy(stand(path,scene,(a,b)=>options.sight(new THREE.Vector3(a.x,a.y,a.z),new THREE.Vector3(b.x,(b.y??0)+.8,b.z)),clip.frames.filter(f=>Math.abs(f.time-moment)<2.4).filter((f,i)=>i%16===0).flatMap(tape.traffic)));
 		original.copy(camera,false);
 		hole.copy(shared.uHole.value);
 		visible=hidden.map(m=>m.visible);
@@ -135,18 +140,21 @@ export function replay(options) {
 	}
 	function draw(dt) {
 		const delta=time-active.time;
-		const rate=speeds[speed]*(speed===0 && active.time!==undefined ? active.capture ? 1-.6*THREE.MathUtils.smoothstep(delta,-.2,.2) : pace(delta) : 1);
+		// Left to itself at the end of a job, it's cut like telly. Take the controls and it's an ordinary recording
+		const tv=quiet && !active.capture && active.time!==undefined, plan=tv && edit(part,delta);
+		const rate=tv ? plan.rate : speeds[speed]*(speed===0 && active.time!==undefined ? active.capture ? 1-.6*THREE.MathUtils.smoothstep(delta,-.2,.2) : pace(delta) : 1);
 		shown+=dt;
 		if (!paused) {
-			if (time>=stop) { exit(); return; }
-			time=Math.min(stop,time+dt*rate);
+			if (tv && part<2 && delta>=CUT) { part++; from=null; if(part===1) time=Math.max(start,active.time+AGAIN); }
+			if (time>=stop || tv && part===2 && still>.45) { if(tv && froze<HOLD) froze+=dt; else { exit(); return; } }
+			else time=Math.min(stop,time+dt*rate);
 		}
 		const [a,b,k]=sample(active.frames,time);
 		tape.show(a,b,k);
 		const beat=time-active.time;
-		const shot=angle || (active.time===undefined || beat<-3.4 || beat>5 ? 3 : shotAt(active.capture ? -1 : beat));
+		const shot=tv ? plan.shot : angle || (active.time===undefined || beat<-3.4 || beat>5 ? 3 : shotAt(active.capture ? -1 : beat));
 		const filmed=!angle && !active.capture && active.time!==undefined && beat<-1.65 && beat>=-3.4;
-		const aloft=filmed || shot===2, close=shot===4;
+		const aloft=filmed || shot===2 || shot==='air', close=shot===4;
 		options.heat?.(aloft);
 		const actor=tape.subject(a,active.index,target,close);
 		if (actor && tape.subject(b,active.index,end,close)) target.lerp(end,k);
@@ -163,7 +171,7 @@ export function replay(options) {
 			}
 		}
 		front.set(0,0,-1).applyQuaternion(car.group.quaternion);
-		if (filmed) target.copy(car.group.position).setY(.8);
+		if (filmed || shot==='air') target.copy(car.group.position).setY(.8);
 		if (shot===2) eye.set(2,16,7);
 		if (shot===1) {
 			eye.set(8,2.2,5);
@@ -174,8 +182,19 @@ export function replay(options) {
 			if (actor) front.set(0,0,1).applyAxisAngle(camera.up,tape.yaw(a,active.index));
 			eye.copy(front).multiplyScalar(actor?3.1:6).add(new THREE.Vector3(.7,.85,0));
 		}
+		// The first look is at the car. Whoever's in the air gets theirs next
+		if (tv && shot==='wait') { end.copy(car.group.position).setY(1.1); target.lerpVectors(end,target,.18); }
 		if (shot==='wait') eye.copy(post).sub(target);
 		if (shot==='round') eye.copy(round(post,target,beat)).sub(target);
+		// Down by the kerb for the second look, then flying along beside whoever's in the air. It keeps its place until something gets in the way
+		if (shot==='low' || shot==='track') {
+			if(shot==='low') { const body=actor ? Math.min(1,Math.max(0,beat)*2.2) : 0; end.copy(car.group.position).setY(.9); target.lerpVectors(end,target,actor ? body : .3); }
+			const r=shot==='low'?6.2:6.6, h=shot==='low'?.5:1.5, cars=tape.traffic(a), look=p=>options.sight(p,gone.copy(target).setY(target.y+.35).lerp(p,.12),cars), at=(v,out)=>out.set(target.x+Math.sin(v.a)*r,Math.max(1,target.y+h+v.up),target.z+Math.cos(v.a)*r);
+			lost=from && !look(at(from,eye)) ? lost+dt : 0;
+			if(!from || lost>.16) { const want=from ? from.a : shot==='low' ? Math.atan2(post.x-target.x,post.z-target.z)+1.1 : Math.atan2(camera.position.x-target.x,camera.position.z-target.z); from=vantage(target,want,r,h,p=>look(end.set(p.x,Math.max(1,p.y),p.z))); lost=0; was=undefined; }
+			at(from,eye).sub(target);
+			if(shot==='track') { still=target.distanceTo(seen)<.012 && beat>1.4 ? still+dt : 0; seen.copy(target); }
+		}
 		// The helicopter, going round slowly with a long lens
 		if (aloft) { const a=1.1+time*.09; eye.set(Math.sin(a)*13,34,Math.cos(a)*13); }
 		eye.add(target);
@@ -185,9 +204,9 @@ export function replay(options) {
 		aim.lerp(target,cut ? 1 : 1-Math.exp(-dt*(shot==='wait'?9:7)));
 		target.copy(aim);
 		if (!cut && (aloft || shot!=='wait')) eye.lerpVectors(camera.position,eye,1-Math.exp(-dt*6));
-		if (!aloft && shot!=='wait' && blocked(eye,target,eye.y,target.y,.1)) eye.set(target.x, target.y+13,target.z+1);
+		if (!aloft && !tv && shot!=='wait' && blocked(eye,target,eye.y,target.y,.1)) eye.set(target.x, target.y+13,target.z+1);
 		camera.position.copy(eye);
-		camera.fov=aloft ? 24 : shot==='wait' ? THREE.MathUtils.lerp(cut?lens(eye.distanceTo(target)):camera.fov, lens(eye.distanceTo(target)), 1-Math.exp(-dt*4)) : close?32:shot==='round'?46:48;
+		camera.fov=aloft ? 24 : shot==='wait' ? THREE.MathUtils.lerp(cut?lens(eye.distanceTo(target)):camera.fov, lens(eye.distanceTo(target)), 1-Math.exp(-dt*4)) : close?32:shot==='round'?46:shot==='low'?44:shot==='track'?42-5*Math.min(1,froze):48;
 		camera.lookAt(target);
 		// Somebody's holding it
 		if (!aloft && !steady) camera.rotateZ((Math.sin(shown*1.3)+.5*Math.sin(shown*3.1))*.009);

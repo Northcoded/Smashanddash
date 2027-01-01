@@ -149,6 +149,12 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `keen()` sets how fast a cop will go: quicker than you when he's far behind, about your speed when he's close. Every 20 seconds on the run with loot aboard the heat goes up one, more cops come, and the drop pays 25% more.
 
+## Robberies
+
+`heist.js` runs them, `twists.js` deals what's different each time: extra cash, a slow alarm, one that's already ringing, a power cut, a jackpot, payday. Piles grabbed within three seconds of each other pay a quarter more each time. Or drive in through the front: a ram raid skips the big prize and brings the cops at once, but whatever you drive over is yours.
+
+`launch()` in `block.js` slows time and goes in close on anyone thrown from a car, crew or cop. Otherwise the camera never looks away while you're driving.
+
 ## Signs
 
 `signs.js` builds them as solid shapes from real letter outlines: letters on a rail, lit boxes, painted boards with lamps, and neon tube. `headline()` makes the big ones over the shops you rob. The outlines are in `lettering.js`, baked by `tools/lettering.py`; a new word in a font needs its letters listed there first.

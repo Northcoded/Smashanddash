@@ -46,7 +46,7 @@ test('solo driver can send AI, cash only counts after delivery', () => {
 	assert.equal(state.bag, 0);
 	crew.slice(1).forEach(p => Object.assign(p.pos, CURB));
 	h.update(.1, car, []);
-	assert.equal(state.bag, 900);
+	assert.equal(state.bag, 1125);   // three quick grabs: 300, then a quarter more each time
 	assert.equal(state.phase,'rob');
 	crew[1].hop=1.8;
 	crew[2].out=crew[3].out=false;

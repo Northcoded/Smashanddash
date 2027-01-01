@@ -19,4 +19,4 @@ export const reward = (held) => held < .5 ? 0 : Math.min(1.15, .3 + held * .42);
 export const HEAT = 20;
 export const stay = (steps) => 1 + .25 * steps;
 // How fast a cop car will go. Far behind, it flies; on your bumper it only just keeps up, so you can always do something about it
-export function keen(distance, you, heat = 1) { const far = Math.min(1, Math.max(0, (distance - 9) / 26)); return Math.max(13, (you - 1.2 + heat * .35) * (1 - far) + (28 + heat) * far); }
+export function keen(distance, you, heat = 1) { const far = Math.min(1, Math.max(0, (distance - 9) / 26)); return Math.max(13, (you - 2.4 + heat * .4) * (1 - far) + (28 + heat) * far); }

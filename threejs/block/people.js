@@ -157,8 +157,8 @@ class Person {
 
 	update(dt, env) {
 		// Mouth open for as long as there's something coming out of it
-		this.shout = Math.max(0, (this.shout ?? 0) - dt); const loud = this.mode === 'limp' && this.doll.still <= 0 ? 1 : this.shout > 0 ? .45 + .45 * Math.sin(this.t * 27) : this.mode === 'up' && this.w.panic > .5 ? .7 : 0;
-		this.f.yell = (this.f.yell ?? 0) + (loud - (this.f.yell ?? 0)) * Math.min(1, dt * 16);
+		this.shout = Math.max(0, (this.shout ?? 0) - dt); const loud = this.mode === 'limp' && this.doll.still <= 0 ? 1 : this.shout > 0 ? .78 + .12 * Math.sin(this.t * 27) : this.mode === 'up' && this.w.panic > .5 ? .7 : 0;
+		this.f.yell = (this.f.yell ?? 0) + (loud - (this.f.yell ?? 0)) * Math.min(1, dt * (loud > (this.f.yell ?? 0) ? 11 : 2.6));   // quick to scream, slow to get over it
 		if(this.recoil>0) this.recoil=Math.max(0,this.recoil-dt/.86);
 		this.t += dt; this.moodFor -= dt; if (this.moodFor <= 0) this.mood = null;
 		if (this.mode === 'limp') return this._limp(dt, env);

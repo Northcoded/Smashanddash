@@ -13,10 +13,10 @@ function site(id,name,x,z,dx,dz,amount,bonus,seconds,delay,hold,color,task) {
 	const loot=[[-4,4],[4,4],[0,8],[0,12]].map(([u,v],i)=>({
 		...at(u,v),safe:i===3,amount:i===3?bonus:amount
 	}));
-	return {id,name,x,z,dx,dz,curb:at(0,-6),at,local,inside,way,loot,seconds,delay,hold,color,task};
+	return {id,name,x,z,dx,dz,extra:[[-1.4,2.3],[1.4,2.3],[0,5.6]].map(([u,v])=>at(u,v)),curb:at(0,-6),at,local,inside,way,loot,seconds,delay,hold,color,task};
 }
 export const jobs=[
-	{id:'corner_store',name:'QUICK STOP',curb:CURB,loot:spots,way:shopWay,seconds:16,delay:0,hold:2,task:'GET CASH'},
+	{id:'corner_store',name:'QUICK STOP',extra:[[22.6,-1.4],[22.6,1.4],[19.6,0]].map(([x,z])=>({x,z:CURB.z+z})),curb:CURB,loot:spots,way:shopWay,seconds:16,delay:0,hold:2,task:'GET CASH'},
 	site('liquor','LAST CALL',.5,65.4,0,1,450,850,13,0,2,0x862644,'HAUL CRATES'),
 	site('jewels','LUSTRE JEWELS',-51.4,3.5,-1,0,700,1400,10,.65,2.5,0x126766,'BREAK CASES'),
 	site('bank','UNION BANK',.5,-65.4,0,-1,1100,2500,8,1.6,4,0x223955,'DRILL DEPOSITS')

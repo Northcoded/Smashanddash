@@ -45,7 +45,8 @@ import { SoundKit } from './sound-kit.js';
 import { Springs } from './springs.js';
 import { bend, Route, soon, street as roadName } from './route.js';
 import { makeCargo } from './cargo.js';
-import { hung, knobs, makeTown, palm, TOWNS, upright } from './town.js';
+import { off as between } from './director.js';
+import { hung, knobs, makeTown, palm, TOWNS, trunks, upright } from './town.js';
 import { hero, loadCars } from './getaway.js';
 import { eyes, loadPeople } from './figure.js';
 import { HAULS } from './haul.js';
@@ -58,6 +59,7 @@ import { Birds } from './birds.js';
 import { Rain } from './rain.js';
 import { makeShow } from './show.js';
 import { Mods, upgrades } from './upgrades.js';
+import { draw as deal } from './twists.js';
 import { HEAT, Hustle, keen, LINK, names as tricks, reward, stay } from './hustle.js';
 import { makeParts } from './parts.js';
 import { makePick } from './pick.js';
@@ -693,7 +695,7 @@ function kerbside(want, taken = [], hide = false) {
 function sendCops() {
 	state.heat=classic?1:heatFor(state.drops);
 	const p = car.group.position, taken = [];
-	cops.forEach((u, i) => { const at = kerbside(34 + i * 13, taken); taken.push(at); u.car.unstash(); u.car.place(at.x, at.z, at.yaw); Object.assign(u, { on: true, lost: 0, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 3, stuck: 0, back: 0, dead: 0, was: 0, wait: .4 + i * .9 + mods.head }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
+	cops.forEach((u, i) => { const at = kerbside(34 + i * 13, taken); taken.push(at); u.car.unstash(); u.car.place(at.x, at.z, at.yaw); Object.assign(u, { on: true, lost: 0, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, shy:0, hp: state.heat > 3 ? 3 : 2, stuck: 0, back: 0, dead: 0, was: 0, wait: .4 + i * .9 + mods.head }); u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
 function mend(full = true) {
 	losses.panes=losses.parts=losses.breaches=0;
@@ -898,18 +900,22 @@ function wreck(u) {
 	report(u,'wrecked'); earn('wreck'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
 	// And out they come
 	const f = c.forward();
-	for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); if (people.police[u.driver ^ k].out) continue; voices.say(people.police[u.driver ^ k], 'fly'); people.throwOut(people.police[u.driver ^ k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
+	for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); if (people.police[u.driver ^ k].out) continue; voices.say(people.police[u.driver ^ k], 'fly'); people.throwOut(people.police[u.driver ^ k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); emit('police.ejected', { officerId: u.driver ^ k, position: point(at) }); }
 }
-// The ram bar: nose first, quick enough, and that's the end of it
+// Nose first and quick enough hurts them. With the ram bar on, once is enough
 function ramming() {
-	if (!mods.has('ram')) return; const f = car.forward(), p = car.group.position, v = before.at(-1) ?? { x: 0, z: 0 };
-	for (const u of cops) { if (!u.on || u.dead) continue; const q = u.car.group.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 6.5 || (dx * f.x + dz * f.z) / d < .55) continue; const w = u.ran ?? { x: 0, z: 0 }; if (((v.x - w.x) * dx + (v.z - w.z) * dz) / d < 7.5) continue; let hit = false; world.contactPair(car.collider, u.car.collider, (m) => { if (m.numSolverContacts() > 0) hit = true; }); if (hit) { effects.crashSparks(q); wreck(u); } }
+	const f = car.forward(), p = car.group.position, v = before.at(-1) ?? { x: 0, z: 0 };
+	for (const u of cops) { if (!u.on || u.dead) continue; const q = u.car.group.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 6.5 || (dx * f.x + dz * f.z) / d < .55) continue; const w = u.ran ?? { x: 0, z: 0 }; if (((v.x - w.x) * dx + (v.z - w.z) * dz) / d < 7.5) continue; let hit = false; world.contactPair(car.collider, u.car.collider, (m) => { if (m.numSolverContacts() > 0) hit = true; }); if (!hit) continue; if (mods.has('ram')) { effects.crashSparks(q); wreck(u); } else if ((u.cool ?? 0) <= 0) { effects.crashSparks(q); u.cool = .8; u.shy = 3; if (--u.hp <= 0) wreck(u); } }
 }
 function driveCop(u, dt) {
 	const c = u.car, p = c.group.position, you = car.group.position;
 	if ((u.wait -= dt) > 0) { c.update({ handbrake: true }, dt); return; }
 	if (u.dead) { salvage(u,dt); c.update({ handbrake: true }, dt); return; }
-	const gap = p.distanceTo(you); c.tune.maxSpeed = keen(gap, car.horizontalSpeed(), state.heat); c.tune.engineAccel = 15 + 9 * Math.min(1, gap / 40);
+	const gap = p.distanceTo(you), yours = car.horizontalSpeed(); c.tune.maxSpeed = keen(gap, yours, state.heat);
+	// He's had his go. He drops back, thinks about it, and comes again. And while the cops aren't too cross, only one has a go at a time
+	u.shy = Math.max(0, (u.shy ?? 0) - dt); if (gap < 5.2 && u.shy <= 0 && yours > 4) u.near = (u.near ?? 0) + dt; else u.near = 0; if (u.near > .5) { u.near = 0; u.shy = 4.2 - state.heat * .6; }
+	const other = cops.find((o) => o !== u), turn2 = state.heat < 3 && other.on && !other.dead && gap < 17 && other.car.group.position.distanceTo(you) < gap;
+	if (yours > 6 && (u.shy > 0 && gap < 15 || turn2)) c.tune.maxSpeed = Math.min(c.tune.maxSpeed, Math.max(7, yours * (gap < 9 ? .7 : .95))); c.tune.engineAccel = 15 + 9 * Math.min(1, gap / 40);
 	// Lost you round three corners: turn up again nearer, where nobody was looking
 	u.lost = gap > 62 ? (u.lost ?? 0) + dt : 0; if (u.lost > 1.6 && !seen(p.x, 1, p.z, 4, 40)) { const at = kerbside(40, [], true); c.place(at.x, at.z, at.yaw); c.body.setLinvel({ x: -Math.sin(at.yaw) * 14, y: 0, z: -Math.cos(at.yaw) * 14 }, true); u.lost = u.stuck = u.back = 0; u.was = 14; return; }
 	const headingCar=car.forward(), dx=p.x-you.x, dz=p.z-you.z;
@@ -961,8 +967,8 @@ function driveCop(u, dt) {
 	// A hard enough smash puts it out of the chase
 	const now = c.horizontalSpeed();
 	u.cool = (u.cool ?? 0) - dt;
-	if (u.was - now > 6.5 && u.cool <= 0 && !cmd.down) {
-		u.cool = .8; effects.crashSparks(p);
+	if (u.was - now > 5 && u.cool <= 0 && !cmd.down) {
+		u.cool = .8; u.shy = 3; effects.crashSparks(p);
 		if (--u.hp <= 0) wreck(u);
 	}
 	u.was += (now - u.was) * Math.min(1, dt * 12);
@@ -1272,8 +1278,20 @@ const you = {
 	},
 	get pos() { return car.group.position; }, get speed() { return car.horizontalSpeed(); }, way: (p) => wayTo(p, car.group.position), seat: (i) => seatAt(car, i) };
 const route = (a, b) => !blocked(a,b,1,1,.5) ? b : heist.site.way(a,b) ?? wayTo(a,b);
+let robberies = 0, twisted = null;
+// Cash on the floor, and a light over the pile that's worth having
+const loose = [0, 1, 2].map(() => { const g = new THREE.Group(), pile = new THREE.Mesh(new THREE.BoxGeometry(.62, .26, .4), new THREE.MeshStandardMaterial({ color: 0x5f9a63, roughness: .8 })), band = new THREE.Mesh(new THREE.BoxGeometry(.16, .28, .42), new THREE.MeshStandardMaterial({ color: 0xf1e7c8, roughness: .8 })), ring = new THREE.Mesh(new THREE.RingGeometry(.83, .94, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4dffae })); pile.position.y = band.position.y = .36; ring.position.y = .24; g.add(pile, band, ring); g.visible = false; scene.add(g); return g; });
+const gleam = new THREE.Mesh(new THREE.CylinderGeometry(.5, .7, 3.6, 20, 1, true).translate(0, 2, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc93c).multiplyScalar(1.6), transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide })); gleam.visible = false; gleam.layers.set(1); scene.add(gleam);
+function extras(open) {
+	const piles = heist?.loot.filter((s) => s.extra) ?? []; loose.forEach((g, i) => { const s = piles[i]; g.visible = !!s && open && !s.taken; if (s) { g.position.set(s.x, 0, s.z); g.rotation.y = s.x * 3; } });
+	const hot = heist?.loot.find((s) => s.hot && !s.taken); gleam.visible = !!hot && open; if (hot) gleam.position.set(hot.x, 0, hot.z);
+	if (heist?.twist && !heist.told && state.phase === 'pickup' && !fade && distance(car.group.position, heist.site.curb) < 30) { heist.told = true; say(heist.twist.line); }
+}
 const heist = store && new Heist(people.crew, controls, state, {
 	say, route, clear: (a, b) => !blocked(a, b, 1, 1, .1),
+	indoors: p => (heist?.site.inside ?? underShop)(p),
+	// The first one's straight. After that, who knows
+	twist: () => { if (!robberies++) return null; const t = deal(twisted, Math.random()); twisted = t.id; return t; },
 	haul: (p, amount) => cargo.take(p, heist.site, amount), aboard: (p) => cargo.aboard(p),
 	beam: on => { beam.visible = on; },
 	alarm: () => { sendCops(); emit('police.heatChanged', { previousLevel: 0, currentLevel: state.heat }); },
@@ -1399,11 +1417,19 @@ function navigate(dt) {
 }
 // How fast time is passing: seconds of game for so many real ones
 function tempo(real) {
-	slow = Math.max(0, slow - real); megaWait -= real; mega = Math.max(0, mega - real); voices.real = real;
+	slow = Math.max(0, slow - real); launched -= real; chase.real = real; megaWait -= real; mega = Math.max(0, mega - real); voices.real = real;
 	const crawl = Math.min(1, (MEGA - mega) / .10) * Math.min(1, mega / .35);
 	return real * (1 - .7 * Math.min(1, slow / .25)) * (mega > 0 ? 1 - .87 * crawl : 1);
 }
 // Slow it down and lean in on somebody in the air. The camera never looks away from the road while you're driving
+// Anybody who leaves a car in a hurry, yours or theirs: slow it down and go in for a proper look, then straight back to the road
+let launched = 0;
+function launch(who) {
+	const at = new V3(), q = who?.f?.p; if (!q || mega > 0 || launched > 0 || !isFinite(q[24]) || Math.hypot(q[24] - car.group.position.x, q[26] - car.group.position.z) > 45) return;
+	launched = 2.4; slow = Math.max(slow, 1.15); flair = 0; chase.glance = { t: 0, time: 1.45, much: 1, close: .6, real: true, at: () => at.set(q[24], q[25], q[26]) };
+}
+events.addEventListener('crew.ejected', ({ detail: e }) => launch(people.crew[e.crewId]));
+events.addEventListener('police.ejected', ({ detail: e }) => launch(people.police[e.officerId]));
 function marvel(who, force) { if (force < 9 || flair > 0) return; flair = 5; slow = Math.max(slow, .75); }
 let felled = 0, felledAt = 0;
 function combo() {
@@ -1442,7 +1468,7 @@ function gossip(what, who, c, force) {
 function draw(dt, elapsed = dt) {
 	shared.uTime.value += dt;
 	const n = look.t.night, p = car.group.position;
-	flair -= dt; camera.fov += (42 + 12 * Math.min(1, car.horizontalSpeed() / 27) ** 2 + (gadgets.shoving ? 6 : 0) - (mega > .3 ? 23 : flair > 3.6 ? 10 : 0) - camera.fov) * (1 - Math.exp(-(mega > .3 ? 30 : flair > 3.6 ? 7 : 3) * dt)); camera.updateProjectionMatrix();
+	flair -= dt; camera.fov += (42 + 12 * Math.min(1, car.horizontalSpeed() / 27) ** 2 + (gadgets.shoving ? 6 : 0) - (mega > .3 ? 23 : launched > 1.1 ? 12 : flair > 3.6 ? 10 : 0) - camera.fov) * (1 - Math.exp(-(mega > .3 ? 30 : launched > 1.1 ? 22 : flair > 3.6 ? 7 : 3) * dt)); camera.updateProjectionMatrix();
 	car.animate(dt, wheel, n > .2 ? n : 0);
 	for (const [i,w] of car.wheels.entries()) {
 		const bent = Math.sign(w.position.x) === car.damage.side && (w.position.z>0) === car.damage.front;
@@ -1492,10 +1518,12 @@ function draw(dt, elapsed = dt) {
 	const active=shops.find(s=>s.site===heist.site);
 	const inRoom=test=>test(p) || people.crewOut.some(q=>test(q.pos));
 	const open=!!store && (heist.robbing || inRoom(active?.site.inside ?? underShop));
+	// Driving in isn't walking in: the roof comes off, but the camera stays with the car
+	const onfoot=open && (heist.robbing && !heist.raid || people.crewOut.some(q=>(active?.site.inside ?? underShop)(q.pos)));
 	for(const shop of shops) shop.update((shop===active && open) || inRoom(shop.site.inside),heist,n,p);
 	store?.update(open && !active, heist.loot, n, heist, shared.uTime.value, !active && guidance.stalled && state.phase === 'pickup');
 	const outside = people.crewOut.filter(q => q.pos.distanceTo(p) < 34 || heist && controls.commands[q.seat]).map(q => q.pos);
-	if (open) {
+	if (onfoot) {
 		// Include street space below the parked car, clear of the controls.
 		if(active) {
 			for(const v of [-9,14]) {
@@ -1511,7 +1539,8 @@ function draw(dt, elapsed = dt) {
 			chase.dir.normalize();
 		}
 	}
-	chase.update(dt, car, outside, open, open ? new V3(active?.site.dx??-1, 0, active?.site.dz??0) : null);
+	extras(open);
+	chase.update(dt, car, outside, onfoot, onfoot ? new V3(active?.site.dx??-1, 0, active?.site.dz??0) : null);
 	camera.updateMatrixWorld();
 	// A clean round window opens in any building that hides the car
 	const c = camera.position, hid = blocked(c, p, c.y, 1, .2);
@@ -1557,7 +1586,7 @@ function hud() {
 	// The chain: how much, times what, and how long you've got
 	const link = hustle.count ? `<b>$${hustle.value}</b>${hustle.times > 1 ? `<em>×${hustle.times}</em>` : ''}<i>${tricks[hustle.kind]}</i>` : ''; if (link !== chained) { const el = $('chain'); chained = link; if (link) { el.innerHTML = link + '<u></u>'; el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); } el.classList.toggle('on', !!link); } if (link) $('chain').lastChild.style.scale = `${Math.max(0, hustle.left / LINK)} 1`;
 	const gear = gadgets.list().map(([id, n]) => `<span class="${id}${n ? '' : ' empty'}"><b>${id === 'nitro' ? 'SHIFT' : 'Q'}</b>  ${id.toUpperCase()}  ${'●'.repeat(n)}${'○'.repeat(3 - n)}</span>`).join(''); if (gear !== geared) { geared = gear; $('gadgets').innerHTML = gear; $('gadgets').hidden = !gear; }
-	if(heist) labelText('spree', `JOB ${state.drops % 4 + 1} OF 4   •   ${heist.site.name}   •   HEAT ${state.heat || heatFor(state.drops)}${steps ? `   •   DROP PAYS +${steps * 25}%` : ''}`);
+	if(heist) labelText('spree', `JOB ${state.drops % 4 + 1} OF 4   •   ${heist.site.name}${heist.twist ? '   •   ' + heist.twist.name : ''}   •   HEAT ${state.heat || heatFor(state.drops)}${steps ? `   •   DROP PAYS +${steps * 25}%` : ''}`);
 	// Money counts up rather than changing, and jumps a bit when it lands
 	const owed = Math.round(state.cash) - counted; if (owed) { const up = owed > 0; counted += up ? Math.min(owed, Math.max(7, Math.ceil(owed * .09))) : owed; $('cash').classList.toggle('paid', up && counted !== Math.round(state.cash)); }
 	labelText('cash',`$${counted.toLocaleString()}`);
@@ -1629,7 +1658,7 @@ function frame(real, elapsed = real) {
 		for (const pad of pads) if (pad) controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed));
 		// An upright screen steps back to show the street, but not from a replay
 		camera.zoom = Math.max(.76, zoomFor(camera.aspect));
-		if (replays.active) replays.draw(real);
+		telly.quiet(); if (replays.active) replays.draw(real);
 		if (!replays.active) { camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix(); }
 		return;
 	}
@@ -1691,8 +1720,11 @@ function film(target,dt) {
 	look.render();
 	beam.intensity=was; effects.flash.intensity=lit;
 }
+const poles = [...trunks,...lampPosts];
 const replays = replay({
 	clock:blast,units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[]),...streaks.tapes],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
+	// Can you see it from there? Counts the things a person could hide behind, not just the buildings
+	sight:(a,b,cars=[])=>!blocked(a,b,a.y,b.y,.15) && !obstructed(knobs,a,b,a.y,b.y,.1) && !poles.some(t=>between(t.pos ?? t,a,b)<.6) && (a.y>3.6 || !cars.some(c=>between(c,a,b)<1.9)),
 	camera,controls,events,blocked,say,heat:yes=>telly.heat(yes),
 	hidden:filmless,
 	render:film

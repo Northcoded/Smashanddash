@@ -313,7 +313,7 @@ export class Figures {
 				if(s==12){p.y-=.05*Y*smoothstep(1.68,1.59,p.y);p=vec3(uPic.x+p.x*uPic.w*.90,uPic.y-.012+(p.y-1.7155)*uPic.w*.84,uPic.z+(p.z-.127)*uPic.w);}
 				else if(s==${TEXTURED}){if(face&&hw>.5){float a=clamp((p.x-uPic.x)/(.1045*uPic.w),-1.,1.),z=uPic.z-.127*uPic.w*(1.-sqrt(1.-a*a)*.65-.35)-.026;if(abs(p.y-uPic.y)<.15*uPic.w)p.z=min(p.z,max(z,uPic.z-.13*uPic.w));}
 					p.y-=.050*Y*part.z;}
-				else if(part.z>.5){if(face)return vec3(uNeck.x,uNeck.y+.1,0.);vec3 c=part.z<1.5?uEyeL:part.z<2.5?uEyeR:uMouth;float k=smoothstep(.04,.30,Y);
+				else if(part.z>.5){if(face)return vec3(uNeck.x,uNeck.y+.1,0.);vec3 c=part.z<1.5?uEyeL:part.z<2.5?uEyeR:uMouth;float k=part.z>2.5?smoothstep(.04,.45,Y):mix(.74,1.,smoothstep(0.,.6,Y));   // the same eyes all the time, so nobody swaps faces when they shout
 					p=part.z>2.5?c+(p-c)*vec3(k*(1.+.5*Y),k*(.6+1.5*Y),k)-vec3(0.,.012,-.002)*Y:c+(p-c)*k*min(uPop,1.)*(.8+.8*Y)*(1.+.3*max(uPop-1.,0.))-vec3(0.,0.,.012*(1.-k))+vec3(part.z<1.5?-.013:.013,.006,.075)*max(uPop-1.,0.)*k*Y;}
 				return mix(p,uNeck+(p-uNeck)*(face?1.20+.42*Y:1.+.45*Y),hw);}\n`;
 		const patch = (m, look, made) => {

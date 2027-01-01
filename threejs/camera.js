@@ -74,7 +74,8 @@ export class ChaseCamera {
 		const look = carPos.clone().addScaledVector(this.dir, CHASE.ahead - 1 + 3 * this.rush - 7 * lift - 4 * (this.calm ?? 0) - 5.5 * T).setY(1.5).lerp(this.mid.clone().setY(0.5), k);
 		this.camera.position.copy(chase.lerp(wide, k));
 		// A glance at something worth seeing, then back to the road
-		if (this.glance) { const g = this.glance; g.t += dt; if (g.t > g.time) this.glance = null; else look.lerp(g.at(), Math.sin(Math.PI * Math.min(1, g.t / g.time)) * g.much); }
+		// close: how far to lean in on it as well. real: count it in real seconds, since the game's in slow motion
+		if (this.glance) { const g = this.glance; g.t += g.real ? this.real ?? dt : dt; if (g.t > g.time) this.glance = null; else { const at = g.at(), t = g.t / g.time, e = g.close ? THREE.MathUtils.smoothstep(t, 0, .2) * (1 - THREE.MathUtils.smoothstep(t, .66, 1)) : Math.sin(Math.PI * Math.min(1, t)); look.lerp(at, e * g.much); if (g.close) this.camera.position.lerp(at, e * g.close); } }
 		this.camera.lookAt(look);
 		// Shake after a hit, dying away.
 		this.jolt = Math.max(0, (this.jolt ?? 0) - dt * 2.2);

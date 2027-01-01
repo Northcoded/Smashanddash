@@ -2,6 +2,7 @@ import { UseWindow } from './feedback.js';
 import {nextJob} from './spree.js';
 import { distance } from './layout.js';
 import { emit, point } from './events.js';
+import { bonus, stock, STREAK } from './twists.js';
 
 export const names = ['SILAS', 'VERN', 'RAFE', 'PERRY'];
 const free = p => p.out && p.mode === 'up' && !p.hop && !p.cuffed;
@@ -20,9 +21,12 @@ export class Heist {
 	}
 	reset() {
 		this.site=nextJob(this.state.drops??0);
-		this.loot = this.site.loot.map(s => ({ ...s, taken: false }));
+		// The same job doesn't change its mind about what's in store for you
+		if (this.dealt !== this.site.id + this.state.drops) { this.dealt = this.site.id + this.state.drops; this.twist = this.hooks.twist?.() ?? null; }
+		this.loot = stock(this.site.loot, this.site.extra ?? [], this.twist);
+		this.raid = this.told = false; this.run = this.since = this.gone = 0;
 		this.safeTime = 0;
-		this.timer = this.site.seconds;
+		this.timer = Math.max(5, this.site.seconds + (this.twist?.time ?? 0));
 		this.alert = false;
 		this.trapped = 0;
 		this.hauled = false;
@@ -35,6 +39,19 @@ export class Heist {
 		this.hooks.beam(false);
 		emit('job.started', { jobId: this.site.id, position: { ...this.site.curb, y: 0 } });
 		for (const p of this.crew) if (!p.out && !this.controls.commands[p.seat]) this.exit(p);
+		if (this.twist?.hot) this.alarm();
+	}
+	// Who needs a door? Drive in, and whatever you run over is yours. You don't get the big prize, and they all hear you
+	smash() {
+		this.state.phase = 'rob'; this.raid = true; this.gone = 0; this.hooks.beam(false);
+		emit('job.started', { jobId: this.site.id, position: { ...this.site.curb, y: 0 } });
+		this.alarm(); this.hooks.say('RAM RAID!  •  DRIVE OVER THE CASH', true);
+	}
+	// What it's worth, with a bit on top for not hanging about
+	grab(s, seat, pos) {
+		s.taken = true; this.run = this.since < STREAK ? this.run + 1 : 1; this.since = 0; const paid = Math.round(s.amount * bonus(this.run));
+		if (s.hot) this.hooks.say(`JACKPOT!  +$${paid}`); else if (this.run > 1) this.hooks.say(`GRAB ×${this.run}  +$${paid}`);
+		emit('loot.grabbed', { crewId: seat, amount: paid, safe: false, position: pos }); return paid;
 	}
 	exit(p) {
 		this.hooks.exit(p);
@@ -163,8 +180,18 @@ export class Heist {
 	}
 	update(dt, car, police) {
 		const players = this.humansOut;
+		this.since += dt;
+		const indoors = !!this.hooks.indoors?.(car.pos);
+		if (this.state.phase === 'pickup' && indoors && car.speed > 2.5 && !this.crew.some(p => p.out)) this.smash();
+		if (this.raid && this.robbing) {
+			if (indoors) for (const s of this.loot) if (!s.safe && !s.taken && distance(car.pos, s) < 2.9) this.state.bag += this.grab(s, 0, point(car.pos));
+			this.gone = indoors ? 0 : this.gone + dt;
+			if (this.gone > .35 && !this.crew.some(p => p.out)) {
+				if (this.state.bag) { this.raid = false; this.leave(); } else { this.reset(); this.state.phase = 'pickup'; this.hooks.beam(true); }
+			}
+		}
 		if (this.robbing) {
-			this.timer = Math.max(0, this.timer - dt);
+			if (!this.twist?.dark || this.loot.some(s => s.taken)) this.timer = Math.max(0, this.timer - dt);
 			if (!this.timer && !this.alert) {
 				this.alarm();
 				this.hooks.say('ALARM! GET BACK TO THE CAR', true);
@@ -180,17 +207,17 @@ export class Heist {
 					if(bundle.work<this.site.delay) continue;
 				}
 				if (bundle) {
-					bundle.taken = true;
+					if (bundle.safe) bundle.taken = true;
 					p.target = null;
 					if (bundle.safe && this.hooks.haul) { if (this.hooks.haul(p, bundle.amount)) this.hauled = true; else p.haul = true; }
-					else p.cash += bundle.amount;
-					emit('loot.grabbed', { crewId: p.seat, amount: bundle.amount, safe: !!bundle.safe, position: point(p.pos) });
+					else p.cash += bundle.safe ? bundle.amount : this.grab(bundle, p.seat, point(p.pos));
+					if (bundle.safe) emit('loot.grabbed', { crewId: p.seat, amount: bundle.amount, safe: true, position: point(p.pos) });
 				}
 				if (byCar(p, car) && this.hooks.clear(p.pos, car.pos)) this.deposit(p);
 			}
 			// Cash can cross the sill before the person carrying it.
-			if ((this.state.bag || this.hauled) && !this.crew.some(p => p.out)) this.leave();
-			else if (!players.length && !this.crew.some(p => p.out) && !this.state.bag && !this.hauled && !this.alert) {
+			if (!this.raid && (this.state.bag || this.hauled) && !this.crew.some(p => p.out)) this.leave();
+			else if (!this.raid && !players.length && !this.crew.some(p => p.out) && !this.state.bag && !this.hauled && !this.alert) {
 				this.reset();
 				this.state.phase = 'pickup';
 				this.hooks.beam(true);

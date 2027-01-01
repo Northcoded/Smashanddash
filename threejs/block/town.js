@@ -215,7 +215,9 @@ leafM.onBeforeCompile = (h) => {
 		// A lamp a metre away turns green leaves into limeade. Real ones go olive
 		.replace('#include <opaque_fragment>', 'if(uNight>.01){vec3 dim=outgoingLight/(1.+1.5*max(outgoingLight.r,outgoingLight.g));outgoingLight=mix(outgoingLight,mix(vec3(dot(dim,vec3(.3,.59,.11))),dim,.66),uNight);}\n#include <opaque_fragment>');
 }; leafM.customProgramCacheKey = () => 'frond';
+export const trunks = [];
 export function palm(x, z) {
+	trunks.push({ x, z });
 	const h = rng(6.2, 8.4), lean = rng(-.25, .25), turn = lean * 12 + x, i = Math.abs(Math.floor(h * 97)) % 3; inst('trunk', trunkG, barkM, x, .1, z, turn, 1, h, 1);
 	inst('crown' + i, crowns[i], leafM, x + Math.cos(turn) * BEND, h + .05, z - Math.sin(turn) * BEND, turn * 3, 1, 1, 1); K.trunks.push([x, z, .5, .5]); knob(x, h / 2, z, 0, .34, h, .34);
 }
