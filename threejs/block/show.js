@@ -28,6 +28,11 @@ export const HEAT = 'float g=clamp(c.r*.85+c.g*.35+c.b*.1,0.,1.);c=vec3(pow(g,.6
 
 const arms = { up: (t, k) => [2.5 + Math.sin(t * 2.1 + k) * .07, .36 + Math.sin(t * 1.3 + k) * .05, .5, 0], belt: () => [.1, .35, 1.5, .6], down: () => [0, .06, .1, 0] };
 
+// Clears everybody parked or passing out of the shot. Call what it gives you to put them back
+export function clearing(cars, moved, x, z) {
+	const far = []; for (const c of cars) { const p = c.body.translation(); if (Math.hypot(p.x - x, p.z - z) < 15 || Math.abs(p.x - x) < 9 && p.z > z - 8 && p.z < z + 21) { far.push([c, { x: p.x, y: p.y, z: p.z }]); c.body.setTranslation({ x: p.x, y: -60, z: p.z }, false); moved(c); } }
+	return () => { for (const [c, p] of far) { c.body.setTranslation(p, false); moved(c); } };
+}
 export function makeShow({ camera, renderer, scene, people, car, cops, units, look, copLight, traffic, moved, hidden, film, state, job, names, drops, phone }) {
 	const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
 	const el = (html) => { document.body.insertAdjacentHTML('beforeend', html); return document.body.lastElementChild; };
@@ -93,9 +98,9 @@ export function makeShow({ camera, renderer, scene, people, car, cops, units, lo
 		if (kerb) return;
 		const side = car.group.position.x >= 0 ? 0 : -76, cast = people.crew, star = pick('star', [0, 1, 2, 3].filter((i) => i < cast.length)), others = [0, 1, 2, 3].filter((i) => i !== star);
 		const where = [car, ...cops.map((u) => u.car)], spots = [[40.9, 13.4, .35], [36.0, 10.3, 2.5], [32.6, 17.2, .9]], X = (x) => x + side;
-		kerb = { t: 0, done, side, star, pal: others[0], sat: others[1], runs: others[2], lit: cops[0], far: [], back: where.map((c) => [c.group.position.clone(), c.group.quaternion.clone(), c.group.visible]), seen: hidden.map((m) => m.visible), fill: copLight[1].color.getHex() };
+		kerb = { t: 0, done, side, star, pal: others[0], sat: others[1], runs: others[2], lit: cops[0], back: where.map((c) => [c.group.position.clone(), c.group.quaternion.clone(), c.group.visible]), seen: hidden.map((m) => m.visible), fill: copLight[1].color.getHex() };
 		// Anybody parked in the shot has to move. They get their space back
-		for (const c of traffic()) { const p = c.body.translation(); if (Math.hypot(p.x - X(37), p.z - 13) < 15 || Math.abs(p.x - X(37)) < 9 && p.z > 5 && p.z < 34) { kerb.far.push([c, { x: p.x, y: p.y, z: p.z }]); c.body.setTranslation({ x: p.x, y: -60, z: p.z }, false); moved(c); } }
+		kerb.clear = clearing(traffic(), moved, X(37), 13);
 		where.forEach((c, i) => { const [x, z, yaw] = spots[i]; c.group.position.set(X(x), .3, z); c.group.quaternion.setFromAxisAngle(v.set(0, 1, 0), yaw); c.group.visible = true; });
 		hidden.forEach((m) => { m.visible = false; }); original.copy(camera, false); hole.copy(shared.uHole.value); shared.uHole.value.w = 0; document.body.classList.add('watching'); captions.clear();
 		write({ title: names[star], line: pick('excuse', [...excuses[job().id], ...excuses[job().id], ...excuses.any]) });
@@ -129,7 +134,7 @@ export function makeShow({ camera, renderer, scene, people, car, cops, units, lo
 	function leave() {
 		const k = kerb; if (!k) return; kerb = null; blur.hidden = true; write(null); document.body.classList.remove('watching');
 		[car, ...cops.map((u) => u.car)].forEach((c, i) => { c.group.position.copy(k.back[i][0]); c.group.quaternion.copy(k.back[i][1]); c.group.visible = k.back[i][2]; });
-		for (const [c, p] of k.far) { c.body.setTranslation(p, false); moved(c); }
+		k.clear();
 		hidden.forEach((m, i) => { m.visible = k.seen[i]; }); copLight[1].color.setHex(k.fill); copLight[1].distance = 14;
 		camera.copy(original, false); camera.updateMatrixWorld(); shared.uHole.value.copy(hole); k.done();
 	}

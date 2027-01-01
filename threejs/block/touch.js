@@ -27,6 +27,7 @@ html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;o
 #touch .slide{width:76px;height:76px;right:calc(var(--r) + 84px);bottom:calc(var(--b) + 88px);font-size:14px;border-color:#63dcffcc}
 #touch .act,#touch .send{border-radius:4px;transform:skewX(-9deg);min-width:112px;max-width:46vw;min-height:50px;padding:10px 16px;font-size:16px;right:var(--r);background:linear-gradient(90deg,#ff4f8c,#ffb257);color:#1b1038;border:0;box-shadow:0 5px 20px #0008}
 #touch .act{bottom:calc(var(--b) + 186px)}#touch .send{bottom:calc(var(--b) + 246px);background:#2a1b52f2;color:#fff}
+#touch .nitro,#touch .oil{width:68px;height:68px;font-size:12px;line-height:1.1;white-space:pre}#touch .nitro{right:calc(var(--r) + 170px);bottom:calc(var(--b) + 92px);border-color:#4fa8ffd9}#touch .oil{right:calc(var(--r) + 204px);bottom:var(--b);border-color:#ffc23cd9}#touch .empty{opacity:.35}#touch.foot .nitro,#touch.foot .oil{display:none}
 #touch.foot .gas,#touch.foot .brake,#touch.foot .slide{display:none}
 #touch.foot .act{width:104px;height:104px;min-width:0;padding:6px;border-radius:50%;transform:none;bottom:var(--b);font-size:17px}#touch.foot .send{bottom:calc(var(--b) + 118px)}
 #touch [hidden]{display:none!important}
@@ -45,7 +46,7 @@ body.touch .radioline{bottom:auto!important;top:112px;font-size:13px!important}
  body.touch #hud>#spree{top:calc(max(18px,env(safe-area-inset-top)) + 8px);right:auto;left:72px;font-size:9px;padding:5px 8px;max-width:44vw;white-space:normal;line-height:1.25}
  body.touch #crew{top:calc(max(18px,env(safe-area-inset-top)) + 178px);max-width:80vw}
  body.touch .radioline{top:calc(max(18px,env(safe-area-inset-top)) + 178px)}
- #touch{--b:max(34px,env(safe-area-inset-bottom))}
+ #touch{--b:max(34px,env(safe-area-inset-bottom))}#touch .nitro{right:calc(var(--r) + 2px);bottom:calc(var(--b) + 114px)}#touch .oil{right:calc(var(--r) + 76px);bottom:calc(var(--b) + 172px)}#touch.geared:not(.foot) .act{bottom:calc(var(--b) + 252px)}#touch.geared:not(.foot) .send{bottom:calc(var(--b) + 312px)}
 }
 @media (max-height:480px){
  #touch .act{bottom:calc(var(--b) + 176px)}#touch .send{right:calc(var(--r) + 168px);bottom:calc(var(--b) + 176px)}
@@ -57,9 +58,9 @@ export class Touch {
 		this.keys = keys; this.held = new Map(); this.walking = false; this.thumb = null;
 		const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); document.body.classList.add('touch');
 		const el = this.el = document.createElement('div'); el.id = 'touch';
-		el.innerHTML = '<div class="base idle"><div class="knob"></div></div><div class="key slide">SLIDE</div><div class="key brake">BRAKE</div><div class="key gas">GAS</div><div class="key send" hidden></div><div class="key act" hidden></div>';
+		el.innerHTML = '<div class="base idle"><div class="knob"></div></div><div class="key slide">SLIDE</div><div class="key brake">BRAKE</div><div class="key gas">GAS</div><div class="key send" hidden></div><div class="key act" hidden></div><div class="key nitro" hidden></div><div class="key oil" hidden></div>';
 		document.body.append(el);
-		const $ = (c) => el.querySelector('.' + c); this.base = $('base'); this.knob = $('knob'); this.act = $('act'); this.send = $('send'); this.pedals = { up: $('gas'), down: $('brake'), handbrake: $('slide') };
+		const $ = (c) => el.querySelector('.' + c); this.base = $('base'); this.knob = $('knob'); this.act = $('act'); this.send = $('send'); this.extra = { nitro: $('nitro'), oil: $('oil') }; this.pedals = { up: $('gas'), down: $('brake'), handbrake: $('slide') };
 		el.addEventListener('pointerdown', (e) => this.down(e)); el.addEventListener('pointermove', (e) => this.move(e));
 		for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, (e) => this.up(e));
 		for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault());
@@ -67,7 +68,7 @@ export class Touch {
 	over(node, e, slack) { if (node.hidden) return false; const r = node.getBoundingClientRect(); if (!r.width) return false; return e.clientX > r.left - slack && e.clientX < r.right + slack && e.clientY > r.top - slack && e.clientY < r.bottom + slack; }
 	down(e) {
 		e.preventDefault(); try { this.el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
-		for (const [node, key] of [[this.act, 'action'], [this.send, 'send']]) if (this.over(node, e, 8)) { this.keys[key] = true; node.classList.add('on'); this.held.set(e.pointerId, { button: node }); navigator.vibrate?.(12); return; }
+		for (const [node, key] of [[this.act, 'action'], [this.send, 'send'], [this.extra.nitro, 'nitro'], [this.extra.oil, 'oil']]) if (this.over(node, e, 8)) { this.keys[key] = true; node.classList.add('on'); this.held.set(e.pointerId, { button: node }); navigator.vibrate?.(12); return; }
 		if (!this.thumb && e.clientX < innerWidth * .46) {
 			this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.held.set(e.pointerId, { thumb: true });
 			Object.assign(this.base.style, { left: e.clientX - 62 + 'px', top: e.clientY - 62 + 'px', bottom: 'auto' }); this.base.classList.remove('idle'); this.steer(e); return;
@@ -104,7 +105,9 @@ export class Touch {
 	}
 	clear() { this.held.clear(); for (const n of this.el.querySelectorAll('.on')) n.classList.remove('on'); if (this.thumb) this.rest(); delete this.keys.steer; }
 	// Once a frame. Gives back the sign's text with the button names taken out of it
-	update(text, { foot, busy, place }) {
+	update(text, { foot, busy, place, gear = [] }) {
+		for (const [id, n] of Object.entries(this.extra)) { const g = gear.find((q) => q[0] === id), t = g ? `${id.toUpperCase()}\n${g[1]}` : ''; if (n.textContent !== t) { n.textContent = t; n.hidden = !g; n.classList.toggle('empty', !!g && !g[1]); } }
+		this.el.classList.toggle('geared', gear.length > 0);
 		if (this.busy !== busy) { this.busy = busy; this.el.classList.toggle('off', busy); if (busy) this.clear(); }
 		if (this.walking !== foot) { this.clear(); for (const k of ['up', 'down', 'left', 'right', 'handbrake']) this.keys[k] = false; this.walking = foot; this.el.classList.toggle('foot', foot); }
 		const p = prompts(text), name = (n, s) => { if (n.textContent !== s) n.textContent = s; if (n.hidden !== !s) n.hidden = !s; };

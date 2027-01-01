@@ -143,6 +143,12 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `units.js` builds the helicopter and the SWAT truck in code. `response.js` decides when they turn up. The helicopter stays ahead of the car, off to one side, so it never hangs between the camera and you.
 
+## Upgrades
+
+After every drop you pick one of three parts. `upgrades.js` has the nine of them and every number they change (tested without drawing), `parts.js` builds the models on their sockets, and `pick.js` is the screen. Nitro (Shift, B, or a button on a phone) and oil (Q, RB) get three goes a job. Parts stay on through a bust; Restart the run takes them off. What's bolted to the bonnet, roof or boot leaves with it in a crash and comes back with the repair.
+
+To add one: an entry in `upgrades`, a model with the same name in `make`, a socket in `makeParts`, and whatever it does in `Mods`. New gameplay events for sound: `gadget.used` (`kind`: nitro or oil) and `police.slipped`.
+
 ## The show
 
 The night is filmed like a ride-along police show. `show.js` only watches and films; it never decides anything in the game. `episode.js` has every word it says (clean enough for telly) and the clock.

@@ -29,6 +29,7 @@
 		#crew { bottom: 38px; left: 24px; font-size: 15px; white-space: pre; color: #ffda88; } #fps { max-width:85vw; white-space:pre-line; text-align:right; background:#080f1cda; padding:8px; font:12px/1.5 monospace; right: 26px; bottom: 70px; display:none; font-size: 14px; opacity: .75; }
 		#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .55s; display: grid; place-content: center; text-align: center; }
 		#fade.on { opacity: 1; }
+		#gadgets { position:fixed; right:26px; bottom:22px; display:flex; gap:10px; font:800 14px/1 system-ui,sans-serif; color:#fff; white-space:pre } #gadgets[hidden],body.touch #gadgets { display:none } #gadgets span { background:#100a26e0; padding:9px 12px; border-radius:2px; border-bottom:3px solid #4fa8ff } #gadgets span:last-child:not(:first-child),#gadgets span.oil { border-color:#ffc23c } #gadgets span.empty { opacity:.45 } #gadgets b { color:#ffe08a; font-weight:800 }
 		/* The black cards between jobs: white, then the quote in yellow */
 		#fade #cardA { font: 700 clamp(19px,2.7vw,42px)/1.45 Arial,'Helvetica Neue',sans-serif; white-space: pre; color: #fff }
 		#cardB { font: 700 clamp(17px,2.5vw,39px)/1.4 Arial,'Helvetica Neue',sans-serif; color: #ffe08a; padding: 0 5vw; text-wrap: balance }
@@ -101,7 +102,7 @@
 		<h1 id="pauseTitle">PAUSED</h1>
 		<button id="resume" autofocus>Resume <span>Esc</span></button>
 		<details id="guide"><summary>Controls <span>C</span></summary>
-			<div id="keys">WASD / Arrows · Drive or walk<br>Space · Handbrake<br>E / A · Exit, board or rescue<br>G / Y · Send crew<br>Start · Join a seat<br>V · Replay &nbsp; B · Highlights<br>D-pad / IJKL · Passenger shouts directions<br>T · Lighting &nbsp; R · Restart<br><span id="detail"></span></div>
+			<div id="keys">WASD / Arrows · Drive or walk<br>Space · Handbrake<br>E / A · Exit, board or rescue<br>G / Y · Send crew<br>Shift / B · Nitro, once you have it<br>Q / RB · Oil, once you have it<br>Start · Join a seat<br>V · Replay &nbsp; B · Highlights<br>D-pad / IJKL · Passenger shouts directions<br>T · Lighting &nbsp; R · Restart<br><span id="detail"></span></div>
 		</details>
 		<button id="facesOpen">Add faces</button>
 		<button id="sound">Sound: on</button>
@@ -126,7 +127,7 @@
 		<div id="goal"></div>
 		<div id="way"><svg id="arrow" viewBox="0 0 24 24" fill="currentColor"><path id="arrowShape" d="M12 2 21 21 12 16.5 3 21Z"/></svg><span id="dist"></span><small id="then"></small></div>
 		<div id="spree"></div><div id="cash"></div><div id="bag"></div><div id="toast"></div>
-		<div id="crew"></div>
+		<div id="crew"></div><div id="gadgets" hidden></div>
 		<div id="fps"></div>
 	</div>
 	<div id="fade"><div id="cardA"></div><div id="cardB"></div><div id="damageReport"></div></div>

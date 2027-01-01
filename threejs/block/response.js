@@ -62,6 +62,7 @@ export function response(scene,fixed,near,car,say) {
 		const p=car.group.position;
 		if(strip.visible && car.horizontalSpeed()>1 && onSpikes(p,post)) {
 			strip.visible=false;
+			if(car.spikeproof) { say('SPIKES? WHAT SPIKES'); return; }
 			const v=car.body.linvel();
 			car.body.setLinvel({x:v.x*.51,y:v.y,z:v.z*.51},true);
 			Object.assign(car.damage,{wheel:.88,side:1,front:true});

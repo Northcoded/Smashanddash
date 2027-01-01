@@ -1,7 +1,7 @@
 // Seat zero always has a keyboard fallback. Start joins a free passenger seat.
 // A on an unassigned pad pairs it with the wheel instead. Keep button edges
 // between frames so one press never becomes two actions during physics substeps.
-const blank = () => ({ up: false, down: false, left: false, right: false, handbrake: false, action: false, send: false });
+const blank = () => ({ up: false, down: false, left: false, right: false, handbrake: false, action: false, send: false, nitro: false, oil: false });
 export class Controls {
 	constructor() {
 		this.keys = blank();
@@ -48,7 +48,7 @@ export class Controls {
 			const cmd = {
 				up: on(12) || y < -.35 || on(7), down: on(13) || y > .35 || on(6),
 				left: on(14) || x < -.32, right: on(15) || x > .32,
-				handbrake: on(2), action: edge(0), send: edge(3)
+				handbrake: on(2), action: edge(0), send: edge(3), nitro: edge(1), oil: edge(5)
 			};
 			// The stick steers by degrees. Left is positive, the way the car counts it
 			if (Math.abs(x) > .14 && !on(14) && !on(15)) cmd.steer = -Math.sign(x) * ((Math.abs(x) - .14) / .86) ** 1.35;
@@ -58,6 +58,6 @@ export class Controls {
 		return this.commands;
 	}
 	consume() {
-		for (const c of [this.keys, ...this.commands]) if (c) c.action = c.send = false;
+		for (const c of [this.keys, ...this.commands]) if (c) c.action = c.send = c.nitro = c.oil = false;
 	}
 }

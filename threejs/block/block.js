@@ -57,6 +57,9 @@ import { Blast } from './blast.js';
 import { Birds } from './birds.js';
 import { Rain } from './rain.js';
 import { makeShow } from './show.js';
+import { Mods, upgrades } from './upgrades.js';
+import { makeParts } from './parts.js';
+import { makePick } from './pick.js';
 import { wetRoad } from './wetroad.js';
 import { TyreMarks } from './tyres.js';
 import { phone, zoomFor } from './phone.js';
@@ -445,6 +448,9 @@ function makeCar(kind, color, opts) {
 	return c;
 }
 const car = makeCar('getaway', 0xb8240e, { tune: { slide: true } });
+// What's been bolted to it. Every number it changes goes through here
+const mods = new Mods(), parts = makeParts(car), stock = { ...car.tune };
+function fitted() { Object.assign(car.tune, mods.tune(stock)); car.spikeproof = mods.has('tyres'); parts.show(mods.owned); }
 const cops = [0, 1].map((i) => ({ car: makeCar('patrol', 0x14171f, { police: true, number: ['84', '17'][i], tune: { engineAccel: 11.5, maxSpeed: 19.5 - i * 1.2, steerRate: 2.3 } }), on: false, hp: 2, stuck: 0, back: 0 }));
 const wreckage = detachableParts(scene, world), groundShadows = contactShadows(scene);
 const guidance = new Guidance();
@@ -676,7 +682,7 @@ const units=classic?null:response(scene,fixed,near,car,say);
 function sendCops() {
 	state.heat=classic?1:heatFor(state.drops);
 	const p = car.group.position, starts = [[AX, 82], [-AX, 82], [AX, -82], [-AX, -82], [74, SZ], [-74, SZ], [74, -SZ], [-74, -SZ]].map(([x, z]) => new V3(x, 0, z)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
-	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: (2 + i * 2.5)/state.heat }); u.car.tune.maxSpeed=19.5-i*1.2+(state.heat-1)*1.5; u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
+	cops.forEach((u, i) => { const at = starts[3 + i * 2]; u.car.unstash(); u.car.place(at.x, at.z, Math.abs(at.z) > Math.abs(at.x) ? (at.z > 0 ? 0 : Math.PI) : (at.x > 0 ? Math.PI / 2 : -Math.PI / 2)); Object.assign(u, { on: true, driver: driverFor(i,state.drops), blockTime:0, pairDelay:0, regroup:null, jam:0, blockedOnce:false, search:null, cooldown:0, cool:0, hp: 2, stuck: 0, back: 0, dead: 0, was: 0, wait: (2 + i * 2.5)/state.heat + mods.head }); u.car.tune.maxSpeed=19.5-i*1.2+(state.heat-1)*1.5; u.car.group.visible = true; [0, 1].forEach((k) => u.car.body80.userData.seat(k, true)); });
 }
 function mend(full = true) {
 	losses.panes=losses.parts=losses.breaches=0;
@@ -731,7 +737,8 @@ function restart(keep) {
 	dispatch.reset();
 	replays.exit(); replays.reel.reset(); telly.reset();
 	reflections.reset();
-	if (!keep) { state.cash = 0; state.drops = 0; }
+	if (!keep) { state.cash = 0; state.drops = 0; mods.clear(); fitted(); }
+	mods.refill(); gadgets.clear();
 	clearCops(); state.bag = 0;
 	if (store) car.place(AX - 5.1, -24, Math.PI);
 	else car.place(-AX - 5.1, -24, Math.PI);
@@ -765,6 +772,7 @@ addEventListener('keydown', (e) => {
 		if (e.code==='KeyC' && !e.repeat) $('guide').open=!$('guide').open;
 		return;
 	}
+	if (locker.active) { if (!e.repeat) locker.key(e.code); e.preventDefault(); return; }
 	if (telly.active) { if (!e.repeat) telly.skip(); e.preventDefault(); return; }
 	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; if (!e.repeat) input.last = KEYS[e.code]; e.preventDefault(); }
@@ -779,6 +787,8 @@ addEventListener('keydown', (e) => {
 	if (e.code === 'Escape' || e.code==='KeyC') { e.preventDefault(); pauseGame(e.code==='KeyC'); return; }
 	if (e.code === 'KeyE') input.action = true;
 	if (e.code === 'KeyG') input.send = true;
+	if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.nitro = true;
+	if (e.code === 'KeyQ') input.oil = true;
 	if (e.code === 'KeyR') restart();
 	if (POINT[e.code]) callOut(1, POINT[e.code]);
 	if (e.code === 'KeyM') say({ on: 'AUDIO ON', clean: 'VOICES ON, POLITE', off: 'AUDIO OFF' }[voices.next()]);
@@ -879,6 +889,19 @@ function patrolContact(dt) {
 		a.pairDelay=5;
 	}
 }
+// Out of the chase, and out of the car
+function wreck(u) {
+	const c = u.car, p = c.group.position; u.dead = 1; u.hp = 0;
+	report(u,'wrecked'); state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
+	// And out they come
+	const f = c.forward();
+	for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); if (people.police[u.driver ^ k].out) continue; voices.say(people.police[u.driver ^ k], 'fly'); people.throwOut(people.police[u.driver ^ k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
+}
+// The ram bar: nose first, quick enough, and that's the end of it
+function ramming() {
+	if (!mods.has('ram')) return; const f = car.forward(), p = car.group.position, v = before.at(-1) ?? { x: 0, z: 0 };
+	for (const u of cops) { if (!u.on || u.dead) continue; const q = u.car.group.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 6.5 || (dx * f.x + dz * f.z) / d < .55) continue; const w = u.ran ?? { x: 0, z: 0 }; if (((v.x - w.x) * dx + (v.z - w.z) * dz) / d < 7.5) continue; let hit = false; world.contactPair(car.collider, u.car.collider, (m) => { if (m.numSolverContacts() > 0) hit = true; }); if (hit) { effects.crashSparks(q); wreck(u); } }
+}
 function driveCop(u, dt) {
 	const c = u.car, p = c.group.position, you = car.group.position;
 	if ((u.wait -= dt) > 0) { c.update({ handbrake: true }, dt); return; }
@@ -934,16 +957,40 @@ function driveCop(u, dt) {
 	u.cool = (u.cool ?? 0) - dt;
 	if (u.was - now > 6.5 && u.cool <= 0 && !cmd.down) {
 		u.cool = .8; effects.crashSparks(p);
-		if (--u.hp <= 0) { u.dead = 1;
-			report(u,'wrecked'); state.cash += 100; say('COP CAR WRECKED  +$100'); effects.bits(p.clone().setY(1), new V3(0, 5, 0), 14, 0x22252c); chase.shake(.7);
-			// And out they come
-			const f = c.forward();
-			for (const k of [0, 1]) { const at = seatAt(c, k); c.body80.userData.seat(k, false); if (people.police[u.driver ^ k].out) continue; voices.say(people.police[u.driver ^ k], 'fly'); people.throwOut(people.police[u.driver ^ k], at, { x: f.x * (5 + u.was * .35) + rnd() * 5, y: 6.5 + Math.random() * 2.5, z: f.z * (5 + u.was * .35) + rnd() * 5 }, heading(c)); }
-		}
+		if (--u.hp <= 0) wreck(u);
 	}
 	u.was += (now - u.was) * Math.min(1, dt * 12);
 }
 
+// ---- The two parts with a button on them
+const gadgets = (() => {
+	const slickM = new THREE.MeshPhysicalMaterial({ color: 0x06070a, roughness: .07, metalness: .2, clearcoat: 1, clearcoatRoughness: .03, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [120, 620], envMapIntensity: 1.5, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+	const blob = (seed) => { const s = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 1 + .13 * Math.sin(a * 3 + seed) + .09 * Math.sin(a * 5 + seed * 2.3) + .05 * Math.sin(a * 9 + seed * 4); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2); };
+	const slicks = [0, 1, 2, 3, 4, 5].map((i) => { const m = new THREE.Mesh(blob(i * 1.7 + .4), slickM); m.visible = false; m.receiveShadow = true; m.userData.r = 0; scene.add(m); return m; });
+	let next = 0, shove = 0, clock = 0; const victims = new Map();
+	function on(x, z) { return slicks.some((m) => m.visible && m.userData.t > .12 && Math.hypot(m.position.x - x, m.position.z - z) < m.userData.r * .95); }
+	// Taken before the robbery sees the buttons, because it clears them all
+	const cmd = { nitro: false, oil: false };
+	function press(c) { for (const k in cmd) if (c?.[k]) { cmd[k] = true; c[k] = input[k] = false; } }
+	function step(dt) {
+		clock += dt; const f = car.forward(), p = car.group.position;
+		if (cmd.nitro) { cmd.nitro = false; if (shove <= 0 && mods.use('nitro')) { shove = 1.5; chase.shake(.5); effects.puffs && mist.puff(car.body80.localToWorld(new V3(0, .4, -2.7)), { x: -f.x * 6, y: 1, z: -f.z * 6 }, { size: .5, grow: 3, life: .8, alpha: .4, bright: 3, drag: 2 }); emit('gadget.used', { kind: 'nitro', position: point(p) }); } }
+		if (cmd.oil) { cmd.oil = false; if (mods.use('oil')) { const m = slicks[next++ % slicks.length], at = p.clone().addScaledVector(f, -4.1); m.position.set(at.x, onWalk(at.x, at.z) ? .175 : .036, at.z); m.rotation.y = Math.random() * 6; m.userData.t = 0; m.visible = true; m.scale.setScalar(.1); emit('gadget.used', { kind: 'oil', position: point(at) }); } }
+		if (shove > 0) {
+			shove -= dt; const v = car.body.linvel(), s = v.x * f.x + v.z * f.z, most = car.tune.maxSpeed * 1.38;
+			if (s < most && car.grounded) { const a = 21 * dt; car.body.setLinvel({ x: v.x + f.x * a, y: v.y, z: v.z + f.z * a }, true); }
+		}
+		parts.burn(shove > 0 ? Math.min(1, shove * 4) : 0, clock);
+		for (const m of slicks) if (m.visible) { m.userData.t += dt; m.userData.r = 2.35 * (1 - Math.exp(-m.userData.t * 5)) + .1; m.scale.set(m.userData.r, 1, m.userData.r * 1.1); }
+		for (const u of cops) if (u.on && !u.dead && u.car.horizontalSpeed() > 4 && !(u.car.slip > 0) && on(u.car.group.position.x, u.car.group.position.z)) { u.car.slip = 1.7; u.car.spin = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 2); u.car.slick = (u.car.slick ?? 0) + 1; say(`UNIT ${['84', '17'][cops.indexOf(u)]} HAS FOUND THE OIL`); emit('police.slipped', { unit: cops.indexOf(u), position: point(u.car.group.position) }); }
+		for (const c of traffic) { const t = c.body.translation(); if (c.oiled > clock || !on(t.x, t.z)) continue; c.oiled = clock + 4; c.off = true; const v = c.body.linvel(); if (Math.hypot(v.x, v.z) > 2) c.body.setAngvel({ x: 0, y: rnd() * 14, z: 0 }, true); }
+	}
+	const rest = () => { shove = 0; parts.burn(0, 0); cmd.nitro = cmd.oil = false; };
+	return { step, press, rest, on, slicks, clear() { rest(); for (const m of slicks) m.visible = false; for (const c of traffic) c.oiled = 0; }, get shoving() { return shove > 0; },
+		// What to write on the screen: [name, key, how many are left]
+		list: () => ['nitro', 'oil'].filter((id) => mods.has(id)).map((id) => [id, mods.left[id]]) };
+})();
+let geared = '';
 const recent = [], before = [];
 let impactTime = 0, cool = 0, flung = 0, wedged = 0, smokeT = 0;
 // What sliding tyres leave behind: rubber on the road and smoke in the air, or a sheet of water when it's wet
@@ -985,11 +1032,12 @@ function step(dt, present = true) {
 	while (before.length > 1 && impactTime - before[0].dt >= 14 / 60) {
 		impactTime -= before.shift().dt; recent.shift();
 	}
+	gadgets.press(controls.commands[0]);
 	if (!fade) { heist?.actions(you, dt); units?.update(dt); }
 	const held = fade || state.phase === 'loading' || heist?.robbing || people.crew[0].out ||
 		heist?.humansOut.some(q => distance(q.pos, p) > 21);
 	wheel = held ? { handbrake: true } : controls.commands[0];
-	car.update(wheel, dt);
+	car.update(wheel, dt); if (!held) gadgets.step(dt); else gadgets.rest();
 	wedged = !held && !((car.loose ?? 0) > .2) && (wheel.up || wheel.down) && car.horizontalSpeed() < 1.5 ? wedged + dt : 0;
 	if (wedged > .55) { wedged = 0; const f = car.forward().multiplyScalar(wheel.up ? 9 : -8); car.body.setLinvel({ x: f.x, y: 0, z: f.z }, true); v.x = f.x; v.z = f.z; }
 	cargo?.step(dt);
@@ -1016,7 +1064,8 @@ function step(dt, present = true) {
 		c.body.setLinvel(c.want, true); c.body.setAngvel({ x: 0, y: Math.atan2(Math.sin(turn), Math.cos(turn)) * 6, z: 0 }, true);
 	}
 	if (garage && !fade) for(const u of cops) if(u.on) u.entrySpeed=u.car.body.linvel();
-	world.step();
+	for (const u of cops) if (u.on) u.ran = u.car.body.linvel();
+	world.step(); ramming();
 	car.sync(); for (const u of cops) if (u.on) u.car.sync();
 	patrolContact(dt);
 	props.update(dt);
@@ -1041,6 +1090,7 @@ function step(dt, present = true) {
 	}
 	for (const c of [car, ...cops.filter((u) => u.on).map((u) => u.car)]) {
 		const f = c.forward(), k = knock(c, c.body.linvel(), Math.atan2(f.x, f.z));
+		if (k && c === car && mods.knock < 1) { k.deep *= mods.knock; k.speed *= .5 + .5 * mods.knock; }
 		if (k && !fade) {
 			c.body80.userData.dent(k.at, k.dir, k.deep);
 			if(c===car) mechanicalDamage(car.damage,k);
@@ -1076,7 +1126,7 @@ function step(dt, present = true) {
 	}
 	// Only a flat-out smash sends anyone through the windscreen
 	flung -= dt; navigate(dt);
-	if (flung <= 0 && lost > 10.9 && !wheel.down && !fade && state.phase !== 'loading') { flung = 3; slow = .7; const big = huge(lost), sat = throwCrew(big ? Math.max(14, lost) : lost, before[0], big); if (big) megaCrash(sat[0]); if (sat.length) leak(14, p.clone().setY(1.6), { x: before[0].x * .5, y: 4, z: before[0].z * .5 }); }
+	if (flung <= 0 && lost > mods.hold && !wheel.down && !fade && state.phase !== 'loading') { flung = 3; slow = .7; const big = huge(lost), sat = throwCrew(big ? Math.max(14, lost) : lost, before[0], big); if (big) megaCrash(sat[0]); if (sat.length) leak(14, p.clone().setY(1.6), { x: before[0].x * .5, y: 4, z: before[0].z * .5 }); }
 	tyres(dt);
 	smokeT += dt; if (smokeT > .09) { smokeT = 0;
 		if(car.damage.radiator>.28) {
@@ -1111,11 +1161,13 @@ function job(dt, p) {
 		if (state.hold > 2.6) { state.bag = Math.round(state.bag); say('COPS! MAKE THE DROP', true); sendCops(); emit('police.heatChanged',{currentLevel:1,previousLevel:0}); goal('run'); }
 	} else if (state.phase === 'run') {
 		if (there && speed < 9 && !heist?.humansOut.length) {
-			const extra = cargo?.value ?? 0; state.cash += Math.round(state.bag) + extra; state.drops++; state.bag += extra;
+			const extra = (cargo?.value ?? 0) + Math.round(state.bag * mods.bonus); state.cash += Math.round(state.bag) + extra; state.drops++; state.bag += extra;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
 			const site = heist && nextJob(state.drops), told = heist && telly.before(site, state.drops), sum = `JOB ${(state.drops - 1) % 4 + 1} DONE  +$${Math.round(state.bag)}${state.drops%4===0?'  •  SPREE COMPLETE':''}  •  HEAT ${heatFor(state.drops)}${left.length ? `\n${left.join(' AND ')} HAD TO GET THE BUS` : ''}`;
-			replays.drop(()=>{ cutTo(heist ? told.title : `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? told.line : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); blast.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }); if (heist) { $('damageReport').textContent = sum; fade.hold = 2.5; } }, `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`);
+			const ready = replays.drop, three = heist ? mods.offer() : [];
+			ready(()=>{ const on = () => { cutTo(heist ? told.title : `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? told.line : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); blast.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); mods.refill(); gadgets.clear(); }); if (heist) { $('damageReport').textContent = sum; fade.hold = 2.5; } };
+				if (three.length) { clearCops(); mend(classic); locker.open(three, `JOB ${(state.drops - 1) % 4 + 1} PAID $${Math.round(state.bag)}. SPEND IT BEFORE ANYONE ASKS`, on); } else on(); }, `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`);
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -1475,6 +1527,7 @@ function labelText(id, value) {
 let counted = 0;
 function hud() {
 	const p = car.group.position, d = Math.hypot(p.x - state.at.x, p.z - state.at.z);
+	const gear = gadgets.list().map(([id, n]) => `<span class="${id}${n ? '' : ' empty'}"><b>${id === 'nitro' ? 'SHIFT' : 'Q'}</b>  ${id.toUpperCase()}  ${'●'.repeat(n)}${'○'.repeat(3 - n)}</span>`).join(''); if (gear !== geared) { geared = gear; $('gadgets').innerHTML = gear; $('gadgets').hidden = !gear; }
 	if(heist) labelText('spree', `JOB ${state.drops % 4 + 1} OF 4   •   ${heist.site.name}   •   HEAT ${heatFor(state.drops)}`);
 	// Money counts up rather than changing, and jumps a bit when it lands
 	const owed = Math.round(state.cash) - counted; if (owed) { const up = owed > 0; counted += up ? Math.min(owed, Math.max(7, Math.ceil(owed * .09))) : owed; $('cash').classList.toggle('paid', up && counted !== Math.round(state.cash)); }
@@ -1507,7 +1560,7 @@ function hud() {
 		$('way').hidden = state.phase !== 'run' && state.phase!=='pickup' && !help;
 		labelText('crew',(heist.robbing ? (heist.alert ? 'ALARM' : Math.ceil(heist.timer) + 's') + '   •   ' : '') + people.crew.map(q => (controls.commands[q.seat] ? 'P' + (q.seat + 1) : 'AI') + ' ' + names[q.seat] + (q.cuffed ? ' ×' : q.cash ? ' $' + q.cash : '')).join('  /  '));
 	}
-	if (thumbs) goal = thumbs.update(goal, { foot: !!people.crew[0].out, busy: !!fade || replays.active || !!window.game?.paused, place: heist?.site.name ?? '' });
+	if (thumbs) goal = thumbs.update(goal, { foot: !!people.crew[0].out, busy: !!fade || replays.active || !!window.game?.paused, gear: gadgets.list(), place: heist?.site.name ?? '' });
 	labelText('goal',goal);
 	if ($('way').hidden) return;
 	// The next turn, from as far off as you like, and how far away it is. On the last stretch, where the place itself is
@@ -1525,6 +1578,13 @@ function frame(real, elapsed = real) {
 	let pads = [];
 	try { pads = Array.from(navigator.getGamepads?.() ?? []); }
 	catch (error) { if (error.name !== 'SecurityError') throw error; }
+	if (locker.active) {
+		stopAudio(); telly.quiet();
+		for (const pad of pads) if (pad) { const old=controls.previous.get(pad.index)??[]; if (locker.active) locker.pad(pad,old); controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed)); }
+		if (locker.active) { camera.zoom = 1; locker.draw(Math.min(real,.05)); }
+		if (!locker.active) { camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix(); controls.clear(); }
+		return;
+	}
 	if (telly.active) {
 		stopAudio();
 		for (const pad of pads) if (pad) { const old=controls.previous.get(pad.index)??[]; if (pad.buttons.some((b,i)=>b.pressed && !old[i])) telly.skip(); controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed)); }
@@ -1564,7 +1624,7 @@ function frame(real, elapsed = real) {
 	// The street moves exactly as far as each frame lasts, so nothing stutters when the screen and the game disagree
 	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n && !replays.active && !freeze; i++) step(dt / n, i === n-1);
 	if (replays.active) return;
-	if (telly.active) return;
+	if (telly.active || locker.active) return;
 	draw(dt, elapsed);
 	if (fade) telly.quiet(); else telly.update(dt, !!heist?.robbing);
 	telly.corner(!low);
@@ -1609,6 +1669,7 @@ const replays = replay({
 });
 const telly = makeShow({ camera, renderer, scene, people, car, cops, units, look, copLight, traffic: () => fleetList, moved: showFleet, hidden: filmless, film, state, names: NAMES, job: () => heist?.site ?? jobs[0], drops: () => state.drops, phone });
 telly.on(events);
+const locker = makePick({ camera, car, cops, parts, mods, film, hidden: filmless, traffic: () => fleetList, moved: showFleet, copLight, fitted });
 restart(); setHigh(quality === 'high'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
 // P lists how long the graphics card spends on each part of the picture
@@ -1682,7 +1743,7 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { show: telly, streaks, walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { show: telly, pick: locker, mods, parts, fitted, gadgets, streaks, walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 // A dress rehearsal behind the loading screen. Everything that only turns up mid-game (police, blood, rubble, hats, explosions) is drawn
 // once now, because the first time a thing is drawn the graphics card has to stop and work out how
 {
