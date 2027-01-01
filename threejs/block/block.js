@@ -45,7 +45,7 @@ import { SoundKit } from './sound-kit.js';
 import { Springs } from './springs.js';
 import { bend, Route, soon } from './route.js';
 import { makeCargo } from './cargo.js';
-import { makeTown, palm, TOWNS } from './town.js';
+import { hung, knobs, makeTown, palm, TOWNS } from './town.js';
 import { hero, loadCars } from './getaway.js';
 import { eyes, loadPeople } from './figure.js';
 import { HAULS } from './haul.js';
@@ -478,7 +478,7 @@ for (const t of ['pointerdown', 'touchend', 'click']) addEventListener(t, unlock
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
 const lampPosts = props.list.filter(q=>q.lamp !== undefined);
 const people = new People(scene, [[-IN - 2, -IZ - 2, IN + 2, IZ + 2], [-IN - 2, -IZ - 2, IN + 2, IZ + 2], [OUT - 2, -IZ - 2, OUT + 35, IZ + 2], [-OUT - 35, -IZ - 2, -OUT + 2, IZ + 2], [-IN - 2, OZ - 2, IN + 2, OZ + 33], [-IN - 2, -OZ - 33, IN + 2, -OZ + 2], [OUT - 2, OZ - 2, OUT + 34, OZ + 33], [-OUT - 34, -OZ - 33, -OUT + 2, -OZ + 2]], low ? 48 : 84,
-	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => lampPosts.filter(q=>q.up >= .85), awnings: K.awnings });
+	{ floor: (x, z) => onWalk(x, z) ? .15 : 0, walls: near, poles: () => lampPosts.filter(q=>q.up >= .85), awnings: K.awnings, knobs });
 // A bobbing pointer over any of the crew who aren't in the car
 const overhead = (() => { const s = new THREE.Shape(); s.moveTo(-.34, .30); s.lineTo(0, -.04); s.lineTo(.34, .30); s.lineTo(.34, .06); s.lineTo(0, -.30); s.lineTo(-.34, .06); s.closePath(); return new THREE.ShapeGeometry(s); })();
 // One each, from what they're wearing: Silas ice blue, Vern orange, Rafe green, Perry mustard
@@ -522,6 +522,8 @@ events.addEventListener('building.collapse',e=>people.collapse(e.detail.position
 const garage = classic ? null : makeGarage(scene,fixed,near,walls);
 const shops=classic?[]:premises(scene,fixed,near,walls,K.lights);
 rain.cover(shops.map((s) => s.site));
+// The pillars on the shops you can rob. They come off with the roof
+for (const o of hung) { o.updateWorldMatrix(true, false); knobs.push(Object.assign(new THREE.Box3().setFromObject(o), { on: { get visible() { for (let q = o.parent; q; q = q.parent) if (!q.visible) return false; return true; } } })); }
 walls?.warm([...store.fragile, ...garage.items]);
 for(const shop of shops) store.replayParts.push(...shop.replayParts);
 // The real thing stands where the gold box used to

@@ -174,7 +174,17 @@ class Person {
 			if (this.rest > .5 && !this.ham && !this.twitched && Math.random() < dt * 1.5) { this.twitched = 1; const o = (Math.random() < .5 ? 12 : 13) * 3; d.v[o + 1] += 4; } }
 		const { at } = torso(this.f.p); this.pos.set(at[0], this.cast.floor(at[0], at[2]), at[2]);
 		this.cast.street.streaks?.slide(this);
-		if (!d.grip && (this.rest > (this.star ? .35 : this.stay ?? .9) / this.grit || d.age > 14)) this._start(env);
+		if (!d.grip && (this.rest > (this.star ? .35 : this.stay ?? .9) / this.grit || d.age > 14)) { if (!this._jump()) this._start(env); }
+	}
+
+	// Woke up on a roof or a ledge. There's only one way down, and it's the street side
+	_jump() {
+		const up = Math.min(this.f.p[HIL * 3 + 1], this.f.p[HIR * 3 + 1]), { x, z } = this.pos, walls = this.cast.street.walls, H = up - this.cast.floor(x, z); if (H < 2.3) return false;
+		const under = (a, b, m) => walls.find((w) => a > w.min.x - m && a < w.max.x + m && b > w.min.z - m && b < w.max.z + m && w.max.y > 2), b = under(x, z, .9);
+		let go = [0, 0, 3];
+		if (b) { go = null; for (const [nx, nz, d] of [[1, 0, b.max.x - x], [-1, 0, x - b.min.x], [0, 1, b.max.z - z], [0, -1, z - b.min.z]]) if (!under(x + nx * (d + 2.5), z + nz * (d + 2.5), .3) && (!go || d < go[2])) go = [nx, nz, d]; go ??= [1, 0, 2]; }
+		const vy = 8, t = (vy + Math.sqrt(vy * vy + 2 * 18 * H)) / 18, v = (Math.max(0, go[2]) + 3) / t; this.leaps = (this.leaps ?? 0) + 1;
+		this.hurt = 7; this.flop({ x: go[0] * v, y: vy, z: go[1] * v }, 3, 'windmill'); return true;
 	}
 
 	_start() {
@@ -263,7 +273,7 @@ export class People {
 	// routes: rectangles of pavement to walk round, [x0, z0, x1, z1]. street: { floor, walls, poles, awnings }
 	constructor(scene, routes, count, street) {
 		const n = Math.ceil(count / 3);
-		this.stationary=[]; this.cells=new WallCells(); this.floor = street.floor; this.street = street;
+		this.stationary=[]; this.cells=new WallCells(); this.knobs=new WallCells(); this.floor = street.floor; this.street = street;
 		this.figures = new Figures(scene, { ...(MADE.boss ? { yuppie: count, boss: count, tourist: count } : { jacket: n, coat: n, hoodie: n }), hotdog: 1, ...(MADE.silas ? { silas: 1, vern: 1, rafe: 1, perry: 1, merrow: 2, koski: 2 } : { cop: 4, crew: 4 }) });   // nobody glows through walls: the arrow over their head says where they are
 		this.groups = this.figures.groups; this.loose = new Loose(scene, street.floor);
 		this.list = []; this.police = []; this.crew = [];
@@ -344,6 +354,7 @@ export class People {
 	around(x, z) {
 		const t = this.tmp, s = this.street;
 		t.walls = s.walls.filter((b) => x > b.min.x - 3 && x < b.max.x + 3 && z > b.min.z - 3 && z < b.max.z + 3);
+		t.knobs = s.knobs ? this.knobs.at(s.knobs, x, z).filter((b) => !b.on || b.on.visible) : [];
 		t.poles = s.poles().filter((q) => Math.abs(q.x - x) < 3 && Math.abs(q.z - z) < 3); t.awnings = s.awnings.filter((a) => Math.abs(a.x - x) < a.half + 4 && Math.abs(a.z - z) < a.half + 4);
 		t.cars = this.cars.filter((c) => Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6); t.slip = .62 - .27 * shared.uWet.value;
 		return t;

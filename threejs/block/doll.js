@@ -1,4 +1,4 @@
-import { carHeight, wallFace } from './contact.js';
+import { carHeight, knobFace, wallFace } from './contact.js';
 // A body with nobody in charge of it. The fifteen points fly, fall and drag each other about, kept apart by the
 // bones between them, and bounce off the road, walls, lamp posts, awnings and every car on the street.
 import { POINTS, REST, HEAD, NECK, SHL, SHR, ELL, ELR, HAL, HAR, HIL, HIR, KNL, KNR, FOL, FOR, WAIST, pose, torso, frameOf } from './figure.js';
@@ -205,6 +205,11 @@ export class Doll {
 			const from=this.origin;
 			const hit=wallFace(p[o],p[o+1],p[o+2],from[o],from[o+1],from[o+2],b,r);
 			if(hit) this._touch(i,hit.nx,hit.ny,hit.nz,hit.d,0,0,0,.12,.23);
+		}
+		if (world.knobs) for (const b of world.knobs) {
+			const from = this.origin, hit = knobFace(p[o], p[o + 1], p[o + 2], from[o], from[o + 1], from[o + 2], b, r); if (!hit) continue;
+			// Ledges shed people into the street
+			if (b.out && hit.ny > 0) this._touch(i, b.out[0] * .3, .954, b.out[1] * .3, hit.d, 0, 0, 0, .2, .12); else this._touch(i, hit.nx, hit.ny, hit.nz, hit.d, 0, 0, 0, .15, .23);
 		}
 		for (const q of world.poles) {
 			const x = p[o] - q.x, z = p[o + 2] - q.z, d = Math.hypot(x, z), R = r + .11;

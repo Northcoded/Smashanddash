@@ -39,6 +39,30 @@ export function wallFace(x,y,z,px,py,pz,b,r) {
 	return {nx:face===0?-1:face===1?1:0,ny:face===4?1:0,nz:face===2?-1:face===3?1:0,d};
 }
 
+// The same for something hung in the air, which has an underside too: a sign, a ledge, the kit on a roof
+export function knobFace(x,y,z,px,py,pz,b,r) {
+	const at=[x,y,z],was=[px,py,pz],lo=[b.min.x-r,b.min.y-r,b.min.z-r],hi=[b.max.x+r,b.max.y+r,b.max.z+r];
+	let t=-1,axis=-1,side=0;
+	for(let i=0;i<3;i++) {
+		if((at[i]<=lo[i] && was[i]<=lo[i]) || (at[i]>=hi[i] && was[i]>=hi[i])) return;
+		if(was[i]<=lo[i]) { const k=(lo[i]-was[i])/(at[i]-was[i]); if(k>t) {t=k;axis=i;side=-1;} }
+		if(was[i]>=hi[i]) { const k=(hi[i]-was[i])/(at[i]-was[i]); if(k>t) {t=k;axis=i;side=1;} }
+	}
+	if(axis>=0) {
+		for(let i=0;i<3;i++) { const q=was[i]+(at[i]-was[i])*t; if(q<lo[i]-1e-7 || q>hi[i]+1e-7) return; }
+	} else {
+		// Already in it: out by the shortest way
+		let least=Infinity;
+		for(let i=0;i<3;i++) {
+			if(at[i]-lo[i]<least) {least=at[i]-lo[i];axis=i;side=-1;}
+			if(hi[i]-at[i]<least) {least=hi[i]-at[i];axis=i;side=1;}
+		}
+	}
+	const d=side<0?at[axis]-lo[axis]:hi[axis]-at[axis];
+	if(d<=0) return;
+	return {nx:axis===0?side:0,ny:axis===1?side:0,nz:axis===2?side:0,d};
+}
+
 export function carSide(x,z,c,r) {
 	const dx=x-c.x,dz=z-c.z;
 	if(dx*dx+dz*dz>12) return;

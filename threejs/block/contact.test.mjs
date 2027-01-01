@@ -62,3 +62,15 @@ test('people find their way round a stopped car from any side', () => {
 		}
 	}
 });
+
+// Something hung in the air has an underside, and you can pass beneath it
+{
+	const { knobFace } = await import('./contact.js');
+	const sign = { min: { x: 0, y: 3, z: 0 }, max: { x: 1, y: 4, z: 4 } };
+	const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ' ' + JSON.stringify(a)); };
+	eq(knobFace(.5, 1, 2, -2, 1, 2, sign, .1), undefined, 'walks under');
+	eq(knobFace(.2, 3.5, 2, -1, 3.5, 2, sign, .1)?.nx, -1, 'hits the side');
+	eq(knobFace(.5, 3.9, 2, .5, 5, 2, sign, .1)?.ny, 1, 'lands on top');
+	eq(knobFace(.5, 3.1, 2, .5, 2, 2, sign, .1)?.ny, -1, 'bangs a head');
+	eq(knobFace(.5, 3.05, 2, .5, 3.05, 2, sign, .1)?.ny, -1, 'already inside');
+}

@@ -3,7 +3,7 @@ import {batch} from './store.js';
 import {jobs} from './spree.js';
 import {strike,cracks} from './breach.js';
 import {restore} from './destruction.js';
-import {dress} from './town.js';
+import {dress,knobs} from './town.js';
 import {Bench,Room,checkout,prize,seeded} from './fitout.js';
 import {LIGHT,furnish,smashable} from './fitted.js';
 
@@ -57,7 +57,7 @@ export function premises(scene,fixed,near,broken,glow) {
 			else if(site.id==='jewels') for(const v of [5.5,10]) breakable('window',4*s,v,4,1,1,b=>smashable.jewels(b,s,v));
 			else {
 				breakable('crate',5*s,6,5,1,1.2,b=>smashable.bank(b,s,6));
-				shell.box(7.5*s,2,.44,.8,4,.95,0xf6ecd6);
+				room.box(7.5*s,2,.44,.8,4,.95,0xf6ecd6); block(7.5*s,-.44,.8,.95,3.85);
 			}
 		}
 		solid(0,14,4,1.5,3,ink);
@@ -71,6 +71,8 @@ export function premises(scene,fixed,near,broken,glow) {
 		shell.box(0,3.14,.7,16.6,.09,.12,gold);
 		room.finish();shell.finish();
 		dress(roof,16.6,5,.72,site.id==='liquor'?'amber':site.id==='bank'?'mint':'cyan','pink');
+		const lid=(u,v,w,d,y,h)=>{const p=site.at(u,v),a=site.dx?d:w,b=site.dx?w:d;knobs.push(Object.assign(new THREE.Box3(new THREE.Vector3(p.x-a/2,y-h/2,p.z-b/2),new THREE.Vector3(p.x+a/2,y+h/2,p.z+b/2)),{on:roof}));};
+		lid(0,8,16.7,16.4,4.85,.4); lid(0,-.28,16.6,.8,3.97,1.7);
 		const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;
 		const ctx=canvas.getContext('2d');
 		ctx.fillStyle='#ffecbb';ctx.textAlign='center';ctx.font='900 104px Georgia';ctx.fillText(site.name,512,100,980);

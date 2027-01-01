@@ -33,21 +33,28 @@ function faces([x0, x1, z0, z1], street, each) {
 	const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
 	for (const [fx, fz, ry, len, side] of [[x1, cz, Math.PI / 2, d, 'e'], [x0, cz, -Math.PI / 2, d, 'w'], [cx, z1, 0, w, 'n'], [cx, z0, Math.PI, w, 's']]) {
 		const f = [Math.sin(ry), Math.cos(ry)], t = [f[1], -f[0]], at = (u, out, y) => [fx + t[0] * u + f[0] * out, y, fz + t[1] * u + f[1] * out];
-		each({ len, ry, side, front: street.includes(side), at, bit: (m, u, y, out, sx, sy, sz) => inst('u' + m.uuid, unit, m, ...at(u, out, y), ry, sx, sy, sz), card: (m, u, y, out, sx, sy) => inst('p' + m.uuid, pane, m, ...at(u, out, y), ry, sx, sy) });
+		each({ len, ry, side, front: street.includes(side), at, bit: (m, u, y, out, sx, sy, sz) => { inst('u' + m.uuid, unit, m, ...at(u, out, y), ry, sx, sy, sz); knob(...at(u, out, y), ry, sx, sy, sz, f); }, card: (m, u, y, out, sx, sy) => inst('p' + m.uuid, pane, m, ...at(u, out, y), ry, sx, sy) });
 	}
 }
 const lamp = (F, u, c, power = .8, r = 7) => { const [x, , z] = F.at(u, 2.4, 0); K.lights.push({ x, z, r, color: RGB[c] ?? c, power }); };
-const name = (F, u, y, w) => K.signs.push({ pos: new THREE.Vector3(...F.at(u, .5, y)), yaw: F.ry, w, h: w * .25, pick: Math.floor(R() * 16), base: new THREE.Vector3(), tall: .01 });
+const name = (F, u, y, w) => K.signs.push({ pos: new THREE.Vector3(...F.at(u, .5, y)), yaw: F.ry, w, h: w * .25, pick: Math.floor(R() * 16), base: new THREE.Vector3(), tall: .01 }) && knob(...F.at(u, .5, y), F.ry, w, w * .25, .24);
 // Flat ones, over the shops. Anyone who lands on one slides off the front, eventually
 const canopy = (F, w, deep, y) => { const [x, , z] = F.at(0, 0, 0), [x1, , z1] = F.at(0, 1, 0), [x2, , z2] = F.at(1, 0, 0); K.awnings.push({ x, z, nx: x1 - x, nz: z1 - z, tx: x2 - x, tz: z2 - z, half: w / 2, deep, y, drop: 0, thick: .2 }); };
-const solid = (x0, x1, z0, z1, h) => K.boxes.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, h, z1)));
+// Everything that sticks out of a building or stands on its roof, so a flying body hits it. out: which way a ledge sheds people
+export const knobs = [], hung = [];
+const knob = (x, y, z, ry, a, b, c, out) => {
+	const [, mid] = [a, b, c].sort((p, q) => p - q); if (Math.min(a, b, c) < .15 || mid < .2 || Math.abs(x) > 92 || Math.abs(z) > 108) return;
+	if (Math.abs(Math.sin(ry)) > .5) [a, c] = [c, a];
+	knobs.push(Object.assign(new THREE.Box3(new THREE.Vector3(x - a / 2, y - b / 2, z - c / 2), new THREE.Vector3(x + a / 2, y + b / 2, z + c / 2)), { out }));
+};
+const solid = (x0, x1, z0, z1, h) => K.boxes.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, h + .2, z1)));
 // Up top. You see a lot of it from here, so it's worth a look: felt with ponds on it, and a few proper things to sit on it
 for (const m of K.roofMs) m.color.multiplyScalar(2.1);
 const hutM = wallMat('stucco', 0xb9a99e, .75), skyM = lit(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .86, .42) }), .25), acM = mat(0xaab0b4), ductM = metalM, tarM = mat(0x2a2830);
 function roof(x0, x1, z0, z1, h, floor, lip, n = 2) {
 	const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = own(Math.round(cx * 31 + cz * 17 + h * 7)), top = h + .11, one = (l) => l[Math.floor(r() * l.length)];
 	box(w - .5, .1, d - .5, one(K.roofMs), cx, h + .06, cz);
-	for (const [a, b, c, e] of [[cx, z0 + .16, w, .32], [cx, z1 - .16, w, .32], [x0 + .16, cz, .32, d], [x1 - .16, cz, .32, d]]) { box(c, .72, e, lip, a, h + .36, b); box(c + .1, .09, e + .1, metalM, a, h + .76, b); }
+	for (const [a, b, c, e] of [[cx, z0 + .16, w, .32], [cx, z1 - .16, w, .32], [x0 + .16, cz, .32, d], [x1 - .16, cz, .32, d]]) { box(c, .72, e, lip, a, h + .36, b); knob(a, h + .4, b, 0, c, .82, e); box(c + .1, .09, e + .1, metalM, a, h + .76, b); }
 	for (let i = 0; i < n; i++) { rng(0, 1); rng(0, 1); rng(0, 1); }   // keeps the rest of the town where it was
 	if (Math.abs(cx) > 90 || Math.abs(cz) > 110) return;
 	// Everything gets its own patch, so nothing overlaps
@@ -57,12 +64,12 @@ function roof(x0, x1, z0, z1, h, floor, lip, n = 2) {
 		for (let v = 0; v < 5; v++) for (const s of [-1, 1]) bit(darkM, a, top + .30 + q * .12 * (v + .4), b + s * (q / 2 + .01), q * 1.2, .035, .03);
 		for (const s of [-1, 1]) { inst('fan', fanG, darkM, a + s * q * .36, top + .20 + q * .72, b, 0, q * .29, .06, q * .29); for (let k = 0; k < 2; k++) bit(acM, a + s * q * .36, top + .25 + q * .72, b, q * .54, .02, .07, k * 1.57 + .6); }
 	}, sky(a, b) { bit(tarM, a, top + .16, b, 2.0, .32, 3.0); for (const k of [-1, 0, 1]) { bit(skyM, a, top + .34, b + k * .94, 1.72, .05, .82); bit(metalM, a, top + .37, b + k * .94, .05, .05, .84); } },
-	hut(a, b) { box(2.5, 2.2, 2.3, hutM, a, top + 1.1, b); bit(tarM, a, top + 2.25, b, 2.7, .1, 2.5); bit(darkM, a, top + .98, b + 1.17, .95, 1.9, .06); bit(K.roofLampM, a, top + 2.05, b + 1.24, .34, .14, .16); K.pool(a, top + .02, b + 2.1, 6.5); },
+	hut(a, b) { box(2.5, 2.2, 2.3, hutM, a, top + 1.1, b); knob(a, top + 1.1, b, 0, 2.5, 2.2, 2.3); bit(tarM, a, top + 2.25, b, 2.7, .1, 2.5); bit(darkM, a, top + .98, b + 1.17, .95, 1.9, .06); bit(K.roofLampM, a, top + 2.05, b + 1.24, .34, .14, .16); K.pool(a, top + .02, b + 2.1, 6.5); },
 	duct(a, b) { const l = 2.4 + r() * 1.2; bit(ductM, a, top + .42, b, .5, .42, l); bit(ductM, a, top + .24, b - l * .42, .56, .36, .56); bit(ductM, a, top + .62, b + l * .42, .56, .8, .56); bit(darkM, a, top + .8, b + l * .42 + .29, .42, .3, .03); },
-	pipes(a, b) { for (let i = 0; i < 3; i++) { const q = .8 + r() * .7, u = a + (i - 1) * .8, v = b + (r() - .5) * 1.4; inst('fan', fanG, metalM, u, top + q / 2, v, 0, .09, q, .09); inst('fan', fanG, darkM, u, top + q + .05, v, 0, .17, .12, .17); } } }, order = [one(['hut', 'sky']), 'ac', one(['sky', 'duct']), 'pipes', 'ac', 'duct'];
+	pipes(a, b) { for (let i = 0; i < 3; i++) { const q = .8 + r() * .7, u = a + (i - 1) * .8, v = b + (r() - .5) * 1.4; inst('fan', fanG, metalM, u, top + q / 2, v, 0, .09, q, .09); knob(u, top + q / 2, v, 0, .2, q, .2); inst('fan', fanG, darkM, u, top + q + .05, v, 0, .17, .12, .17); } } }, order = [one(['hut', 'sky']), 'ac', one(['sky', 'duct']), 'pipes', 'ac', 'duct'];
 	spots.slice(0, Math.max(2, Math.ceil(spots.length * .55))).forEach(([a, b], i) => put[order[i % order.length]](a, b));
 }
-const fanG = new THREE.CylinderGeometry(1, 1, 1, 14), bit = (m, x, y, z, a, b, c, ry = 0) => inst('u' + m.uuid, unit, m, x, y, z, ry, a, b, c);
+const fanG = new THREE.CylinderGeometry(1, 1, 1, 14), bit = (m, x, y, z, a, b, c, ry = 0) => { inst('u' + m.uuid, unit, m, x, y, z, ry, a, b, c); knob(x, y, z, ry, a, b, c); };
 
 const PASTEL = [0xffc9bd, 0xfff0d6, 0xbfe8df, 0xffd9a8, 0xf6f2ec, 0xc9d8f2, 0xffb8c4];
 function sunset(x0, x1, z0, z1, floors, o) {
@@ -83,7 +90,7 @@ function sunset(x0, x1, z0, z1, floors, o) {
 		// Shops: glass wall to wall under one flat canopy
 		const n = Math.max(1, Math.round(L / 8)), s = L / n;
 		for (let i = 0; i < n; i++) { const u = -L / 2 + (i + .5) * s; F.card(glassM, u, 1.85, .05, s - .9, 2.8); for (const v of [-.5, -.18, .18, .5]) F.bit(metalM, u + v * (s - .9), 1.85, .08, .08, 2.8, .1); F.bit(W, u, .3, .1, s - .9, .5, .14); name(F, u, 4.02, Math.min(4.6, s * .62)); lamp(F, u, i % 2 ? c : 'white', .5); }
-		F.bit(trim, 0, 3.42, .95, L - .3, .2, 1.9); canopy(F, L - .3, 1.9, 3.52); F.bit(NEON[c], 0, 3.42, 1.93, L - .3, .07, .07); F.bit(NEON.white, 0, 3.3, .8, L * .8, .03, .16);
+		inst('u' + trim.uuid, unit, trim, ...F.at(0, .95, 3.42), F.ry, L - .3, .2, 1.9); canopy(F, L - .3, 1.9, 3.52); F.bit(NEON[c], 0, 3.42, 1.93, L - .3, .07, .07); F.bit(NEON.white, 0, 3.3, .8, L * .8, .03, .16);
 		if (deco && L > 9) {   // the stepped tower over the door
 			for (const [w, up, out] of [[3.2, .9, .2], [2.2, 1.9, .34], [1.1, 3.1, .5]]) F.bit(trim, 0, (h + up + 3.5) / 2, out / 2, w, h + up - 3.5, out);
 			for (const v of [-.62, .62]) F.bit(NEON[c], v, (h + 3 + 4.6) / 2, .4, .06, h + 3 - 4.6, .06);
@@ -91,7 +98,7 @@ function sunset(x0, x1, z0, z1, floors, o) {
 	});
 	return h;
 }
-function blade(F, b, u, y, hh) { const w = .96, [x, , z] = F.at(u, .3 + w / 2, 0); box(...(Math.abs(Math.sin(F.ry)) > .5 ? [w, hh, .2] : [.2, hh, w]), darkM, x, y, z); for (const s of [-1, 1]) { const [px, , pz] = F.at(u + s * .115, .3 + w / 2, 0); inst('bl' + b.m.uuid, pane, b.m, px, y, pz, F.ry + s * Math.PI / 2, w, hh); } }
+function blade(F, b, u, y, hh) { const w = .96, [x, , z] = F.at(u, .3 + w / 2, 0); box(...(Math.abs(Math.sin(F.ry)) > .5 ? [w, hh, .2] : [.2, hh, w]), darkM, x, y, z); knob(x, y, z, F.ry, .24, hh, w); for (const s of [-1, 1]) { const [px, , pz] = F.at(u + s * .115, .3 + w / 2, 0); inst('bl' + b.m.uuid, pane, b.m, px, y, pz, F.ry + s * Math.PI / 2, w, hh); } }
 
 const STONE = [['c1', 0xd9d6d0, 4.2], ['b6', 0xb9b0aa, 3.0], ['c1', 0xaeb8c2, 4.0], ['p1', 0xd8cdbb, 2.3], ['c1', 0xc7b9a6, 3.8], ['p4', 0xa9b2b8, 2.6]];
 function hard(x0, x1, z0, z1, floors, o) {
@@ -154,7 +161,7 @@ function highrise(x0, x1, z0, z1, floors) {
 // What the shops you can rob wear, so they belong to the same street. Everything hangs on `on`, which lifts away with the roof.
 // Drawn facing +Z: w wide, its face at z, h to the top of the wall
 export function dress(on, w, h, z, a = 'pink', b = 'cyan') {
-	const add = (m, sx, sy, sz, x, y, zz) => { const o = new THREE.Mesh(unit, m); o.scale.set(sx, sy, sz); o.position.set(x, y, zz); on.add(o); };
+	const add = (m, sx, sy, sz, x, y, zz) => { const o = new THREE.Mesh(unit, m); o.scale.set(sx, sy, sz); o.position.set(x, y, zz); on.add(o); if (Math.min(sx, sy, sz) > .2) hung.push(o); };
 	add(NEON[a], w + .1, .09, .09, 0, h + .12, z + .08); add(NEON[b], w + .1, .07, .07, 0, h - 1.75, z + .1);
 	for (const s of [-1, 1]) { add(cream, 1.5, 3, .5, s * (w / 2 - .7), h + .2, z - .1); add(cream, .8, 4.6, .6, s * (w / 2 - .7), h + .6, z - .05); add(NEON[a], .08, 4.4, .08, s * (w / 2 - .7), h + .6, z + .3); }
 }
@@ -203,7 +210,7 @@ leafM.onBeforeCompile = (h) => {
 }; leafM.customProgramCacheKey = () => 'frond';
 export function palm(x, z) {
 	const h = rng(6.2, 8.4), lean = rng(-.25, .25), turn = lean * 12 + x, i = Math.abs(Math.floor(h * 97)) % 3; inst('trunk', trunkG, barkM, x, .1, z, turn, 1, h, 1);
-	inst('crown' + i, crowns[i], leafM, x + Math.cos(turn) * BEND, h + .05, z - Math.sin(turn) * BEND, turn * 3, 1, 1, 1); K.trunks.push([x, z, .5, .5]);
+	inst('crown' + i, crowns[i], leafM, x + Math.cos(turn) * BEND, h + .05, z - Math.sin(turn) * BEND, turn * 3, 1, 1, 1); K.trunks.push([x, z, .5, .5]); knob(x, h / 2, z, 0, .34, h, .34);
 }
 
 export const TOWNS = { sunset, hard, neon };

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cv, pbr } from './kit.js';
 import { FRONT, MID, fixtures, spots } from './layout.js';
-import { dress } from './town.js';
+import { dress, knobs } from './town.js';
 import { Bench, Room, checkout, coolers, prize, seeded, shelving } from './fitout.js';
 import { quickFloor, quickWall } from './fitted.js';
 
@@ -188,6 +188,8 @@ export function makeStore(scene, fixed, lights, broken) {
 	outside.box(25.25, 3.31, MID, 1.22, .055, 15.32, cream);
 	const front = new THREE.Group(); front.position.set(25.17, 0, MID); front.rotation.y = Math.PI / 2; shell.add(front); dress(front, 15.35, 5.45, .06, 'pink', 'cyan');
 	const back = plane(room, 4.18, 4.85, cv(1024, 512, stock), 12.02, 2.59, MID, true);
+	roof.updateWorldMatrix(true, false);
+	for (const b of [new THREE.Box3().setFromObject(roof), new THREE.Box3(new THREE.Vector3(24.5, 3.54, MID - 7.6), new THREE.Vector3(25.2, 5.3, MID + 7.6))]) knobs.push(Object.assign(b, { on: shell }));
 	const sign = plane(shell, 15, 1.77, cv(2048, 256, fascia), 25.17, 4.43, MID, true);
 	fit.at(0, 0, 0); fit.print(12.5, 14.7, quickFloor(12.5, 14.7, [...[-1, 1].flatMap((s) => [[3.2, 7.35 + s * 3.05 - .5, 4.4, 1], [1.1, 7.35 + s * 6.85 - .42, 10.6, .85], [10.6, 7.35 + s * 4.95 - 1.35, .8, 2.7]]), [0, 6.35, 1.2, 2]]), 18.2, .166, MID, { rx: -Math.PI / 2, gloss: .42 });
 	fit.finish(); indoor.finish(); const facadeM = outside.finish();
