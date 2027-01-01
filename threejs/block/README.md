@@ -143,6 +143,12 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `units.js` builds the helicopter and the SWAT truck in code. `response.js` decides when they turn up. The helicopter stays ahead of the car, off to one side, so it never hangs between the camera and you.
 
+## Inside the shops
+
+`fitout.js` is the kit: shelving, coolers, bottles, tills, busts, neon, the loot itself, and `Room`, which lights each shop from up to six lamps in the shader. `fitted.js` holds each shop's floor, walls, jokes and lamp colours. `store.js` (Quick Stop) and `premises.js` (the other three) still decide what's solid and what breaks, and `layout.js` is unchanged. Labels and posters are invented brands.
+
+Bottles and boxes in a shop more than 48 m away aren't drawn. Phones get the painted art at half size.
+
 ## Towns
 
 `town.js` makes the buildings. Sunset Strip is the town; `highrise` is its skyline and `dress` is what the shops you can rob wear. Two others are kept for later: `?town=hard`, `?town=neon`. B swaps between them. Lit things use `lit()`, which pales them by day.

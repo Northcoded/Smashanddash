@@ -520,7 +520,8 @@ const chaos = street(scene,world,people,effects,props,car,cops);
 const cargo = store && makeCargo({ blood: { roll: (...a) => streaks.roll(...a) }, scene, world, car, effects, chaos, loose: people.loose, floor: (x, z) => onWalk(x, z) || Math.abs(x) > OUT || Math.abs(z) > OZ ? .15 : 0, say: (...a) => say(...a) });
 events.addEventListener('building.collapse',e=>people.collapse(e.detail.position));
 const garage = classic ? null : makeGarage(scene,fixed,near,walls);
-const shops=classic?[]:premises(scene,fixed,near,walls);
+const shops=classic?[]:premises(scene,fixed,near,walls,K.lights);
+rain.cover(shops.map((s) => s.site));
 walls?.warm([...store.fragile, ...garage.items]);
 for(const shop of shops) store.replayParts.push(...shop.replayParts);
 // The real thing stands where the gold box used to
@@ -1396,7 +1397,7 @@ function draw(dt, elapsed = dt) {
 	const active=shops.find(s=>s.site===heist.site);
 	const inRoom=test=>test(p) || people.crewOut.some(q=>test(q.pos));
 	const open=!!store && (heist.robbing || inRoom(active?.site.inside ?? underShop));
-	for(const shop of shops) shop.update((shop===active && open) || inRoom(shop.site.inside),heist);
+	for(const shop of shops) shop.update((shop===active && open) || inRoom(shop.site.inside),heist,n,p);
 	store?.update(open && !active, heist.loot, n, heist, shared.uTime.value, !active && guidance.stalled && state.phase === 'pickup');
 	const outside = people.crewOut.filter(q => q.pos.distanceTo(p) < 34 || heist && controls.commands[q.seat]).map(q => q.pos);
 	if (open) {
