@@ -155,6 +155,10 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `launch()` in `block.js` slows time and goes in close on anyone thrown from a car, crew or cop. Otherwise the camera never looks away while you're driving.
 
+## The film at the end
+
+Every drop ends with the whole run, cut down. `film.js` records all of it, storing only what changed between frames. `replay.js` marks each thing that happens, `cutter.js` turns the marks into a list of shots (fast from the helicopter between moments, slow for the hits, the best one twice, every ejection in), and `premiere()` in `replay.js` films them. Dents are logged and put back in order, so the car starts clean. `film.hit` and `film.skip` are for sound.
+
 ## Signs
 
 `signs.js` builds them as solid shapes from real letter outlines: letters on a rail, lit boxes, painted boards with lamps, and neon tube. `headline()` makes the big ones over the shops you rob. The outlines are in `lettering.js`, baked by `tools/lettering.py`; a new word in a font needs its letters listed there first.

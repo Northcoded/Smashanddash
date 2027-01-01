@@ -149,7 +149,7 @@ export function makeShow({ camera, renderer, scene, people, car, cops, units, lo
 		hidden.forEach((m, i) => { m.visible = k.seen[i]; }); copLight[1].color.setHex(k.fill); copLight[1].distance = 14;
 		camera.copy(original, false); camera.updateMatrixWorld(); shared.uHole.value.copy(hole); k.done();
 	}
-	return { update, on, before, intro, heat, busted, captions, corner: feedFrame, draw: kerbFrame, get active() { return !!kerb; },
+	return { clock: time, update, on, before, intro, heat, busted, captions, corner: feedFrame, draw: kerbFrame, get active() { return !!kerb; },
 		// Any key moves on, once it's had a moment
 		skip() { if (kerb && kerb.t > .6) leave(); return !!kerb; }, reset() { was = null; captions.clear(); write(null); airTime = 0; pip.hidden = true; }, quiet() { write(null); pip.hidden = true; } };
 }

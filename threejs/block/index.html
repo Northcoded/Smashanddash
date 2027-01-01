@@ -41,7 +41,14 @@
 		#clip { position:fixed; left:4vw; bottom:5vh; z-index:4; pointer-events:none; text-shadow:0 2px 8px #000c; font-size:clamp(18px,2.4vw,30px); animation:clip .5s ease-out }
 		#clip small { display:block; margin-top:4px; font-size:12px; opacity:.6 }
 		@keyframes clip { from { opacity:0; translate:-12px 0 } }
-		#clip[hidden] { display:none }
+		#clip[hidden],#reel[hidden],#reel [hidden] { display:none }
+		#reel { position:fixed; inset:0; z-index:4; pointer-events:none; font-family:'Arial Narrow','Liberation Sans Narrow','Helvetica Neue',Arial,sans-serif; color:#fff; text-shadow:0 2px 0 #000,0 0 14px #000c; --g:max(3.4vw,18px) }
+		.filming #air span { display:none }
+		#reel::before,#reel::after { content:''; position:absolute; left:0; right:0; height:6.5vh; background:#000 } #reel::before { top:0 } #reel::after { bottom:0 }
+		#reelCost { position:absolute; right:var(--g); top:9vh; font-size:clamp(20px,2.6vw,44px); font-weight:900; text-align:right; line-height:1 } #reelCost::after { content:'DAMAGE'; display:block; font-size:.42em; color:#ffe08a; margin-top:.25em }
+		#reelTitle { position:absolute; left:var(--g); bottom:9vh; margin:0; font-size:clamp(26px,4.2vw,68px); font-weight:900; line-height:.95; max-width:74vw } #reelTitle.pop { animation:slam .2s ease-out } @keyframes slam { from { transform:scale(1.35); opacity:0 } } #reelTitle { transform-origin:0 100% }
+		#reelFast { position:absolute; left:var(--g); top:9vh; font-style:normal; font-size:clamp(20px,2.6vw,42px) }
+		#reelBill { position:absolute; left:var(--g); bottom:calc(9vh + clamp(30px,4.6vw,76px)); font-size:clamp(17px,2vw,32px); font-weight:800; line-height:1.28; color:#ffe08a } #reel small { position:absolute; z-index:1; right:var(--g); bottom:2.2vh; font-size:11px; opacity:.6 }
 		#replayTitle { color:#ffca44; margin-right:12px }
 		#timeline { display:block; width:100%; accent-color:#ffca44; margin:12px 0; cursor:pointer }
 		#replay button { background:#192439; color:#fff; border:1px solid #ffffff40; font:inherit; padding:6px 10px; border-radius:4px; cursor:pointer }
@@ -127,6 +134,7 @@
 		<button id="again">Restart the run</button>
 	</dialog>
 	<div id="clip" hidden><span id="clipTitle"></span><small>ANY KEY TO CARRY ON  •  V FOR CONTROLS</small></div>
+	<div id="reel" hidden><b id="reelCost"></b><i id="reelFast" hidden>▶▶</i><p id="reelTitle"></p><div id="reelBill"></div><small>ANY KEY TO SKIP</small></div>
 	<section id="replay" hidden aria-label="Replay controls">
 		<strong id="replayTitle"></strong><span id="moment"></span>
 		<input id="timeline" type="range" aria-label="Replay time" min="0" step="0.01">

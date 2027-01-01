@@ -59,36 +59,39 @@ export class Blood {
 		const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sheet.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3)); sheet.setIndex(idx);
 		const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
 		this.u = { uBlood: { value: this.live.texture }, uMirror: { value: none }, uMirrorAt: { value: new THREE.Matrix4() }, uShine: { value: 0 }, uStir: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, -99, 0)) } }; this.stirs = 0;
-		const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, metalness: 0, envMapIntensity: .55, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-		m.onBeforeCompile = (h) => {
-			Object.assign(h.uniforms, shared, this.u); h.vertexShader = 'varying vec3 vW;\n' + h.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
-			h.fragmentShader = `varying vec3 vW;uniform float uTime,uNight,uWet,uShine;uniform sampler2D uBlood,uMirror;uniform mat4 uMirrorAt;uniform vec4 uStir[10];${NOISE}${TOGETHER}
-				${SPECKLE}
-				vec2 bUv(vec2 w){return vec2(w.x/${WIDE}.+.5,w.y/${LONG}.+.5);}
-				float lip(float d){return smoothstep(.28,.60,d);}
-				// Smoother than the picture really is, so small drops come out round
-				vec3 soft(vec2 uv){vec2 S=vec2(${W}.,${H}.),p=uv*S-.5,i=floor(p),f=p-i,a=f*f*f/6.,d=(1.-f)*(1.-f)*(1.-f)/6.,c=(1.+3.*f+3.*f*f-3.*f*f*f)/6.,b=1.-a-c-d,g0=d+b,g1=c+a;vec4 q=vec4(i-.5+b/g0,i+1.5+a/g1)/S.xyxy;vec2 x=dFdx(uv),y=dFdy(uv);
-					return (textureGrad(uBlood,q.xy,x,y).rgb*g0.x+textureGrad(uBlood,q.zy,x,y).rgb*g1.x)*g0.y+(textureGrad(uBlood,q.xw,x,y).rgb*g0.x+textureGrad(uBlood,q.zw,x,y).rgb*g1.x)*g1.y;}\n` + h.fragmentShader.replace('void main() {', `void main() {
-				bool path=abs(abs(vW.x)-38.)>9.2&&abs(abs(vW.z)-52.)>9.2;if(path!=(vW.y>.1))discard;
-				vec2 at=bUv(vW.xz);vec3 b=texture2D(uBlood,at).rgb;if(max(b.x,max(b.y,b.z))<.012)discard;b=soft(at);
-				float grain=n2(vW.xz*23.)*.6+n2(vW.xz*61.)*.4;float deep=b.x+(grain-.5)*.10,aa=max(fwidth(b.x)*.8,.012);
-				float cover=smoothstep(.30-aa,.30+aa,deep),film=smoothstep(.12,.75,b.y+(grain-.5)*.62+(n2(vW.xz*5.)-.5)*.3)*.72*smoothstep(.02,.12,b.y),dots=b.z>.01?sp(vW.xz,min(1.,b.z*1.15))*.94:0.,seen=max(max(cover,film),dots);if(seen<.01)discard;`)
-				// Thin blood is bright, deep blood is nearly black
-				.replace('#include <map_fragment>', `float thick=smoothstep(.28,.72,b.x)*cover;diffuseColor=vec4(mix(mix(vec3(.225,.008,.009),vec3(.255,.006,.007),cover),vec3(.105,.002,.003),thick*.9),seen);`)
-				.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.8,mix(.62,.46,uWet),thick);')
-				.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-					{vec2 e=vec2(.07,.07);float c=lip(b.x);vec2 d=vec2(lip(texture2D(uBlood,bUv(vW.xz+vec2(e.x,0.))).r)-c,lip(texture2D(uBlood,bUv(vW.xz+vec2(0.,e.y))).r)-c);
-					vec2 w=(vec2(n2(vW.xz*2.1+uTime*.22),n2(vW.xz*2.1+vec2(7.,-uTime*.2)))-.5)*.05*uWet;
-					// Anything that touches it sends rings across
-					for(int i=0;i<10;i++){vec4 S=uStir[i];float T=uTime-S.z;if(T>1.6)continue;vec2 o=vW.xz-S.xy;float r=length(o);if(r>1.6)continue;w+=o/max(r,.02)*sin((r-T*1.1)*26.)*exp(-pow((r-T*1.1)*4.5,2.))*exp(-T*2.6)*S.w;}
-					normal=normalize((viewMatrix*vec4(normalize(vec3(-d.x*.35+w.x,1.,-d.y*.35+w.y)),0.)).xyz);}`)
-				.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-					// Street light, and whatever the wet road is reflecting, caught on the surface
-					{vec3 near=spill(vW);totalEmissiveRadiance+=diffuseColor.rgb*(near*2.2+uNight*vec3(.10,.10,.13));vec4 q=uMirrorAt*vec4(vW.x,-vW.z,0.,1.);vec3 e=normalize(cameraPosition-vW);float gz=pow(1.-max(e.y,0.),3.);
-					totalEmissiveRadiance+=(texture2D(uMirror,q.xy/q.w+(viewMatrix*vec4(normal,0.)).xz*.0).rgb*uShine*(.003+.045*gz))*thick;}`);
-		};
-		m.customProgramCacheKey = () => 'blood';
-		const s = this.sheet = new THREE.Mesh(sheet, m); s.name = 'Blood'; s.frustumCulled = false; s.receiveShadow = true; s.renderOrder = .95; s.layers.set(1); scene.add(s);
+		// It soaks in. Two layers: a stain that darkens whatever it's on, so the tarmac, the paint and the shadows all still show through it,
+		// and on top of the deep parts only, the wet. Drops closer together than a hand's width pull into one smooth shape, like liquid does
+		const common = `varying vec3 vW;uniform float uTime,uNight,uWet;uniform sampler2D uBlood;uniform vec4 uStir[10];${NOISE}${TOGETHER}${SPECKLE}
+			vec2 bUv(vec2 w){return vec2(w.x/${WIDE}.+.5,w.y/${LONG}.+.5);}
+			vec3 soft(vec2 uv){vec2 S=vec2(${W}.,${H}.),p=uv*S-.5,i=floor(p),f=p-i,a=f*f*f/6.,d=(1.-f)*(1.-f)*(1.-f)/6.,c=(1.+3.*f+3.*f*f-3.*f*f*f)/6.,b=1.-a-c-d,g0=d+b,g1=c+a;vec4 q=vec4(i-.5+b/g0,i+1.5+a/g1)/S.xyxy;
+				return (texture2D(uBlood,q.xy).rgb*g0.x+texture2D(uBlood,q.zy).rgb*g1.x)*g0.y+(texture2D(uBlood,q.xw).rgb*g0.x+texture2D(uBlood,q.zw).rgb*g1.x)*g1.y;}
+			// How deep, with the surface pulled smooth
+			float pooled(vec2 w){float a=soft(bUv(w)).x*.34;for(int i=0;i<6;i++){float t=float(i)*1.0472;a+=texture2D(uBlood,bUv(w+vec2(cos(t),sin(t))*.085)).r*.075;a+=texture2D(uBlood,bUv(w+vec2(sin(t),cos(t))*.17)).r*.035;}return a;}
+			bool elsewhere(){bool path=abs(abs(vW.x)-38.)>9.2&&abs(abs(vW.z)-52.)>9.2;return path!=(vW.y>.1);}
+			bool none(){vec2 a=bUv(vW.xz),e=vec2(.17/${WIDE}.,.17/${LONG}.);vec3 b=texture2D(uBlood,a).rgb;return max(b.x,max(b.y,b.z))<.012&&max(max(texture2D(uBlood,a+e).r,texture2D(uBlood,a-e).r),max(texture2D(uBlood,a+e*vec2(1.,-1.)).r,texture2D(uBlood,a-e*vec2(1.,-1.)).r))<.05;}\n`;
+		const vert = 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', uniforms = Object.assign({}, shared, this.u), over = { uniforms, vertexShader: vert, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 };
+		const m = new THREE.ShaderMaterial({ ...over, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, fragmentShader: common + `void main(){
+			if(elsewhere()||none())discard;vec3 b=soft(bUv(vW.xz));float d=pooled(vW.xz),pore=n2(vW.xz*26.)*.55+n2(vW.xz*71.)*.45,far=fwidth(d)*.9;
+			// Thin at the rim, where it's been drawn into the road, then full colour, then nearly black where it stands
+			float seep=smoothstep(.10,.27,d+(pore-.5)*.07),body=smoothstep(.205-far,.245+far,d),deep=smoothstep(.27,.66,d);
+			float film=smoothstep(.10,.8,b.y+(pore-.5)*.5+(n2(vW.xz*5.)-.5)*.25)*smoothstep(.02,.14,b.y),haze=b.z>.01?sp(vW.xz,min(1.,b.z*.95)):0.;
+			vec3 t=mix(vec3(1.),vec3(.80,.30,.27),seep*.62);t*=mix(vec3(1.),vec3(.74,.17,.15),film*.86);t*=mix(vec3(1.),vec3(.66,.10,.09),haze*.85);
+			t=mix(t,mix(vec3(.47,.020,.022),vec3(.150,.004,.007),deep),body);
+			gl_FragColor=vec4(t,1.);}` });
+		const gloss = new THREE.ShaderMaterial({ ...over, blending: THREE.AdditiveBlending, fragmentShader: common + `void main(){
+			if(elsewhere()||none())discard;float d=pooled(vW.xz),body=smoothstep(.22,.30,d);if(body<.01)discard;
+			vec2 e=vec2(.06,0.),g=vec2(pooled(vW.xz+e.xy)-pooled(vW.xz-e.xy),pooled(vW.xz+e.yx)-pooled(vW.xz-e.yx));
+			// It stands up a little at the edge, and lies flat in the middle. Anything that touches it sends rings across
+			vec2 w=-g*1.5*(1.-smoothstep(.45,.8,d))+(vec2(n2(vW.xz*1.7+uTime*.10),n2(vW.xz*1.7+vec2(7.,-uTime*.09)))-.5)*.035;
+			for(int i=0;i<10;i++){vec4 S=uStir[i];float T=uTime-S.z;if(T>1.6)continue;vec2 o=vW.xz-S.xy;float r=length(o);if(r>1.6)continue;w+=o/max(r,.02)*sin((r-T*1.1)*26.)*exp(-pow((r-T*1.1)*4.5,2.))*exp(-T*2.6)*S.w*1.3;}
+			vec3 n=normalize(vec3(w.x,1.,w.y)),v=normalize(cameraPosition-vW),h=normalize(v+uSunDir);float wet=smoothstep(.27,.55,d),fr=.03+.5*pow(1.-max(dot(n,v),0.),4.);
+			vec3 sky=mix(vec3(.30,.36,.46),vec3(.035,.04,.07),uNight);
+			vec3 c=uSunCol*pow(max(dot(n,h),0.),90.)*.16*(1.-uNight)+sky*fr*.42;
+			// At night it's the street lamps that find it, and it has to be seen at all
+			vec3 near=spill(vW);c+=near*(vec3(.034,.0008,.0012)+fr*.30)+uNight*vec3(.021,.0009,.0015);
+			gl_FragColor=vec4(c*body*mix(.25,1.,wet),1.);}` });
+		const s = this.sheet = new THREE.Mesh(sheet, m); s.name = 'Blood'; s.frustumCulled = false; s.renderOrder = .95; s.layers.set(1); scene.add(s);
+		const wet = new THREE.Mesh(sheet, gloss); wet.frustumCulled = false; wet.renderOrder = .955; wet.layers.set(1); s.add(wet);
 
 		// ---- In the air
 		const dm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, envMapIntensity: .5 });
@@ -107,12 +110,12 @@ export class Blood {
 			h.fragmentShader = `varying vec2 q;varying vec3 I;varying vec3 vW;uniform float uTime,uNight;${NOISE}${TOGETHER}${SPECKLE}float blob(vec2 q){float r=1.-dot(q,q);return r>0.?r*r:0.;}\n` + h.fragmentShader.replace('#include <map_fragment>', `
 				float s=I.x,age=uTime-I.y,d=0.;
 				if(I.z>.001){   // The big sweep: speckle, thickest in the middle, dragged the way it was going
-					float r=length(q*vec2(1.,1.25)),t=atan(q.y,q.x),m=exp(-r*r*3.2)*(.55+.7*n2(vec2(t*5.+s,r*2.)))*smoothstep(1.,.75,max(abs(q.x),abs(q.y)))*I.z,o=sp(vec2(vW.x+vW.z,vW.y),min(1.,m*1.35));if(o<.03)discard;diffuseColor=vec4(vec3(.235,.008,.009),o*.95);
+					float r=length(q*vec2(1.,1.25)),t=atan(q.y,q.x),m=exp(-r*r*3.2)*(.55+.7*n2(vec2(t*5.+s,r*2.)))*smoothstep(1.,.75,max(abs(q.x),abs(q.y)))*I.z,o=sp(vec2(vW.x+vW.z,vW.y),min(1.,m*1.35));if(o<.03)discard;diffuseColor=vec4(vec3(.120,.003,.004),o*.92);
 				}else{vec2 c=q-vec2(0.,.42);float A=atan(c.y,c.x);d=blob(c/(.24+.06*sin(A*3.+s)+.045*sin(A*7.-s)));
 				for(int i=0;i<9;i++){float J=float(i),t=h2(vec2(J,s))*6.28,l=.2+.32*h2(vec2(J+5.,s));d=max(d,blob((c-vec2(cos(t),sin(t))*l)/(.03+.05*h2(vec2(J+2.,s)))));}
 				for(int i=0;i<4;i++){float J=float(i),x=(h2(vec2(J+11.,s))-.5)*.34,w=.020+.016*h2(vec2(J+7.,s)),far=(.25+1.0*h2(vec2(J+4.,s)))*(1.-exp(-age*(.25+.5*h2(vec2(J+6.,s)))));x+=.02*sin(c.y*9.+J);
 					if(c.y<.06&&c.y>-far)d=max(d,smoothstep(w,w*.3,abs(c.x-x))*.8);d=max(d,blob((c-vec2(x,-far))/vec2(w*1.5,w*2.2)));}
-				float cover=smoothstep(.26,.34,d);if(cover<.02)discard;diffuseColor=vec4(mix(vec3(.26,.006,.007),vec3(.11,.002,.003),smoothstep(.4,1.,d)),cover);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*(spill(vW)*2.4+uNight*vec3(.10,.10,.13));'); };
+				float cover=smoothstep(.26,.34,d);if(cover<.02)discard;diffuseColor=vec4(mix(vec3(.135,.003,.004),vec3(.050,.001,.002),smoothstep(.4,1.,d)),cover*.96);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*(spill(vW)*2.4+uNight*vec3(.10,.10,.13));'); };
 		wm.customProgramCacheKey = () => 'bloodwall';
 		const w = this.marks = new THREE.InstancedMesh(wg, wm, WALLS); w.frustumCulled = false; w.count = 0; w.renderOrder = .96; w.receiveShadow = true; scene.add(w);
 		// The replays keep a place and size for each drop and work the rest out again
@@ -166,7 +169,7 @@ export class Blood {
 	// Where it happened: one heavy splash, and long heavy drops thrown on ahead of it, all pointing back to the same spot
 	cast({ x, z }, v, s) {
 		const a = Math.atan2(v.x, v.z), big = .45 + s * .75; this.stamp(KIND.burst, x + Math.sin(a) * big * .5, z + Math.cos(a) * big * .5, big, big * 1.45, a, .7 + s * .45);
-		for (let i = 0, n = Math.round(4 + s * 12); i < n; i++) { const b = a + rnd() * (.5 + Math.random() * .9), far = big * 1.3 + Math.random() ** 1.5 * (1.2 + s * 3.4), w = (.035 + .075 * Math.random() ** 2) * (1.3 - far / 9), l = Math.min(.42, w * (1.8 + far * 1.1)); this.stamp(KIND.drop, x + Math.sin(b) * far, z + Math.cos(b) * far, Math.max(.05, w), l, b, .85); }
+		for (let i = 0, n = Math.round(5 + s * 10); i < n; i++) { const b = a + rnd() * (.5 + Math.random() * .9), far = big * 1.3 + Math.random() ** 1.5 * (1.2 + s * 3.4), w = (.055 + .10 * Math.random() ** 2) * (1.3 - far / 9), l = Math.min(.42, w * (1.8 + far * 1.1)); this.stamp(KIND.drop, x + Math.sin(b) * far, z + Math.cos(b) * far, Math.max(.05, w), l, b, .85); }
 	}
 	// The one off the poster: a fan of speckle across the road, up whatever wall's in the way, and over anything parked in between
 	sweep(p, from, v, s) {
@@ -217,8 +220,8 @@ export class Blood {
 		this.spray *= Math.exp(-dt * 9); if (!this.on) return;
 		for (let i = this.jets.length - 1; i >= 0; i--) {
 			const j = this.jets[i], p = j.p; j.t += dt; if (j.t > j.long || !p.out && !p.r || p.cuffed) { this.jets.splice(i, 1); continue; } if (j.t < 0) continue;
-			const k = pressure(j.t, j.long), n = this.at(p, NECK), up = this.at(p, HEAD).sub(n).normalize(); up.y = up.y * .5 + .75; up.x += Math.sin(j.t * 7 + j.spin) * .16; up.z += Math.cos(j.t * 9 + j.spin) * .16; up.normalize(); j.owed += dt * 820 * k;
-			while (j.owed >= 1) { j.owed--; const s = (4.0 + 5.4 * k) * (.9 + Math.random() * .16), w = .03 + .30 * Math.random() ** 7; this.drip(n.clone().addScaledVector(up, Math.random() * s * dt), V(up.x * s + rnd() * s * w, up.y * s + rnd() * s * w * .5, up.z * s + rnd() * s * w), bead() * 1.15); if (this.drops.length && w < .09) this.drops.at(-1).jet = j; }
+			const k = pressure(j.t, j.long), n = this.at(p, NECK), up = this.at(p, HEAD).sub(n).normalize(); up.y = up.y * .5 + .75; up.x += Math.sin(j.t * 7 + j.spin) * .16; up.z += Math.cos(j.t * 9 + j.spin) * .16; up.normalize(); j.owed += dt * 560 * k;
+			while (j.owed >= 1) { j.owed--; const s = (4.0 + 5.4 * k) * (.9 + Math.random() * .16), w = .03 + .30 * Math.random() ** 7; this.drip(n.clone().addScaledVector(up, Math.random() * s * dt), V(up.x * s + rnd() * s * w, up.y * s + rnd() * s * w * .5, up.z * s + rnd() * s * w), bead() * 1.9); if (this.drops.length && w < .09) this.drops.at(-1).jet = j; }
 			if (k > this.spray) { this.spray = k; this.sprayAt.copy(n); }
 		}
 		for (let i = this.drops.length - 1; i >= 0; i--) {
@@ -227,6 +230,7 @@ export class Blood {
 			const g = this.floor(o.p.x, o.p.z); if (o.p.y > g + .02) continue;
 			// The fountain comes down as a line, not as rain
 			const J = o.jet; if (J) { const L = J.last, d = L ? Math.hypot(o.p.x - L.x, o.p.z - L.z) : 9; if (d > .07) { if (d < .9 && o.t - 0 > .1) this.stamp(KIND.drop, (o.p.x + L.x) / 2, (o.p.z + L.z) / 2, .055 + .05 * Math.random(), d * .5 + .09, Math.atan2(o.p.x - L.x, o.p.z - L.z), .8); J.last = { x: o.p.x, z: o.p.z }; if (d < .9) { this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; } } else { this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; } }
+			if (o.size > .017 && o.t > .12 && this.drops.length < DROPS * .7) { const f = Math.hypot(o.v.x, o.v.z); for (let q = 0; q < 3; q++) this.drip(o.p.clone().setY(g + .04), V(o.v.x * .22 + rnd() * 1.6, .7 + Math.random() * .9, o.v.z * .22 + rnd() * 1.6), .0118); this.stamp(KIND.pool, o.p.x, o.p.z, .11 + o.size * 5, .11 + o.size * 5 + Math.min(.12, f * .012), Math.atan2(o.v.x, o.v.z), .5); }
 			// The little ones only tint the road between them
 			if (o.size < .0115) { if (Math.random() < .2) this.stamp(KIND.mist, o.p.x, o.p.z, .34 + Math.random() * .3, .34 + Math.random() * .4, 0, .16); this.drops[i] = this.drops.at(-1); this.drops.pop(); continue; }
 			const flat = Math.hypot(o.v.x, o.v.z), r = Math.max(.05, o.size * (3 + Math.random() * 4)); this.stamp(KIND.drop, o.p.x, o.p.z, r, r * (1 + Math.min(3.2, flat * .42)), Math.atan2(o.v.x, o.v.z), .62 + Math.random() * .3); this.drops[i] = this.drops.at(-1); this.drops.pop();

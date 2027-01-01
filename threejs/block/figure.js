@@ -401,7 +401,7 @@ export class Figures {
 		const e2 = e ? Math.hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z) * e.wide : 0;
 		g.whoAll.array[g.n + g.m] = f.row; if (e2 > 6) g.whoFar.array[g.m++] = f.row; else g.who.array[g.n++] = f.row; }
 	end() {
-		for (const g of this.groups) for (const [m, n] of [[g.mesh, g.n], [g.far, g.m], [g.ghost, g.n + g.m]]) if (m) { m.count = n; m.visible = n > 0; }
+		for (const g of this.groups) for (const [m, n] of [[g.mesh, g.n], [g.far, g.m], [g.ghost, g.n + g.m]]) if (m) { m.count = n; m.visible = n > 0 && !(this.plain && m === g.ghost); }
 		for (const g of this.groups) { g.who.needsUpdate = true; if (g.far) g.whoFar.needsUpdate = g.whoAll.needsUpdate = true; }
 		this.tex.needsUpdate = true;
 	}

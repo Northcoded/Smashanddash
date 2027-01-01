@@ -14,8 +14,8 @@ export const START = -2.5, AGAIN = -.34, CUT = .78, HOLD = 1;
 export const cut = (part, beat) => part === 0 ? { shot: beat < -1.6 ? 'air' : 'wait', rate: 1 - .5 * smooth(beat, -.2, 0) } : part === 1 ? { shot: 'low', rate: .34 } : { shot: 'track', rate: .55 + .45 * smooth(beat, CUT, CUT + .7) };
 // Round about where you'd like to stand, but somewhere you can see from. sight(eye): can you
 export function vantage(target, prefer, r, h, sight) {
-	for (const up of [0, 2.2, 5]) for (const d of [0, .45, -.45, .9, -.9, 1.5, -1.5, 2.2, -2.2, 3.1]) { const a = prefer + d, eye = { x: target.x + Math.sin(a) * r, y: target.y + h + up, z: target.z + Math.cos(a) * r }; if (sight(eye)) return { a, up }; }
-	return { a: prefer, up: 9 };
+	for (const far of [1, 1.7]) for (const up of [0, 2.2, 5]) for (const d of [0, .45, -.45, .9, -.9, 1.5, -1.5, 2.2, -2.2, 3.1]) { const a = prefer + d, eye = { x: target.x + Math.sin(a) * r * far, y: target.y + h + up, z: target.z + Math.cos(a) * r * far }; if (sight(eye)) return { a, up, r: r * far }; }
+	return { a: prefer, up: 7, r: r * 1.4 };
 }
 
 // Somewhere to stand. path: where the car was, in order, each { x, y, z }. focus: where it happened. clear(eye, point): can you see it from there.

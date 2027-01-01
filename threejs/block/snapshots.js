@@ -19,9 +19,9 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 	const fixtures = store?.replayParts ?? [];
 	const F = people.figures;
 	const base = nodes.length*9 + seats.length*4;
-	const actorWidth = 53;
+	const actorWidth = 54;
 	const width = dynamic.reduce((n,m)=>n+1+m.instanceMatrix.array.length+m.instanceMatrix.count*3,0) + base + actors.length*actorWidth + fleet.list.length*16 +
-		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3 + (units?1:0);
+		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3 + cars.length*2 + (units?1:0);
 	const make = ()=>({ data:new Float32Array(width),time:0 });
 	function write(frame) {
 		const a=frame.data;
@@ -41,7 +41,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 			if (p.out) {
 				a.set(p.f.p,k+1);
 				a[k+46]=p.look; a[k+47]=p.nod; a[k+48]=p.toes[0]; a[k+49]=p.toes[1];
-				a[k+50]=F.data[p.f.at+3]; a[k+51]=p.f.yell??0; a[k+52]=p.yaw;
+				a[k+50]=F.data[p.f.at+3]; a[k+51]=p.f.yell??0; a[k+52]=p.yaw; a[k+53]=Math.floor(F.data[p.f.at+15]);
 			}
 			k+=actorWidth;
 		}
@@ -59,6 +59,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 		if(units) a[k++]=units.beam.scale.y;
 		for (const m of fixtures) a[k++]=+m.visible;
 		a[k++]=marks.n; a[k++]=streaks.n; a[k++]=clock.now;
+		for (const c of cars) { const g=c.body80.userData.gore; a[k++]=g?.x??0; a[k++]=g?.y??0; }
 	}
 	const q=new THREE.Quaternion(), v=new THREE.Vector3(), seat={}, joints=new Float64Array(45);
 	function show(frame,next,t) {
@@ -86,7 +87,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 				const mix=b[k]?t:0;
 				for (let j=0;j<45;j++) joints[j]=a[k+1+j]+(b[k+1+j]-a[k+1+j])*mix;
 				const f=p.f;
-				F.data[f.at+3]=a[k+50];
+				F.data[f.at+3]=a[k+50]; F.data[f.at+15]=F.data[f.at+15]%1+a[k+53];   // blood only once there is some
 				F.show({at:f.at,g:f.g,made:f.made,row:f.row,p:joints,yell:a[k+51]+(b[k+51]-a[k+51])*mix},
 					{size:p.size,headYaw:a[k+46]+(b[k+46]-a[k+46])*mix,headNod:a[k+47]+(b[k+47]-a[k+47])*mix,toeL:a[k+48],toeR:a[k+49]});
 			}
@@ -114,7 +115,8 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 		marks.geo.setDrawRange(0,Math.min(a[k++],marks.capacity)*6);
 		streaks.rewind(a[k++]);
 		// Explosions only need telling what time it is
-		clock.now=a[k]+(b[k]-a[k])*t;
+		clock.now=a[k]+(b[k]-a[k])*t; k++;
+		for (const c of cars) { c.body80.userData.gore?.set(a[k],a[k+1]); k+=2; }
 	}
 	function subject(frame,index,out,head=false) {
 		if (index<0) return false;
@@ -127,5 +129,5 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 	const place=(frame,node,out)=>out.fromArray(frame.data,nodes.indexOf(node)*9);
 	// Where the traffic was
 	const traffic=frame=>fleet.list.map((c,i)=>{ const k=base+actors.length*actorWidth+i*16; return {x:frame.data[k+12],z:frame.data[k+14]}; });
-	return {make,write,place,traffic,show,subject,actors,yaw:(a,index)=>a.data[base+index*actorWidth+52]};
+	return {width,make,write,place,traffic,show,subject,actors,yaw:(a,index)=>a.data[base+index*actorWidth+52]};
 }

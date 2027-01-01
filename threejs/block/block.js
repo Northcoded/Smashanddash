@@ -1028,7 +1028,7 @@ const gadgets = (() => {
 		// What to write on the screen: [name, key, how many are left]
 		list: () => ['nitro', 'oil'].filter((id) => mods.has(id)).map((id) => [id, mods.left[id]]) };
 })();
-let geared = '', hushed = false, chained = '';
+let geared = '', hushed = false, filmed = false, chained = '';
 const recent = [], before = [];
 let impactTime = 0, cool = 0, flung = 0, wedged = 0, smokeT = 0;
 // What sliding tyres leave behind: rubber on the road and smoke in the air, or a sheet of water when it's wet
@@ -1204,9 +1204,9 @@ function job(dt, p) {
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
 			const site = heist && nextJob(state.drops), told = heist && telly.before(site, state.drops), sum = `JOB ${(state.drops - 1) % 4 + 1} DONE  +$${Math.round(state.bag)}${state.drops%4===0?'  •  SPREE COMPLETE':''}  •  HEAT ${heatFor(state.drops)}${left.length ? `\n${left.join(' AND ')} HAD TO GET THE BUS` : ''}`;
 			// Only stop the show for something worth seeing
-			const good = Math.max(replays.reel.pending?.score ?? 0, replays.reel.best?.score ?? 0) >= 14, ready = good || state.drops % 4 === 0 ? replays.drop : (fn) => fn(), three = heist ? mods.offer() : [];
+			const ready = replays.drop, three = heist ? mods.offer() : [];
 			ready(()=>{ const on = () => { cutTo(heist ? told.title : `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? told.line : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); blast.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); mods.refill(); gadgets.clear(); rested(); }); if (heist) { $('damageReport').textContent = sum; fade.hold = 1.6; } };
-				if (three.length) { clearCops(); mend(classic); locker.open(three, `JOB ${(state.drops - 1) % 4 + 1} PAID $${Math.round(state.bag)}. SPEND IT BEFORE ANYONE ASKS`, on); } else on(); }, `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`);
+				if (three.length) { clearCops(); mend(classic); locker.open(three, `JOB ${(state.drops - 1) % 4 + 1} PAID $${Math.round(state.bag)}. SPEND IT BEFORE ANYONE ASKS`, on); } else on(); }, heist ? `GOT AWAY WITH $${Math.round(state.bag).toLocaleString('en-US')}` : `DROP ${state.drops} MADE`);
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -1651,10 +1651,10 @@ function frame(real, elapsed = real) {
 		if (!telly.active) { camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix(); }
 		return;
 	}
-	const watching=replays.active;
+	const watching=replays.active; if (!watching) filmed = false;
 	replays.pads(pads,!fade);
 	if (watching || replays.active) {
-		stopAudio(); telly.quiet();
+		if (!filmed) { filmed = true; stopAudio(); } telly.quiet();
 		for (const pad of pads) if (pad) controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed));
 		// An upright screen steps back to show the street, but not from a replay
 		camera.zoom = Math.max(.76, zoomFor(camera.aspect));
@@ -1724,10 +1724,11 @@ const poles = [...trunks,...lampPosts];
 const replays = replay({
 	clock:blast,units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[]),...streaks.tapes],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
 	// Can you see it from there? Counts the things a person could hide behind, not just the buildings
-	sight:(a,b,cars=[])=>!blocked(a,b,a.y,b.y,.15) && !obstructed(knobs,a,b,a.y,b.y,.1) && !poles.some(t=>between(t.pos ?? t,a,b)<.6) && (a.y>3.6 || !cars.some(c=>between(c,a,b)<1.9)),
+	sight:(a,b,cars=[])=>!blocked(a,b,a.y,b.y,.15) && !obstructed(knobs,a,b,a.y,b.y,.1) && !poles.some(t=>between(t.pos ?? t,a,b)<.6) && !(Math.max(a.y,b.y)>4.4 && trunks.some(t=>between(t,a,b)<1.7)) && (a.y>3.6 || !cars.some(c=>between(c,a,b)<1.9)),
 	camera,controls,events,blocked,say,heat:yes=>telly.heat(yes),
 	hidden:filmless,
-	render:film
+	render:film,
+	names:NAMES, place:()=>heist ? `${telly.clock()}  ${heist.site.name}` : ''
 });
 const telly = makeShow({ camera, renderer, scene, people, car, cops, units, look, copLight, traffic: () => fleetList, moved: showFleet, hidden: filmless, film, state, names: NAMES, job: () => heist?.site ?? jobs[0], drops: () => state.drops, phone });
 telly.on(events);
