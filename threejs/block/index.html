@@ -81,6 +81,17 @@
 		#pause small { color:#ff8fb8 } #pause button,#pause summary { background:#2a1b52 } #pause button:hover,#pause summary:hover { background:#3b2870 } #pause #resume { background:linear-gradient(90deg,#ff4f8c,#ffb257); color:#1b1038 }
 		#pause { max-height:86vh; overflow:auto } @media (max-height:480px) { #pause h1 { font-size:26px; margin:2px 0 10px } #pause { padding:14px 20px } #pause button,#pause summary { padding:10px 14px; margin:4px 0; font-size:15px } }
 		@media (prefers-reduced-motion:reduce) { #hud > #goal.bad { animation:none } #hud > #cash { transition:none } }
+		/* One voice on screen: the show's own lettering. White for what it is, yellow for the detail, red only when it's trouble */
+		#hud > #goal,#hud > #way,#hud > #cash,#hud > #bag,#hud > #spree,#hud > #crew,#hud > #toast,#hud > #gadgets,#hud > #gadgets span { font-family:'Arial Narrow','Liberation Sans Narrow','Helvetica Neue',Arial,sans-serif; font-style:normal; letter-spacing:0; transform:none; border-image:none; box-shadow:none; text-shadow:0 1px 0 #000,0 0 8px #000b }
+		#hud > #goal { background:none; border:0; font-weight:900; font-size:clamp(17px,2vw,32px); padding:4px 10px } #hud > #goal.bad { background:#c3141c; padding:4px 16px; text-shadow:none }
+		#hud > #way { background:none; font-weight:900; font-size:clamp(16px,1.5vw,24px); top:clamp(46px,4.2vw,62px) }
+		#hud > #cash { color:#fff; font-weight:900; font-size:clamp(25px,2.7vw,42px) } #hud > #bag { color:#ffe08a; font-weight:700; font-size:clamp(14px,1.4vw,22px) }
+		#hud > #spree { background:none; color:#ffe08a; font-weight:700; font-size:clamp(12px,1.15vw,18px); padding:0 }
+		#hud > #crew { background:none; color:#fff; font-weight:700; font-size:clamp(12px,1.1vw,17px); padding:0 }
+		#hud > #toast,#hud > #toast.bad { color:#fff; font-weight:900; font-size:clamp(22px,3.4vw,52px); text-shadow:0 2px 0 #000,0 0 14px #000c }
+		#gadgets span,#gadgets span:last-child:not(:first-child),#gadgets span.oil { background:#000000a8; border:0; border-radius:0; font-weight:700; font-size:16px }
+		#pauseOpen { background:#0009; transform:none; border-radius:0 }
+		#pause { background:#0b0d12; border-top:0; border-image:none; border-left:7px solid #ff2a2a } #pause h1 { font:900 44px/1 'Arial Narrow','Liberation Sans Narrow',Arial,sans-serif; letter-spacing:0; text-shadow:none } #pause small { color:#ffe08a } #pause button,#pause summary { background:#1b1f28; border-radius:0 } #pause button:hover,#pause summary:hover { background:#2b313e } #pause #resume { background:#fff; color:#0b0d12 }
 		#damageReport:not(:empty) { border-top:1px solid #ffffff40; margin:22px auto; padding:16px; font:700 clamp(12px,1.7vw,18px) monospace; white-space:pre-wrap }
 	</style>
 	<script type="importmap">

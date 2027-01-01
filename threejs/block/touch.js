@@ -11,22 +11,22 @@ export function stick(x, y, walking) {
 const CSS = `
 canvas{touch-action:none}#pause{touch-action:pan-y;overscroll-behavior:contain}
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
-#touch{position:fixed;inset:0;z-index:1;touch-action:none;--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--b:max(16px,env(safe-area-inset-bottom));font:italic 900 15px/1 'Arial Black',Impact,sans-serif;color:#fff}
+#touch{position:fixed;inset:0;z-index:1;touch-action:none;--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--b:max(16px,env(safe-area-inset-bottom));font:900 16px/1 'Arial Narrow','Liberation Sans Narrow','Helvetica Neue',Arial,sans-serif;color:#fff}
 .watching #touch,#touch.off{display:none}
 #touch>*{position:absolute}
-#touch .base{width:124px;height:124px;border-radius:50%;left:calc(var(--l) + 14px);bottom:calc(var(--b) + 14px);background:#100a2680;border:2px solid #ffffff38;box-sizing:border-box;pointer-events:none;transition:opacity .2s}
+#touch .base{width:124px;height:124px;border-radius:50%;left:calc(var(--l) + 14px);bottom:calc(var(--b) + 14px);background:#00000070;border:2px solid #ffffff38;box-sizing:border-box;pointer-events:none;transition:opacity .2s}
 #touch .base.idle{opacity:.6}
 #touch .base::before,#touch .base::after{content:'';position:absolute;top:50%;translate:0 -50%;border:8px solid transparent}
 #touch .base::before{left:4px;border-right-color:#ffffff9c}#touch .base::after{right:4px;border-left-color:#ffffff9c}
-#touch .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:linear-gradient(160deg,#ff5c97,#ffb257);box-shadow:0 4px 16px #0008}
-#touch .key{display:grid;place-items:center;text-align:center;box-sizing:border-box;border-radius:50%;background:#100a269e;border:2px solid #ffffff4d;transition:scale .08s,background .08s;pointer-events:none}
-#touch .key.on{scale:.93;background:#ff4f8ce0;border-color:#fff}
+#touch .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#ffffffd0;box-shadow:0 4px 16px #0008}
+#touch .key{display:grid;place-items:center;text-align:center;box-sizing:border-box;border-radius:50%;background:#00000080;border:2px solid #ffffff4d;transition:scale .08s,background .08s;pointer-events:none}
+#touch .key.on{scale:.93;background:#ffffff5c;border-color:#fff}
 #touch .gas{width:104px;height:104px;right:var(--r);bottom:var(--b);font-size:21px;border-color:#6dff9dcc}
 #touch .gas.on{background:#1fae63e6}
 #touch .brake{width:76px;height:76px;right:calc(var(--r) + 116px);bottom:var(--b);font-size:14px}
 #touch .slide{width:76px;height:76px;right:calc(var(--r) + 84px);bottom:calc(var(--b) + 88px);font-size:14px;border-color:#63dcffcc}
-#touch .act,#touch .send{border-radius:4px;transform:skewX(-9deg);min-width:112px;max-width:46vw;min-height:50px;padding:10px 16px;font-size:16px;right:var(--r);background:linear-gradient(90deg,#ff4f8c,#ffb257);color:#1b1038;border:0;box-shadow:0 5px 20px #0008}
-#touch .act{bottom:calc(var(--b) + 186px)}#touch .send{bottom:calc(var(--b) + 246px);background:#2a1b52f2;color:#fff}
+#touch .act,#touch .send{border-radius:4px;min-width:112px;max-width:46vw;min-height:50px;padding:10px 16px;font-size:16px;right:var(--r);background:#fff;color:#0b0d12;border:0;box-shadow:0 5px 20px #0008}
+#touch .act{bottom:calc(var(--b) + 186px)}#touch .send{bottom:calc(var(--b) + 246px);background:#0b0d12e6;color:#fff}
 #touch .nitro,#touch .oil{width:68px;height:68px;font-size:12px;line-height:1.1;white-space:pre}#touch .nitro{right:calc(var(--r) + 170px);bottom:calc(var(--b) + 92px);border-color:#4fa8ffd9}#touch .oil{right:calc(var(--r) + 204px);bottom:var(--b);border-color:#ffc23cd9}#touch .empty{opacity:.35}#touch.foot .nitro,#touch.foot .oil{display:none}
 #touch.foot .gas,#touch.foot .brake,#touch.foot .slide{display:none}
 #touch.foot .act{width:104px;height:104px;min-width:0;padding:6px;border-radius:50%;transform:none;bottom:var(--b);font-size:17px}#touch.foot .send{bottom:calc(var(--b) + 118px)}

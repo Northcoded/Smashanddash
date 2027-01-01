@@ -321,16 +321,18 @@ export class Figures {
 			m.userData.suit = suit;
 			m.onBeforeCompile = (s) => {
 				Object.assign(s.uniforms, shared, FACES, { uBody }, suit);
-				s.vertexShader = (made ? headMade : head) + (look && made ? 'varying vec3 vTone,vLocks;varying float vHairy,vSkinny;\n' : '') + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
+				s.vertexShader = (made ? headMade : head) + (look && made ? 'varying vec3 vTone,vLocks,vTop,vLegs;varying float vHairy,vSkinny;\n' : '') + (look ? 'varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;\n' : '') + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(skinned(objectNormal,0.));')
 					.replace('#include <begin_vertex>', `vec3 transformed=skinned(fleshed(position,normal),1.);${look ? `
 						float S=part.x;int k=int(S+.5);vC=k<6?bodyAt(k).rgb:k==6?vec3(.80):k==7?vec3(.018):k==10?vec3(.75,.52,.14):vec3(.018,.028,.062);
 						float seed=fract(bodyAt(3).w);vBl=floor(bodyAt(3).w)/8.;if(k==8)vC=part.x>7.5&&int(part.y+.5)>=${HAS.cap}&&int(part.y+.5)!=${HAS.tie}?bodyAt(5).rgb:int(part.y+.5)==${HAS.tie}?(seed<.35?vec3(.35,.03,.03):seed<.6?vec3(.03,.06,.20):seed<.8?vec3(.42,.28,.05):vec3(.04)):mix(bodyAt(2).rgb*vec3(.72,.42,.40),vec3(.012,.001,.002),bodyAt(4).w);if(k==9)vC=seed<.3?vec3(.02,.021,.026):seed<.5?vec3(.33,.03,.02):seed<.7?vec3(.03,.08,.19):seed<.85?vec3(.45,.33,.09):vec3(.07,.18,.10);
-						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);if(k==12){vC=bodyAt(2).rgb;vInfo=vec3(S,bodyAt(5).w,bodyAt(4).w);}` : ''}${look && made ? `vTone=bodyAt(2).rgb;vLocks=bodyAt(3).rgb;vHairy=int(part.y+.5)==${UNLESS_BALD}?1.:0.;vSkinny=dot(step(abs(bon-2.),vec4(.5))*2.+step(abs(bon-5.5),vec4(.6)),wgt);` : ''}`);
-				if (look) s.fragmentShader = `${made ? 'varying vec3 vTone,vLocks;varying float vHairy,vSkinny;uniform vec3 uTone,uLocks;uniform vec2 uVary;' : ''}varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;uniform float uTime,uNight,uHeat;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `${made ? `if(vInfo.x<12.5)diffuseColor.rgb=vC;else if(uVary.y>.5){
+						vP=position;vW=transformed;vInfo=vec3(S,bodyAt(2).w,seed);if(k==12){vC=bodyAt(2).rgb;vInfo=vec3(S,bodyAt(5).w,bodyAt(4).w);}` : ''}${look && made ? `vTone=bodyAt(2).rgb;vLocks=bodyAt(3).rgb;vTop=bodyAt(0).rgb;vLegs=bodyAt(1).rgb;vHairy=int(part.y+.5)==${UNLESS_BALD}?1.:0.;vSkinny=dot(step(abs(bon-2.),vec4(.5))*2.+step(abs(bon-5.5),vec4(.6)),wgt);` : ''}`);
+				if (look) s.fragmentShader = `${made ? 'varying vec3 vTone,vLocks,vTop,vLegs;varying float vHairy,vSkinny;uniform vec3 uTone,uLocks;uniform vec2 uVary;' : ''}varying vec3 vC,vP,vW;varying vec3 vInfo;varying float vBl;uniform float uTime,uNight,uHeat;${NOISE}${TOGETHER}${FACE_GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `${made ? `if(vInfo.x<12.5)diffuseColor.rgb=vC;else if(uVary.y>.5){
 						// One model, many people: everyone has their own skin and hair, and nobody on the street bought the same suit
 						vec3 t=diffuseColor.rgb;float l=dot(t,vec3(.30,.59,.11)),like=smoothstep(.955,.985,dot(normalize(t+1e-4),normalize(uTone)))*smoothstep(.02,.07,l)*(vSkinny>.35?1.:smoothstep(.985,.996,dot(normalize(t+1e-4),normalize(uTone))));
-						if(vHairy>.5)t*=mix(vec3(1.),clamp(vLocks/uLocks,vec3(.25),vec3(2.5)),uVary.x);else{
-							if(uVary.x>.5&&vSkinny<1.5){float a=vInfo.z*6.2832,c=cos(a),q=sin(a);vec3 k=vec3(.57735),turned=t*c+cross(k,t)*q+k*dot(k,t)*(1.-c);turned=mix(vec3(dot(turned,vec3(.33))),turned,.35+.5*fract(vInfo.z*7.3))*(.45+.75*fract(vInfo.z*13.7));t=mix(max(turned,0.),t,like);}
+						if(vHairy>.5){vec3 k=vLocks/max(uLocks,vec3(.02));float g=dot(k,vec3(.3,.59,.11));t*=mix(vec3(1.),clamp(mix(vec3(g),k,.3),vec3(.25),vec3(1.9)),uVary.x);}else{
+							// Jacket and trousers each get a real cloth colour. Hair, shoes, skin and a white shirt stay as painted
+							if(uVary.x>.5&&vSkinny<1.5){float hi=max(t.r,max(t.g,t.b)),lo=min(t.r,min(t.g,t.b)),shirt=smoothstep(.50,.72,l)*(1.-smoothstep(.10,.28,hi-lo)),cloth=smoothstep(.10,.15,vP.y)*(1.-smoothstep(1.44,1.50,vP.y))*(1.-like)*(1.-shirt);
+								vec3 dye=mix(vLegs,vTop,smoothstep(.92,.97,vP.y));dye=mix(vec3(dot(dye,vec3(.3,.59,.11))),dye,.8);t=mix(t,dye*clamp(.30+l*2.6,.3,1.7),cloth*.9);}
 							t*=mix(vec3(1.),clamp(vTone/uTone,vec3(.30),vec3(1.5)),like);}
 						diffuseColor.rgb=t;}` : 'diffuseColor.rgb*=vC;'}float isFace=0.;
 					if(vInfo.x>11.5&&vInfo.x<12.5){vec4 f=faceAt(vP.xy,vInfo.y,vInfo.z);if(f.a<=0.)discard;diffuseColor.rgb=mix(vC,f.rgb,f.a);isFace=1.;}

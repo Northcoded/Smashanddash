@@ -60,6 +60,7 @@ export function bakeContact({ boxes, trunks, paths, drives, roads }) {
 }
 
 // lights: [{ x, z, r, color, power, on }]. Call paint() again after switching any off.
+const WARM = new THREE.Color(0xffc07a);
 export function bakeGlow(lights) {
 	const [c, g] = canvas(), t = texture(c, THREE.SRGBColorSpace);
 	shared.uGlow.value = t;
@@ -69,7 +70,7 @@ export function bakeGlow(lights) {
 		g.globalCompositeOperation = 'lighter';
 		for (const l of lights) {
 			if (l.on === false) continue;
-			const G = g.createRadialGradient(px(l.x), px(l.z), 0, px(l.x), px(l.z), l.r * K), col = new THREE.Color(l.color);
+			const G = g.createRadialGradient(px(l.x), px(l.z), 0, px(l.x), px(l.z), l.r * K), col = new THREE.Color(l.color).lerp(WARM, .42);   // light on concrete is never as strong a colour as the tube it came from
 			for (const u of [0, 0.15, 0.35, 0.6, 0.8, 1]) G.addColorStop(u, `rgba(${[col.r, col.g, col.b].map((v) => Math.round(Math.sqrt(v) * 255)).join()},${((1 - u) ** 1.6 * l.power).toFixed(3)})`);
 			g.fillStyle = G;
 			g.fillRect(px(l.x - l.r), px(l.z - l.r), l.r * 2 * K, l.r * 2 * K);

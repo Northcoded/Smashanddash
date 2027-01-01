@@ -45,7 +45,7 @@ export function makePick({ camera, car, cops, parts, mods, film, hidden, traffic
 		const a = S.a[0] + Math.sin(S.t * .35) * .10, R = S.a[2] * (tall ? 1.9 : 1.12); camera.position.set(S.x + Math.sin(a) * R, S.a[1] + .35, S.z + Math.cos(a) * R); camera.up.set(0, 1, 0);
 		// The car sits above the cards
 		camera.fov = tall ? 46 : 40; const off = (u.view[3] ?? 0) * (tall ? .6 : .5); camera.lookAt(S.x - Math.sin(yaw0) * off, tall ? -.95 : .22, S.z - Math.cos(yaw0) * off); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-		const l = copLight[1]; l.color.setHex(0xfff0d8); l.position.copy(camera.position).lerp(to.set(S.x, 1, S.z), .25); l.position.y += 1.6; l.intensity = 74; l.distance = 16; copLight[0].intensity = 0;
+		const l = copLight[1]; l.color.setHex(0xfff0d8); l.position.copy(camera.position).lerp(to.set(S.x, 1, S.z), .25); l.position.y += 1.6; l.intensity = 40; l.distance = 16; copLight[0].intensity = 0;
 		// It drops a little on its springs when the thing goes on
 		car.group.position.y = .3 - (S.got ? Math.exp(-S.got * 7) * Math.sin(S.got * 24) * .07 : 0);
 		film(to.set(S.x, 1, S.z), dt);

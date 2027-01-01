@@ -32,9 +32,10 @@ export function wetRoad(look, rain, grain) {
 				float lean=dot(b,ahead);vec2 off=vec2(dot(b,right)*.010,lean*.055);
 				vec3 film=texture2D(smear,q+off).rgb;
 				float glint=mix(1.,.30+2.6*smoothstep(-.1,.8,lean+.15),smoothstep(75.,18.,far));
-				film=mix(vec3(dot(film,vec3(.3,.59,.11))),film,mix(1.,.55,smoothstep(40.,90.,far)));
+				film=mix(vec3(dot(film,vec3(.3,.59,.11)))*vec3(1.06,1.,.92),film,mix(.55,.35,smoothstep(40.,90.,far)));
 				film*=glint*(.36+.85*graze)*mix(.70,1.25,w.y);
 				// The glow of shopfronts and lamps, caught on the same wet stones
+				film*=mix(.12,1.,smoothstep(78.,34.,far));   // a skyline smeared across half a mile of road is just black and grey spokes
 				vec3 near=spill(vec3(g.x,0.,g.y));film+=near*glint*glint*(.055+.10*w.y);
 				// Standing water: flat, so it mirrors properly, shivering where the rain lands
 				vec3 pool=vec3(0.);
@@ -42,7 +43,7 @@ export function wetRoad(look, rain, grain) {
 					vec2 p=q+r.xy*.006+s*vec2(.0025,.006)*(.4+rain);
 					pool=min(textureLod(clear,p,1.1).rgb,vec3(1.6))*.45+min(textureLod(clear,p+vec2(0.,.010),2.3).rgb,vec3(2.))*.30+texture2D(smear,p).rgb*.35;pool=pool*(.52+.62*graze)+film*.45+near*.05;
 					pool+=pool*r.z*1.1+texture2D(smear,q).rgb*r.z*.25;}
-				vec3 c=mix(film,pool,w.x);
+				pool=mix(vec3(dot(pool,vec3(.3,.59,.11))),pool,.72);vec3 c=mix(film,pool,w.x);
 				// Shopfronts at their brightest shouldn't outshine the shop
 				c/=1.+.42*max(0.,max(c.r,max(c.g,c.b))-.25);
 				// Down at street level a headlight's reflection would fill the picture. Bright stays bright, but not blinding
