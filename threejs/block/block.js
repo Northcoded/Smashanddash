@@ -190,7 +190,7 @@ for (const s of [-1, 1]) {
 		building(...(s > 0 ? [IN - 15, IN] : [-IN, -IN + 15]), ...Z(OZ + 16.2, OZ + 32), 2, style(), { street: s > 0 ? 'e' : 'w', noEscape: 1 });
 	}
 }
-if (TOWN === 'sunset') for (const s of [-1, 1]) for (let z = -39; z <= 39; z += 13) { for (const [x, q] of [[s * (AX + H + 1.1), z], [s * (AX - H - 1.1), z + 6.5]]) { palm(x, q); fixed(x, 1.5, q, .34, 3, .34); } }
+if (TOWN === 'sunset') for (const s of [-1, 1]) for (let z = -39; z <= 39; z += 13) { for (const [x, q] of [[s * (AX + H + 1.1), z], [s * (AX - H - 1.1), z + 6.5]]) { if (!onWalk(x, q)) continue; palm(x, q); fixed(x, 1.5, q, .34, 3, .34); } }
 const near = K.boxes.slice();
 for (const s of [-1, 1]) for (const t of [-1, 1]) {
 	const put4 = (x0, x1, z0, z1, f, side) => building(...(s > 0 ? [x0, x1] : [-x1, -x0]), ...(t > 0 ? [z0, z1] : [-z1, -z0]), f, style(), { street: side, plain: true });
@@ -1429,6 +1429,7 @@ function launch(who) {
 	launched = 2.4; slow = Math.max(slow, 1.15); flair = 0; chase.glance = { t: 0, time: 1.45, much: 1, close: .6, real: true, at: () => at.set(q[24], q[25], q[26]) };
 }
 events.addEventListener('crew.ejected', ({ detail: e }) => launch(people.crew[e.crewId]));
+events.addEventListener('person.burst', ({ detail: e }) => { launched = 0; launch(e.who); say(pickOne(['THAT’S A LOT OF BLOOD', 'HE HAD A LOT IN HIM', 'SOMEBODY GET A MOP', 'IT’S JUST A SCRATCH', 'IS IT SUPPOSED TO DO THAT?'])); });
 events.addEventListener('police.ejected', ({ detail: e }) => launch(people.police[e.officerId]));
 function marvel(who, force) { if (force < 9 || flair > 0) return; flair = 5; slow = Math.max(slow, .75); }
 let felled = 0, felledAt = 0;
@@ -1459,7 +1460,7 @@ function gossip(what, who, c, force) {
 	if (what === 'ride') { chase.shake(.3); say(who.mascot ? 'HOT DOG ON THE ROOF' : pickOne(['YOU HAVE A PASSENGER', 'HE IS NOT LETTING GO', 'ROOM FOR ONE MORE'])); }
 	if (what === 'off') { flair = 0; marvel(who, 12); }
 	if (what === 'bowled' && c?.you) combo();
-	if (what === 'aboard') { heist?.aboard(who); car.body80.userData.seat(who.seat, true); if (!heist?.robbing) say(`${NAMES[who.seat]}'S BACK IN`); }
+	if (what === 'aboard') { who.f.lost = 0; heist?.aboard(who); car.body80.userData.seat(who.seat, true); if (!heist?.robbing) say(`${NAMES[who.seat]}'S BACK IN`); }
 	if (what === 'hit' && c.you) {
 		chase.shake(.25); combo(); marvel(who, force);
 		if (who.kind === 'cop') say('SORRY, OFFICER'); else if (who.kind !== 'crew') { state.cash = Math.max(0, state.cash - 25); if (felled < 3) say(`${who.mascot ? 'ONE HOT DOG, TO GO' : SORRY[Math.floor(Math.random() * SORRY.length)]}  -$25`, true); }

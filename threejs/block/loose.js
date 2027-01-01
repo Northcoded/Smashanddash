@@ -16,6 +16,7 @@ const KINDS = {
 	dentures: [() => mergeGeometries([[0x000000, 0], [1, 1]].flatMap(([, up]) => [paint(new THREE.TorusGeometry(.062, .02, 6, 14, Math.PI).rotateX(-Math.PI / 2).scale(1, 1, 1.15).translate(0, up ? .062 : .018, -.02), 0xd1626a), ...Array.from({ length: 9 }, (_, i) => { const a = (i + .5) / 9 * Math.PI; return paint(new THREE.BoxGeometry(.018, .022, .014).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * .062, up ? .046 : .034, -Math.sin(a) * .071 - .02), 0xf7f2e2); })])), 6, .0, .5, 0],
 	eye: [() => mergeGeometries([paint(new THREE.SphereGeometry(.05, 14, 10), 0xf3efe6), paint(new THREE.SphereGeometry(.0505, 12, 6, 0, 7, 0, .62), 0x3f86b8), paint(new THREE.SphereGeometry(.0512, 10, 5, 0, 7, 0, .30), 0x08080a)]), 8, .05, .78, 0],
 	wig: [() => mergeGeometries([new THREE.SphereGeometry(.125, 14, 8, 0, 7, 0, 1.75).scale(.95, .85, 1.12), new THREE.SphereGeometry(.07, 8, 6).scale(1.3, .6, 1).translate(0, .06, .10)]), 8, .03, .12, .55],
+	arm: [() => mergeGeometries([paint(new THREE.CylinderGeometry(.034, .047, .27, 9), 0xffffff), paint(new THREE.SphereGeometry(.05, 9, 7).scale(.75, 1.05, 1), 0xffffff).translate(0, .17, 0), ...[-.032, -.011, .011, .032].map((z, i) => paint(new THREE.CapsuleGeometry(.0105, .06, 2, 5), 0xffffff).translate(0, .235 - Math.abs(i - 1.5) * .008, z)), paint(new THREE.CapsuleGeometry(.012, .045, 2, 5), 0xffffff).rotateX(.9).translate(0, .175, .06), paint(new THREE.CylinderGeometry(.0475, .044, .03, 9), 0x7a0a0a).translate(0, -.145, 0), paint(new THREE.CylinderGeometry(.014, .014, .05, 6), 0xf1e6d0).translate(0, -.17, 0)]), 6, .05, .4, 0],
 	sheet: [() => new THREE.PlaneGeometry(.27, .13, 2, 1).rotateX(-Math.PI / 2), 90, .012, 0, 1],
 };
 export class Loose {
@@ -31,7 +32,7 @@ export class Loose {
 	drop(kind, p, v, color, life = 14, size = 1) {
 		const l = this.lots[kind], o = l.items[l.next++ % l.items.length], r = () => Math.random() - .5;
 		o.p.copy(p); o.v.copy(v); o.c.set(color); o.life = life; o.t = Math.random() * 9; o.size = size;
-		o.r.set(r() * 2, r() * 6, r() * 2); o.w.set(r() * 14, r() * 9, r() * 14);
+		o.r.set(r() * 2, r() * 6, r() * 2); o.w.set(r() * 14, r() * 9, r() * 14); return o;
 	}
 	// Notes and papers bursting out
 	flutter(p, v, n, colors) { for (let i = 0; i < n; i++) this.drop('sheet', p, new THREE.Vector3(v.x * (.3 + Math.random() * .5) + (Math.random() - .5) * 6, v.y * .5 + 3 + Math.random() * 4, v.z * (.3 + Math.random() * .5) + (Math.random() - .5) * 6), colors[i % colors.length], 9 + Math.random() * 6); }

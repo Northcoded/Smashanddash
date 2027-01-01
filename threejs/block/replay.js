@@ -42,6 +42,7 @@ export function replay(options) {
 	const on=(type,fn)=>events.addEventListener(type,e=>fn(e.detail));
 	on('crew.ejected',e=>event('Unexpected departure',14,e.position,people.crew[e.crewId]));
 	on('crew.ejected',e=>mark('eject',`${crewOf(e.crewId)} HAS LEFT THE VEHICLE`,17,e.position,{actor:e.crewId}));
+	on('person.burst',e=>mark('gore',['OH NO. OH NO','HE HAD A LOT IN HIM','JUST A SCRATCH'][marks.length%3],23,e.position,{actor:tape.actors.indexOf(e.who)}));
 	on('crew.slipped',e=>mark('slip',`${crewOf(e.crewId)} LOST HIS GRIP`,12,e.position,{actor:e.crewId}));
 	on('police.ejected',e=>mark('cop',['OFFICER DOWN','OFFICER UP. THEN DOWN','BADGE AND ALL'][e.officerId%3],24,e.position,{actor:4+e.officerId,car:Math.max(0,options.cars.findIndex((c,i)=>i && c.group.position.distanceToSquared(e.position)<16))}));
 	on('vehicle.crash',e=>{ if(e.impactSpeed>8) mark('crash',e.impactSpeed>15?'THAT’LL BUFF OUT':'HARD STOP',Math.min(13,e.impactSpeed*.7),e.position); });

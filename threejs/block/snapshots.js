@@ -19,7 +19,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 	const fixtures = store?.replayParts ?? [];
 	const F = people.figures;
 	const base = nodes.length*9 + seats.length*4;
-	const actorWidth = 54;
+	const actorWidth = 55;
 	const width = dynamic.reduce((n,m)=>n+1+m.instanceMatrix.array.length+m.instanceMatrix.count*3,0) + base + actors.length*actorWidth + fleet.list.length*16 +
 		meshes.reduce((n,m)=>n+m.instanceMatrix.array.length,0) + fixtures.length + 3 + cars.length*2 + (units?1:0);
 	const make = ()=>({ data:new Float32Array(width),time:0 });
@@ -41,7 +41,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 			if (p.out) {
 				a.set(p.f.p,k+1);
 				a[k+46]=p.look; a[k+47]=p.nod; a[k+48]=p.toes[0]; a[k+49]=p.toes[1];
-				a[k+50]=F.data[p.f.at+3]; a[k+51]=p.f.yell??0; a[k+52]=p.yaw; a[k+53]=Math.floor(F.data[p.f.at+15]);
+				a[k+50]=F.data[p.f.at+3]; a[k+51]=p.f.yell??0; a[k+52]=p.yaw; a[k+53]=Math.floor(F.data[p.f.at+15]); a[k+54]=p.f.lost??0;
 			}
 			k+=actorWidth;
 		}
@@ -88,7 +88,7 @@ export function snapshots({extra=[],units,clock={now:0},dynamic,people,cars,prop
 				for (let j=0;j<45;j++) joints[j]=a[k+1+j]+(b[k+1+j]-a[k+1+j])*mix;
 				const f=p.f;
 				F.data[f.at+3]=a[k+50]; F.data[f.at+15]=F.data[f.at+15]%1+a[k+53];   // blood only once there is some
-				F.show({at:f.at,g:f.g,made:f.made,row:f.row,p:joints,yell:a[k+51]+(b[k+51]-a[k+51])*mix},
+				F.show({at:f.at,g:f.g,made:f.made,row:f.row,p:joints,lost:a[k+54],yell:a[k+51]+(b[k+51]-a[k+51])*mix},
 					{size:p.size,headYaw:a[k+46]+(b[k+46]-a[k+46])*mix,headNod:a[k+47]+(b[k+47]-a[k+47])*mix,toeL:a[k+48],toeR:a[k+49]});
 			}
 			k+=actorWidth;

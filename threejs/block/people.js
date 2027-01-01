@@ -138,7 +138,8 @@ class Person {
 		// A trip is a trip. Whatever threw them says how hard, by leaving it in hurt
 		const force = this.hurt ?? Math.min(3.6, l*.55); this.hurt = undefined; this.smear = null;
 		const bad = this.cast.street.streaks?.hurt(this, v, force);
-		if (bad?.bit) this.cast.lose(this, v);
+		if (bad?.bit) { this.cast.lose(this, v); this.cast.lose(this, v); if (bad.arm) this.cast.disarm(this, v); }
+		if (bad?.burst) { this.cast.soak(this); emit('person.burst', { who: this, position: point(this.pos) }); }
 		this.mode = 'limp'; this.act = null; this.rest = 0; this.acted = 0; this.star = !!this.r && !((this.shows ?? 0) % 2) && Math.random() < .7; this.ham = this.r && !this.star && Math.random() < .4; this.falls = (this.falls ?? 0) + 1;
 	}
 	// Puts the points where the pose says
@@ -333,7 +334,7 @@ export class People {
 	// Everyone back on their feet and about their business, with their hats on
 	reset() {
 		this.cells.reset(); this.loose.clear(); for (const p of [...this.police, ...this.crew]) { p.out = false; p.mode = 'up'; p.hop = 0; p.jump = p.doll = p.mood = null; p.balance?.reset(); p.recoil = p.scared = p.nerve = 0; p.vel.set(0, 0, 0); p.want.panic = 0; }
-		for (const p of [...this.list, ...this.police, ...this.crew]) { p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; this.figures.wear(p.f); p.bleed = p.puddle = p.stained = 0; p.smear = p.hurt = undefined; this.figures.stain(p.f, 0); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
+		for (const p of [...this.list, ...this.police, ...this.crew]) { p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.gone = 0; p.f.lost = 0; this.figures.wear(p.f); p.bleed = p.puddle = p.stained = 0; p.smear = p.hurt = undefined; this.figures.stain(p.f, 0); if (p.mode !== 'up' || p.fled) { p.fled = 0; if (p.r) this._home(p); } }
 	}
 	// Something else comes off. Never the same thing twice running
 	lose(p, v) {
@@ -344,10 +345,17 @@ export class People {
 		else if (what === 'eye') L.drop('eye', at, fly(.75, 3.5), 0xffffff, 22, 1.2);
 		else { L.drop('wig', at, fly(.35, 5), f.look.hair ?? 0x3a2416, 22, p.size); f.has.delete(hair); f.has.add('bald'); this.figures.wear(f); }
 	}
+	// And an arm, from the elbow
+	disarm(p, v) {
+		const f = p.f, side = Math.random() < .5 ? 0 : 1, i = (4 + side) * 3, at = new THREE.Vector3(f.p[i], f.p[i + 1], f.p[i + 2]); f.lost = side + 1;
+		const o = this.loose.drop('arm', at, new THREE.Vector3(v.x * .5 + rnd() * 5, 6 + Math.random() * 2, v.z * .5 + rnd() * 5), f.made?.skin ?? f.look.skin ?? 0xc98d68, 24, p.size); this.street.streaks?.stump(p, side, o.p);
+	}
+	// Nobody nearby stays clean
+	soak(p) { for (const q of [...this.list, ...this.crew, ...this.police]) { if (q === p || q.out === false || q.mode !== 'up') continue; const d = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z); if (d < 4.5) { q.stained = Math.min(1, (q.stained ?? 0) + .75 - d * .12); this.figures.stain(q.f, q.stained); } } }
 	// Someone leaves a car the quick way. at: their seat. v: how the car was moving
 	throwOut(p, at, v, yaw, style) {
 		p.out = true; p.mode = 'up'; p.mood = null; p.stay = .5; p.falls = 0; for (const k in p.w) p.w[k] = p.want[k] = 0;
-		p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); this.figures.wear(p.f);
+		p.lastSlam=undefined; p.incident = p.hanging = null; p.f.has = new Set(p.f.look.has); p.f.lost = 0; this.figures.wear(p.f);
 		p.pos.copy(at).setY(at.y - .4); p.yaw = yaw; p.stand(); p.hurt = Math.max(9, Math.hypot(v.x, v.z)); p.flop(v, 5 + Math.random() * 4, style ?? p.balance?.role.flight ?? pick(['windmill', 'run', 'seat', 'starfish'])); p.vel.set(0, 0, 0);
 		return p;
 	}

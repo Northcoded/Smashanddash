@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bead, plan, pressure, severity } from './wounds.js';
+import { bead, burst, clean, Luck, plan, pressure, severity } from './wounds.js';
 
 test('a trip is a few drops, being run over is a mess',()=>{
 	const trip=plan(2,0,0), knock=plan(6,0,0), smash=plan(15,0,0);
@@ -29,4 +29,10 @@ test('the pressure pulses, fades and stops',()=>{
 test('drops are mostly mist',()=>{
 	const all=[...Array(1000)].map((_,i)=>bead(i/1000)).sort((a,b)=>a-b);
 	assert.ok(all[500]<.01 && all[999]>.02 && all[999]<.04);
+});
+test('most people bounce, then one goes off like a main, and never two running',()=>{
+	const l=new Luck(); let n=0, last=false, dry=0, most=0, seed=7; const r=()=>(seed=seed*16807%2147483647)/2147483647;
+	for(let i=0;i<2000;i++) { const b=l.roll(10,r()); assert.ok(!(b && last)); last=b; if(b) { n++; dry=0; } else most=Math.max(most,++dry); }
+	assert.ok(n/2000>.2 && n/2000<.34,`${n/2000}`); assert.ok(most<=11,`${most}`);
+	assert.equal(l.roll(3,0),false); assert.equal(clean(12).drops,0); const b=burst(8,0); assert.ok(b.drops>300 && b.jet>3 && b.pool>1.5 && b.arm);
 });

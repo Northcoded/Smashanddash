@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { shared, NOISE, TOGETHER } from '../materials.js';
 import { RAPIER } from '../physics.js';
 import { GROUP, interactionGroups } from '../groups.js';
-import { bead, plan, pressure } from './wounds.js';
+import { bead, burst, clean, Luck, pressure } from './wounds.js';
 
 const WIDE = 132, LONG = 165, STAMPS = 6000, PER_DRAW = 900, DROPS = 1500, WALLS = 180, CELL = .5, G = 10.5;
 const NX = Math.ceil(WIDE / CELL), NZ = Math.ceil(LONG / CELL), rnd = () => Math.random() - .5, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -26,7 +26,7 @@ const STAMP = `varying vec2 p;varying vec4 k;
 			for(int i=0;i<11;i++){float I=float(i),t=(h2(vec2(I,s))-.5)*4.4+1.571,l=.30+.62*h2(vec2(I+9.,s))*(.55+.45*sin(t)),w=.022+.030*h2(vec2(I+3.,s));vec2 d=vec2(cos(t),sin(t));float u=dot(q,d),v=abs(dot(q,vec2(-d.y,d.x)));
 				deep=max(deep,smoothstep(w*1.6*(1.-u/l*.7),0.,v)*step(0.,u)*step(u,l)*.8);deep=max(deep,blob((q-d*(l+.05))/vec2(w*2.6))*1.0);deep=max(deep,blob((q-d*(l+.17+.1*h2(vec2(I,s+4.))))/vec2(w*1.7)));}
 			film=smoothstep(.95,.2,r)*.35*step(.45,n2(q*13.+s));}
-		else if(k.x<2.5){float side=1.-p.x*p.x,b=n2(vec2(p.x*7.+s,k.w*.8+p.y*.5))*.6+n2(vec2(p.x*19.+s*3.,k.w*1.3))*.4;film=smoothstep(0.,.5,side)*smoothstep(.22,.62,b+.22*side);deep=film*smoothstep(.55,.85,b)*.55;push=film*.35;}
+		else if(k.x<2.5){float side=1.-p.x*p.x,b=n2(vec2(p.x*7.+s,k.w*.8+p.y*.5))*.6+n2(vec2(p.x*19.+s*3.,k.w*1.3))*.4;film=smoothstep(0.,.5,side-.35*n2(vec2(p.y*2.+s,p.x*2.)))*smoothstep(.22,.62,b+.22*side)*smoothstep(1.,.62,abs(p.y));deep=film*smoothstep(.55,.85,b)*.55;push=film*.35;}
 		else if(k.x<3.5){float w=n2(vec2(cos(a),sin(a))*1.6+s)*.34+n2(vec2(cos(a),sin(a))*4.+s)*.10;deep=blob(p/(.72+w));}
 		else if(k.x<4.5){float e=smoothstep(1.,.75,abs(p.x)),t=.45+.55*smoothstep(.2,.4,abs(fract(p.x*2.5)-.5)),b=n2(vec2(p.x*4.+s,k.w*6.))*.5+n2(vec2(p.x*2.,k.w*1.7))*.5;film=e*t*smoothstep(.15,.6,b+.25);deep=film*.35*smoothstep(.5,.8,b);push=e*t*.62;}
 		else if(k.x>6.5){fan=blob(p)*(.5+n2(p*3.+s));}   // What the finest drops leave: a haze, not dots
@@ -96,7 +96,7 @@ export class Blood {
 		// ---- In the air
 		const dm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, envMapIntensity: .5 });
 		dm.onBeforeCompile = (h) => { Object.assign(h.uniforms, shared); h.vertexShader = 'varying vec3 vW;\n' + h.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-			h.fragmentShader = `varying vec3 vW;uniform float uTime,uNight;${NOISE}${TOGETHER}` + h.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb=vec3(.36,.005,.007);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.36,.005,.007)*(spill(vW)*2.2+.05+uNight*.14);'); };
+			h.fragmentShader = `varying vec3 vW;uniform float uTime,uNight;${NOISE}${TOGETHER}` + h.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb=vec3(.20,.003,.004);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.20,.003,.004)*(spill(vW)*2.2+.05+uNight*.14);'); };
 		dm.customProgramCacheKey = () => 'blooddrop';
 		// A fat front end and a thin tail
 		const tear = new THREE.IcosahedronGeometry(1, 1), tp = tear.attributes.position; for (let i = 0; i < tp.count; i++) { const k = .22 + .78 * Math.min(1, (tp.getZ(i) + 1) / 1.5); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i)); }
@@ -157,12 +157,12 @@ export class Blood {
 	// ---- People
 	at(p, i) { const f = p.f.p; return V(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]); }
 	hurt(p, v, force) {
-		if (!this.on) return; const H = plan(force), from = this.at(p, NECK); if (!isFinite(from.x)) return; if (H.s <= 0 && Math.random() < .5) return;
+		if (!this.on) return; const from = this.at(p, NECK); if (!isFinite(from.x)) return; const H = (this.luck ??= new Luck()).roll(force) ? burst(force) : clean(force); if (H.clean) { p.bleed = p.puddle = 0; return H; }
 		for (let i = 0; i < H.drops; i++) { const k = .2 + Math.random() * 1.0, out = 1.2 + H.s * 5 * Math.random(), u = V(v.x * k + rnd() * out, Math.abs(v.y) * k * .55 + .6 + Math.random() * (1.6 + H.s * 4), v.z * k + rnd() * out); this.drip(from.clone().addScaledVector(u, Math.random() * .07), u, bead() * (.8 + H.s * .5)); }
 		p.bleed = Math.max(p.bleed ?? 0, H.s); p.puddle = Math.max(p.puddle ?? 0, H.pool); p.pooled = false;
-		if (H.jet && !this.jets.some((j) => j.p === p) && this.jets.length < 3) this.jets.push({ p, t: -.18, long: H.jet, owed: 0, spin: Math.random() * 6 });
-		if (H.s > .3) this.sweep(p, from, v, H.s);
-		if (H.s > .2) this.cast(p.pos, v, H.s);
+		if (H.jet && !this.jets.some((j) => j.p === p) && this.jets.length < 5) this.jets.push({ p, t: -.1, long: H.jet, owed: 0, spin: Math.random() * 6 });
+		this.sweep(p, from, v, H.s); this.sweep(p, from, { x: v.x * .8 - v.z * .7, y: v.y, z: v.z * .8 + v.x * .7 }, H.s * .7); this.sweep(p, from, { x: v.x * .8 + v.z * .7, y: v.y, z: v.z * .8 - v.x * .7 }, H.s * .7);
+		this.cast(p.pos, v, 1.15); this.stamp(KIND.burst, p.pos.x, p.pos.z, 1.5, 1.7, Math.random() * 6, 1);
 		p.stained = Math.min(1, (p.stained ?? 0) + H.stain); this.stain?.(p.f, p.stained);
 		return H;
 	}
@@ -171,6 +171,8 @@ export class Blood {
 		const a = Math.atan2(v.x, v.z), big = .45 + s * .75; this.stamp(KIND.burst, x + Math.sin(a) * big * .5, z + Math.cos(a) * big * .5, big, big * 1.45, a, .7 + s * .45);
 		for (let i = 0, n = Math.round(5 + s * 10); i < n; i++) { const b = a + rnd() * (.5 + Math.random() * .9), far = big * 1.3 + Math.random() ** 1.5 * (1.2 + s * 3.4), w = (.055 + .10 * Math.random() ** 2) * (1.3 - far / 9), l = Math.min(.42, w * (1.8 + far * 1.1)); this.stamp(KIND.drop, x + Math.sin(b) * far, z + Math.cos(b) * far, Math.max(.05, w), l, b, .85); }
 	}
+	// An arm's come off. It goes one way spraying, and the rest of him goes the other, also spraying
+	stump(p, side, spot) { this.jets.push({ p, from: 4 + side, t: 0, long: 6.5, owed: 0, spin: 1, much: .8 }, { spot, t: 0, long: 1.9, owed: 0, spin: 3, much: .45 }); }
 	// The one off the poster: a fan of speckle across the road, up whatever wall's in the way, and over anything parked in between
 	sweep(p, from, v, s) {
 		const flat = Math.hypot(v.x, v.z); if (flat < 1.5) return; const dx = v.x / flat, dz = v.z / flat, reach = 2.4 + s * 3.6, { x, z } = p.pos;
@@ -197,7 +199,7 @@ export class Blood {
 		const vx = (d.v[24] + d.v[27]) * .5, vz = (d.v[26] + d.v[29]) * .5, speed = Math.hypot(vx, vz), { x, z } = p.pos, w = p.smear;
 		if (d.thud > 3.5 && d.age > (d.nextSplat ?? 0)) { d.nextSplat = d.age + .3; const s = .45 + B * .75; this.stamp(KIND.burst, x, z, s, s * (1 + Math.min(.6, speed * .05)), Math.atan2(vx, vz), .55 + B * .5); for (let i = 0; i < 5 + B * 14; i++) this.drip(V(x, p.pos.y + .12, z), V(vx * .6 + rnd() * 5, 1.2 + Math.random() * 2.8, vz * .6 + rnd() * 5), bead()); }
 		if (!w) { p.smear = { x, z, along: Math.random() * 40 }; return; } const dx = x - w.x, dz = z - w.z, l = Math.hypot(dx, dz); if (l > 2) { p.smear = null; return; }
-		if (l > .22) { const k = Math.min(1, .35 + B * .8) * Math.min(1, speed / 3); this.stamp(KIND.smear, (x + w.x) / 2, (z + w.z) / 2, .16 + .16 * B, l * .56, Math.atan2(dx, dz), k, w.along); w.x = x; w.z = z; w.along += l; }
+		if (l > .22) { const k = Math.min(1, .35 + B * .8) * Math.min(1, speed / 3); this.stamp(KIND.smear, (x + w.x) / 2, (z + w.z) / 2, .16 + .16 * B, l * .82, Math.atan2(dx, dz), k, w.along); w.x = x; w.z = z; w.along += l; }
 		if (!p.pooled && p.puddle > 0 && d.still > .12) { p.pooled = true; const c = this.at(p, NECK).lerp(this.at(p, HEAD), .4); this.pools.push({ x: c.x, z: c.z, r: .12, to: p.puddle * (.8 + Math.random() * .4), t: 0 }); }
 	}
 	// Whoever walks through it leaves a few footprints, fainter each time
@@ -219,8 +221,8 @@ export class Blood {
 	update(dt, rain = 0) {
 		this.spray *= Math.exp(-dt * 9); if (!this.on) return;
 		for (let i = this.jets.length - 1; i >= 0; i--) {
-			const j = this.jets[i], p = j.p; j.t += dt; if (j.t > j.long || !p.out && !p.r || p.cuffed) { this.jets.splice(i, 1); continue; } if (j.t < 0) continue;
-			const k = pressure(j.t, j.long), n = this.at(p, NECK), up = this.at(p, HEAD).sub(n).normalize(); up.y = up.y * .5 + .75; up.x += Math.sin(j.t * 7 + j.spin) * .16; up.z += Math.cos(j.t * 9 + j.spin) * .16; up.normalize(); j.owed += dt * 560 * k;
+			const j = this.jets[i], p = j.p; j.t += dt; if (j.t > j.long || p && (!p.out && !p.r || p.cuffed)) { this.jets.splice(i, 1); continue; } if (j.t < 0) continue;
+			const k = pressure(j.t, j.long), n = j.spot ? j.spot.clone() : this.at(p, j.from ?? NECK), up = j.spot ? V(0, 1, 0) : j.from ? n.clone().sub(this.at(p, j.from - 2)).normalize() : this.at(p, HEAD).sub(n).normalize(); up.y = up.y * .5 + (j.from ? .45 : .75); up.x += Math.sin(j.t * 7 + j.spin) * .16; up.z += Math.cos(j.t * 9 + j.spin) * .16; up.normalize(); j.owed += dt * 560 * k * (j.much ?? 1);
 			while (j.owed >= 1) { j.owed--; const s = (4.0 + 5.4 * k) * (.9 + Math.random() * .16), w = .03 + .30 * Math.random() ** 7; this.drip(n.clone().addScaledVector(up, Math.random() * s * dt), V(up.x * s + rnd() * s * w, up.y * s + rnd() * s * w * .5, up.z * s + rnd() * s * w), bead() * 1.9); if (this.drops.length && w < .09) this.drops.at(-1).jet = j; }
 			if (k > this.spray) { this.spray = k; this.sprayAt.copy(n); }
 		}

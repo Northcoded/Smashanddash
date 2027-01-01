@@ -155,6 +155,10 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `launch()` in `block.js` slows time and goes in close on anyone thrown from a car, crew or cop. Otherwise the camera never looks away while you're driving.
 
+## Blood
+
+Most people who get hit don't bleed at all. `Luck` in `wounds.js` decides, and gets likelier each time it doesn't happen; then `burst()` is everything at once: fountains, a splash in every direction, teeth, sometimes an arm off at the elbow, and anyone nearby gets covered. It's drawn as a stain that darkens the road, with a wet layer over the deep parts.
+
 ## The film at the end
 
 Every drop ends with the whole run, cut down. `film.js` records all of it, storing only what changed between frames. `replay.js` marks each thing that happens, `cutter.js` turns the marks into a list of shots (fast from the helicopter between moments, slow for the hits, the best one twice, every ejection in), and `premiere()` in `replay.js` films them. Dents are logged and put back in order, so the car starts clean. `film.hit` and `film.skip` are for sound.

@@ -2,7 +2,7 @@
 // slow motion for each bit of chaos, and save the big treatment for the best one. Only times and choices in here, so the tests can run it.
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // What it costs the city, by what you did
-export const COST = { cop: 38000, wall: 14500, blast: 61000, shop: 8200, crash: 2400, bits: 350, person: 1900, eject: 600, slip: 250 };
+export const COST = { cop: 38000, wall: 14500, blast: 61000, shop: 8200, crash: 2400, bits: 350, person: 1900, gore: 22000, eject: 600, slip: 250 };
 // Things that happen together are one moment, named after the best of them
 export function moments(marks, apart = 1.25) {
 	const out = []; for (const m of [...marks].sort((a, b) => a.time - b.time)) { const g = out.at(-1); if (g && m.time - g.last < apart && m.time - g.first < 2.6) { g.all.push(m); g.last = m.time; if (m.score > g.top.score) g.top = m; } else out.push({ first: m.time, last: m.time, top: m, all: [m] }); }
@@ -15,7 +15,7 @@ const ANGLES = ['wait', 'side', 'low', 'cop', 'wait', 'low'];
 // budget: seconds of chaos, on top of the getting from one to the next
 export function cut(marks, start, end, budget = Math.min(30, Math.max(14, (end - start) * .5))) {
 	const all = moments(marks.filter((m) => m.time > start + .3 && m.time < end - .2)).filter((g) => g.score >= 5), best = all.reduce((a, b) => !a || b.score > a.score ? b : a, null), keep = new Set(best && [best]); let spent = best ? 8 : 0;
-	for (const g of [...all].sort((a, b) => b.score - a.score)) { const c = g.score >= 13 ? 3.2 : 2.2, must = g.all.some((m) => m.kind === 'cop' || m.kind === 'eject' || m.kind === 'blast'); if (keep.has(g) || keep.size >= 12 || spent + c > (must ? 36 : budget)) continue; keep.add(g); spent += c; }
+	for (const g of [...all].sort((a, b) => b.score - a.score)) { const c = g.score >= 13 ? 3.2 : 2.2, must = g.all.some((m) => m.kind === 'cop' || m.kind === 'eject' || m.kind === 'blast' || m.kind === 'gore'); if (keep.has(g) || keep.size >= 12 || spent + c > (must ? 36 : budget)) continue; keep.add(g); spent += c; }
 	const shots = []; let now = start, turn = 0;
 	const add = (s) => { s.from = Math.max(start, s.from); s.to = Math.min(end, s.to); if (s.to - s.from > .08) shots.push(s); };
 	// Everything in between, the whole way, just very quickly
@@ -41,7 +41,7 @@ export function cut(marks, start, end, budget = Math.min(30, Math.max(14, (end -
 // What it all came to
 export function tally(marks, time = Infinity) {
 	const seen = marks.filter((m) => m.time <= time), n = (k) => seen.filter((m) => m.kind === k).length;
-	return { cost: seen.reduce((a, m) => a + (COST[m.kind] ?? 0), 0), cops: n('cop'), people: n('person'), walls: n('wall'), out: n('eject') + n('slip') };
+	return { cost: seen.reduce((a, m) => a + (COST[m.kind] ?? 0), 0), cops: n('cop'), people: n('person'), walls: n('wall'), mess: n('gore'), out: n('eject') + n('slip') };
 }
 const some = (n, one, many) => n ? `${n} ${n === 1 ? one : many}` : '';
-export const bill = (t) => [some(t.cops, 'COP THROUGH THE WINDSCREEN', 'COPS THROUGH THE WINDSCREEN'), some(t.out, 'OF YOURS TOO', 'OF YOURS TOO'), some(t.people, 'PEDESTRIAN UPSET', 'PEDESTRIANS UPSET'), some(t.walls, 'WALL REMOVED', 'WALLS REMOVED'), `$${t.cost.toLocaleString('en-US')} IN DAMAGE`].filter(Boolean);
+export const bill = (t) => [some(t.cops, 'COP THROUGH THE WINDSCREEN', 'COPS THROUGH THE WINDSCREEN'), some(t.out, 'OF YOURS TOO', 'OF YOURS TOO'), some(t.people, 'PEDESTRIAN UPSET', 'PEDESTRIANS UPSET'), some(t.walls, 'WALL REMOVED', 'WALLS REMOVED'), some(t.mess, 'SERIOUS MESS', 'SERIOUS MESSES'), `$${t.cost.toLocaleString('en-US')} IN DAMAGE`].filter(Boolean);

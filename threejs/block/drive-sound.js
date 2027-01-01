@@ -134,12 +134,13 @@ export class DriveSound {
 		on('police.collision', () => 'metal', () => .65);
 		on('gadget.used', e => e.kind, e => e.kind === 'nitro' ? 1 : .8);
 		on('police.slipped', () => 'bumper', () => .5);
+		on('person.burst', () => 'oil', () => 1);
 		on('slide.boost', () => 'boost', () => .7);
 		on('hustle.bank', () => 'bank', () => .85);
 		on('hustle.lost', () => 'lost', () => .7);
 		events.addEventListener('hustle.add', ({ detail: e }) => this.hit('tick', e.position, .55, 2 ** (Math.min(14, e.count - 1) / 12)), { signal: this.controller.signal });
 		// The film at the end has its own sound: every hit again, and the tape running fast in between
-		events.addEventListener('film.hit', ({ detail: e }) => { for (const [cue, level, pitch] of { cop: [['crash', 1, .8], ['window', .8, 1]], eject: [['window', .9, 1], ['bumper', .6, .9]], slip: [['bumper', .6, 1]], wall: [['crash', 1, .7], ['wood', .8, .9]], blast: [['crash', 1, .55], ['metal', .9, .6]], shop: [['window', 1, .9], ['shelf', .8, 1]], crash: [['crash', .8, 1]], person: [['bumper', .8, .75]], bits: [['plastic', .6, 1]], miss: [['boost', .4, 1.5]], loot: [['bank', .8, 1]] }[e.kind] ?? []) this.hit(cue, this.v.ear, level, pitch * (e.slow ? .72 : 1), true); }, { signal: this.controller.signal });
+		events.addEventListener('film.hit', ({ detail: e }) => { for (const [cue, level, pitch] of { cop: [['crash', 1, .8], ['window', .8, 1]], eject: [['window', .9, 1], ['bumper', .6, .9]], slip: [['bumper', .6, 1]], wall: [['crash', 1, .7], ['wood', .8, .9]], blast: [['crash', 1, .55], ['metal', .9, .6]], shop: [['window', 1, .9], ['shelf', .8, 1]], crash: [['crash', .8, 1]], person: [['bumper', .8, .75]], gore: [['oil', 1, .8], ['bumper', .8, .6]], bits: [['plastic', .6, 1]], miss: [['boost', .4, 1.5]], loot: [['bank', .8, 1]] }[e.kind] ?? []) this.hit(cue, this.v.ear, level, pitch * (e.slow ? .72 : 1), true); }, { signal: this.controller.signal });
 		events.addEventListener('film.skip', ({ detail: e }) => this.hit('boost', this.v.ear, .5, 1.1 / e.seconds, true), { signal: this.controller.signal });
 		// On the pick screen, where everything else has gone quiet
 		events.addEventListener('part.fitted', ({ detail: e }) => this.hit('bolt', e.position, .9, 1, true), { signal: this.controller.signal });

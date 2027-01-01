@@ -20,7 +20,8 @@ Events are notifications, not commands. Use window.game.events in the browser co
 | loot.grabbed | crewId, amount, safe, position |
 | loot.loaded | crewId, amount, total |
 | police.heatChanged | previousLevel, currentLevel (0 or 1 for Quick Stop) |
-| film.hit | kind (cop, eject, slip, wall, blast, shop, crash, person, bits, miss, loot), slow. Something happens again in the film at the end, when everything else is silent |
+| person.burst | position. Somebody's gone off like a fountain. Rare |
+| film.hit | kind (gore, cop, eject, slip, wall, blast, shop, crash, person, bits, miss, loot), slow. Something happens again in the film at the end, when everything else is silent |
 | film.skip | seconds. The film runs fast for this long |
 | gadget.used | kind (nitro or oil), position |
 | slide.boost | time, position |

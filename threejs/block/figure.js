@@ -235,7 +235,7 @@ function writeBone(buf, o, b, R, p, i, size, wide = 0) {
 	for (let r = 0; r < 3; r++) { const a = X[r] * size, c = Y[r] * size, d = Z[r] * size; buf[k + r * 4] = a; buf[k + r * 4 + 1] = c; buf[k + r * 4 + 2] = d; buf[k + r * 4 + 3] = p[i * 3 + r] - (a * vx + c * v[1] + d * v[2]); }
 }
 const mid = new Float64Array(3), broad = new Float64Array(POINTS * 3);
-function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, up = 1 }, made) {
+function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, up = 1 }, made, lost = 0) {
 	const { at } = torso(p), hips = frameOf(sub(p, HIL, HIR), [p[WAIST * 3] - at[0], p[WAIST * 3 + 1] - at[1], p[WAIST * 3 + 2] - at[2]]), chest = frameOf(sub(p, SHL, SHR), sub(p, NECK, WAIST)), down = chest[1].map((n) => -n), hipDown = hips[1].map((n) => -n);
 	mid.set(at); writeBone(buf, o, B.HIPS, hips, mid, 0, size);
 	mid.set([(p[SHL * 3] + p[SHR * 3]) / 2, (p[SHL * 3 + 1] + p[SHR * 3 + 1]) / 2, (p[SHL * 3 + 2] + p[SHR * 3 + 2]) / 2]); writeBone(buf, o, B.CHEST, chest, mid, 0, size);
@@ -251,7 +251,7 @@ function bones(buf, o, p, { size, headYaw = 0, headNod = 0, toeL = 0, toeR = 0, 
 	}
 	for (const s of [0, 1]) {
 		const a = unit(sub(p, ELL + s, SHL + s)), b = unit(sub(p, HAL + s, ELL + s)), A = swing(chest, down, a, upper), F = swing(A, a, b, lower);
-		writeBone(buf, o, B.UAL + s, A, p, SHL + s, size, sh); writeBone(buf, o, B.FAL + s, F, p, ELL + s, size, sh);
+		writeBone(buf, o, B.UAL + s, A, p, SHL + s, size, sh); writeBone(buf, o, B.FAL + s, F, p, ELL + s, lost === s + 1 ? size * .001 : size, sh);   // gone from the elbow
 		const c = unit(sub(p, KNL + s, HIL + s)), d = unit(sub(p, FOL + s, KNL + s)), T = swing(hips, hipDown, c, upper), K = swing(T, c, d, lower);
 		writeBone(buf, o, B.THL + s, T, p, HIL + s, size, hp); writeBone(buf, o, B.SHL + s, K, p, KNL + s, size, hp); writeBone(buf, o, B.FTL + s, tilt(K, s ? toeR : toeL), p, FOL + s, size, hp);
 	}
@@ -396,7 +396,7 @@ export class Figures {
 
 	// Draws whoever can be seen. extras: how the head and toes are held
 	begin() { for (const g of this.groups) g.n = g.m = 0; }
-	show(f, extras) { this.data[f.at + 19] = f.yell ?? 0; bones(this.data, f.at, f.p, extras, f.made); const g = f.g, e = this.eye, p = f.p;
+	show(f, extras) { this.data[f.at + 19] = f.yell ?? 0; bones(this.data, f.at, f.p, extras, f.made, f.lost); const g = f.g, e = this.eye, p = f.p;
 		if (!g.far) { g.who.array[g.n++] = f.row; return; }
 		const e2 = e ? Math.hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z) * e.wide : 0;
 		g.whoAll.array[g.n + g.m] = f.row; if (e2 > 6) g.whoFar.array[g.m++] = f.row; else g.who.array[g.n++] = f.row; }
