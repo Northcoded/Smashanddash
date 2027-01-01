@@ -264,7 +264,7 @@ export class People {
 	constructor(scene, routes, count, street) {
 		const n = Math.ceil(count / 3);
 		this.stationary=[]; this.cells=new WallCells(); this.floor = street.floor; this.street = street;
-		this.figures = new Figures(scene, { ...(MADE.boss ? { yuppie: count, boss: count, tourist: count } : { jacket: n, coat: n, hoodie: n }), hotdog: 1, ...(MADE.silas ? { silas: 1, vern: 1, rafe: 1, perry: 1, merrow: 2, koski: 2 } : { cop: 4, crew: 4 }) }, { cop: 0x3f7bff, merrow: 0x3f7bff, koski: 0x3f7bff, crew: 0xffb03c, silas: 0xffb03c, vern: 0xffb03c, rafe: 0xffb03c, perry: 0xffb03c });
+		this.figures = new Figures(scene, { ...(MADE.boss ? { yuppie: count, boss: count, tourist: count } : { jacket: n, coat: n, hoodie: n }), hotdog: 1, ...(MADE.silas ? { silas: 1, vern: 1, rafe: 1, perry: 1, merrow: 2, koski: 2 } : { cop: 4, crew: 4 }) });   // nobody glows through walls: the arrow over their head says where they are
 		this.groups = this.figures.groups; this.loose = new Loose(scene, street.floor);
 		this.list = []; this.police = []; this.crew = [];
 		for (const kind of ['jacket', 'coat', 'hoodie']) for (let i = 0; i < n; i++) {
@@ -344,7 +344,7 @@ export class People {
 	around(x, z) {
 		const t = this.tmp, s = this.street;
 		t.walls = s.walls.filter((b) => x > b.min.x - 3 && x < b.max.x + 3 && z > b.min.z - 3 && z < b.max.z + 3);
-		t.poles = s.poles().filter((q) => Math.abs(q.x - x) < 3 && Math.abs(q.z - z) < 3); t.awnings = s.awnings.filter((a) => Math.abs(a.x - x) < 7 && Math.abs(a.z - z) < 7);
+		t.poles = s.poles().filter((q) => Math.abs(q.x - x) < 3 && Math.abs(q.z - z) < 3); t.awnings = s.awnings.filter((a) => Math.abs(a.x - x) < a.half + 4 && Math.abs(a.z - z) < a.half + 4);
 		t.cars = this.cars.filter((c) => Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6); t.slip = .62 - .27 * shared.uWet.value;
 		return t;
 	}

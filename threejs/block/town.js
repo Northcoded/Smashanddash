@@ -38,6 +38,8 @@ function faces([x0, x1, z0, z1], street, each) {
 }
 const lamp = (F, u, c, power = .8, r = 7) => { const [x, , z] = F.at(u, 2.4, 0); K.lights.push({ x, z, r, color: RGB[c] ?? c, power }); };
 const name = (F, u, y, w) => K.signs.push({ pos: new THREE.Vector3(...F.at(u, .5, y)), yaw: F.ry, w, h: w * .25, pick: Math.floor(R() * 16), base: new THREE.Vector3(), tall: .01 });
+// Flat ones, over the shops. Anyone who lands on one slides off the front, eventually
+const canopy = (F, w, deep, y) => { const [x, , z] = F.at(0, 0, 0), [x1, , z1] = F.at(0, 1, 0), [x2, , z2] = F.at(1, 0, 0); K.awnings.push({ x, z, nx: x1 - x, nz: z1 - z, tx: x2 - x, tz: z2 - z, half: w / 2, deep, y, drop: 0, thick: .2 }); };
 const solid = (x0, x1, z0, z1, h) => K.boxes.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, h, z1)));
 // Up top. You see a lot of it from here, so it's worth a look: felt with ponds on it, and a few proper things to sit on it
 for (const m of K.roofMs) m.color.multiplyScalar(2.1);
@@ -81,7 +83,7 @@ function sunset(x0, x1, z0, z1, floors, o) {
 		// Shops: glass wall to wall under one flat canopy
 		const n = Math.max(1, Math.round(L / 8)), s = L / n;
 		for (let i = 0; i < n; i++) { const u = -L / 2 + (i + .5) * s; F.card(glassM, u, 1.85, .05, s - .9, 2.8); for (const v of [-.5, -.18, .18, .5]) F.bit(metalM, u + v * (s - .9), 1.85, .08, .08, 2.8, .1); F.bit(W, u, .3, .1, s - .9, .5, .14); name(F, u, 4.02, Math.min(4.6, s * .62)); lamp(F, u, i % 2 ? c : 'white', .5); }
-		F.bit(trim, 0, 3.42, .95, L - .3, .2, 1.9); F.bit(NEON[c], 0, 3.42, 1.93, L - .3, .07, .07); F.bit(NEON.white, 0, 3.3, .8, L * .8, .03, .16);
+		F.bit(trim, 0, 3.42, .95, L - .3, .2, 1.9); canopy(F, L - .3, 1.9, 3.52); F.bit(NEON[c], 0, 3.42, 1.93, L - .3, .07, .07); F.bit(NEON.white, 0, 3.3, .8, L * .8, .03, .16);
 		if (deco && L > 9) {   // the stepped tower over the door
 			for (const [w, up, out] of [[3.2, .9, .2], [2.2, 1.9, .34], [1.1, 3.1, .5]]) F.bit(trim, 0, (h + up + 3.5) / 2, out / 2, w, h + up - 3.5, out);
 			for (const v of [-.62, .62]) F.bit(NEON[c], v, (h + 3 + 4.6) / 2, .4, .06, h + 3 - 4.6, .06);

@@ -215,6 +215,8 @@ export class Doll {
 			const x = p[o] - a.x, z = p[o + 2] - a.z, u = x * a.tx + z * a.tz, w = x * a.nx + z * a.nz;
 			if (Math.abs(u) > a.half || w < 0 || w > a.deep) continue;
 			const top = a.y - w * a.drop + r, y = p[o + 1];
+			// Came up from the pavement: bang, and back down
+			if (a.thick && this.origin[o + 1] < a.y - a.thick) { const under = a.y - a.thick - r; if (y > under && y < top) this._touch(i, 0, -1, 0, y - under, 0, 0, 0, .3, .2); continue; }
 			if (y < top && y > top - .55 && this.v[o + 1] < 1) { if (big && this.v[o + 1] < -3 && this.t > (this.boing ?? 0)) this.spring = a; this._touch(i, a.nx * .25, .968, a.nz * .25, top - y, 0, 0, 0, .3, .2); }
 		}
 		for (const c of world.cars) {
