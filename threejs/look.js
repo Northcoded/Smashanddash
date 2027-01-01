@@ -101,8 +101,8 @@ export class Look {
 		// Final grade: cool shadows, warm highlights, a little contrast. Deliberately crisp: no grain, no motion blur, no lens blur.
 		// Done in the same go as the output, to save a trip over the whole picture.
 		this.grade = {
-			uniforms: { sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() }, cool: { value: new THREE.Vector3(-.003, 0, .010) }, warm: { value: new THREE.Vector3(.022, .008, -.022) }, vivid: { value: .07 }, deep: { value: 0 }, snap: { value: .25 } },
-			head: 'uniform vec3 sunCol;uniform vec3 sunAt;uniform vec3 cool,warm;uniform float vivid,deep,snap;\n',
+			uniforms: { sunCol: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector3() }, cool: { value: new THREE.Vector3(-.003, 0, .010) }, warm: { value: new THREE.Vector3(.022, .008, -.022) }, vivid: { value: .07 }, deep: { value: 0 }, snap: { value: .25 }, heat: { value: 0 } },
+			head: 'uniform vec3 sunCol;uniform vec3 sunAt;uniform vec3 cool,warm;uniform float vivid,deep,snap,heat;\n',
 			body: `vec2 v=vUv;vec3 c=gl_FragColor.rgb;
 				// Warm haze washing in from the sun's side of the frame
 				float wash=pow(max(0.,1.-length((v-sunAt.xy)*vec2(1.,.75))*.78),2.)*sunAt.z;
@@ -115,6 +115,7 @@ export class Look {
 				c=mix(c,c*c*(3.-2.*c),snap);
 				c+=mix(cool,warm,smoothstep(.1,.8,l))*smoothstep(0.,.22,l);
 				c*=1.-.32*pow(length((v-.5)*vec2(1.1,.9))*1.2,3.);
+				if(heat>.5){float g=clamp(c.r*.85+c.g*.35+c.b*.1,0.,1.);c=vec3(pow(g,.62)*.94+.05)*vec3(.97,1.,.99);}
 				gl_FragColor=vec4(c,1.);`,
 		};
 		Object.assign(out.uniforms, this.grade.uniforms);

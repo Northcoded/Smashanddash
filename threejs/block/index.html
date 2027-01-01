@@ -27,14 +27,12 @@
 		#keys { left: 24px; bottom: 16px; font-size: clamp(10px, 1.23vw, 14px); opacity: .85; }
 		#hud { background: linear-gradient(transparent, #080e15dc); position: fixed; inset: auto 0 0; height: 86px; pointer-events: none; }
 		#crew { bottom: 38px; left: 24px; font-size: 15px; white-space: pre; color: #ffda88; } #fps { max-width:85vw; white-space:pre-line; text-align:right; background:#080f1cda; padding:8px; font:12px/1.5 monospace; right: 26px; bottom: 70px; display:none; font-size: 14px; opacity: .75; }
-		#fade { position: fixed; inset: 0; background: #06080d; opacity: 0; pointer-events: none; transition: opacity .55s; display: grid; place-content: center; text-align: center; }
+		#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .55s; display: grid; place-content: center; text-align: center; }
 		#fade.on { opacity: 1; }
-		/* Sundown over the strip, for whatever you've just done */
-		#fade { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%230b0d33'/%3E%3Cstop offset='.45' stop-color='%2350206e'/%3E%3Cstop offset='.8' stop-color='%23ff4f7c'/%3E%3Cstop offset='1' stop-color='%23ffb257'/%3E%3C/linearGradient%3E%3ClinearGradient id='u' x2='0' y2='1'%3E%3Cstop stop-color='%23ffe27a'/%3E%3Cstop offset='1' stop-color='%23ff3f86'/%3E%3C/linearGradient%3E%3Cpath id='l' d='M0 0C40-50 110-50 150 10 110-20 60-20 0 0C50-85 130-105 190-60 120-70 60-45 0 0C10-70 60-130 130-130 70-100 30-60 0 0C-10-70-60-130-130-130-70-100-30-60 0 0C-50-85-130-105-190-60-120-70-60-45 0 0C-40-50-110-50-150 10-110-20-60-20 0 0Z'/%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0h1600v660H0z'/%3E%3Ccircle cx='800' cy='560' r='230' fill='url(%23u)'/%3E%3Cpath fill='%23b5386f' d='M560 520h480v9H560zM560 556h480v13H560zM560 596h480v18H560z'/%3E%3Cpath fill='%23150a26' d='M0 640h120v-90h70v40h60v-120h80v170h70v-60h90v60h620v-90h60v-60h90v110h60v-150h80v90h70v100h130v260H0z'/%3E%3Cpath fill='%23221036' d='M720 660h160l620 240H100z'/%3E%3Cpath stroke='%23ffc93c' stroke-width='10' stroke-dasharray='30 34' d='M800 670v230'/%3E%3Cg fill='%230a0514'%3E%3Cpath d='M212 900C240 700 250 520 236 330h16C270 520 268 700 250 900z'/%3E%3Cuse href='%23l' x='244' y='335'/%3E%3Cpath d='M1390 900C1370 720 1350 560 1366 410h15C1372 560 1395 720 1428 900z'/%3E%3Cuse href='%23l' x='1372' y='415'/%3E%3C/g%3E%3C/svg%3E") center/cover #0b0d33; align-content: start; padding-top: 17vh; }
-		#fade.bust { filter: hue-rotate(-95deg) saturate(1.25); }
-		#fade #cardA { font: italic 900 clamp(38px, 7.5vw, 104px)/1 'Arial Black', Impact, sans-serif; letter-spacing: -.02em; color: #fff; transform: skewX(-6deg); text-shadow: 0 0 6px #ff4f9a, 0 0 28px #ff2f7d, 0 6px 0 #6a1550; }
-		#cardB { text-shadow: 0 2px 10px #0009; font-weight: 800; }
-		#cardB { font-size: 24px; color: #ffe27a; margin-top: 18px; }
+		/* The black cards between jobs: white, then the quote in yellow */
+		#fade #cardA { font: 700 clamp(19px,2.7vw,42px)/1.45 Arial,'Helvetica Neue',sans-serif; white-space: pre; color: #fff }
+		#cardB { font: 700 clamp(17px,2.5vw,39px)/1.4 Arial,'Helvetica Neue',sans-serif; color: #ffe08a; padding: 0 5vw; text-wrap: balance }
+		#fade.bust #cardA { font-size: clamp(34px,6vw,88px) }
 		#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #06080d; font-size: 24px; z-index: 9; }
 		#hud { background:none } #crew { background:#111923bd; padding:6px 10px; border-radius:4px } #cash { font-size:28px } #bag { top:52px; font-size:16px } #toast { font-size:clamp(19px,3vw,34px) }
 			.watching #hud,.watching > button,.watching .yell,.watching #toast { display:none }

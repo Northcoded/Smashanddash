@@ -56,6 +56,7 @@ import { Mist } from './mist.js';
 import { Blast } from './blast.js';
 import { Birds } from './birds.js';
 import { Rain } from './rain.js';
+import { makeShow } from './show.js';
 import { wetRoad } from './wetroad.js';
 import { TyreMarks } from './tyres.js';
 import { phone, zoomFor } from './phone.js';
@@ -68,12 +69,14 @@ const params = new URLSearchParams(location.search), low = params.get('q') === '
 const classic = params.get('mode') === 'classic';
 const $ = (id) => document.getElementById(id);
 
-// ---- The four looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
+// ---- The looks. One per drop, in this order. wet: 0 to 1, how soaked the street is.
 const LOOKS = [
-	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x0b0d33, skyMid: 0x43206e, horizon: 0xff5c7c, fog: 0x2a1640, fogDensity: .0036, sun: 0x8fc0ff, sunIntensity: 1.5, sunDir: [-16, 26, 14], skyLight: 0x6f8cff, groundLight: 0x3c2a5c, fill: 1.12, env: .55, exposure: 1.38, shafts: .04, night: 1, reflect: .95, rain: true, bloom: .28, wet: 1, cool: [-.012, .008, .03], warm: [.012, .003, -.008], vivid: .5, deep: .04, snap: .65 }],
+	// The show's own night: black sky, street lamps, and whatever the cops bring with them
+	['patrol', 'ON PATROL', { ...TIMES.night, skyTop: 0x04060c, skyMid: 0x0b1020, horizon: 0x3b2a30, fog: 0x10131c, fogDensity: .0052, sun: 0xbcd2ff, sunIntensity: .6, sunDir: [-16, 26, 14], skyLight: 0x5570a8, groundLight: 0x2b2622, fill: .72, env: .44, exposure: 1.46, shafts: .03, night: 1, reflect: .85, rain: false, bloom: .3, wet: .72, cool: [-.004, .006, .014], warm: [.022, .010, -.012], vivid: .42, deep: .045, snap: .76 }],
 	['noon', 'HARD DAYLIGHT', { ...TIMES.day, skyTop: 0x1f78dc, skyMid: 0x86c4f2, horizon: 0xdcefff, fog: 0xa9cdec, fogDensity: .0032, sun: 0xfff0d2, sunIntensity: 10.5, sunDir: [21, 19, -13], skyLight: 0x8fc2ff, groundLight: 0xc2a884, fill: 1.6, env: .5, exposure: 1.05, shafts: .3, bloom: .1, reflect: 0, wet: 0, cool: [-.006, .004, .018], warm: [.014, .006, -.012], vivid: .42, deep: .025, snap: .55 }],
 	['gold', 'SUNDOWN', { ...TIMES.dusk, skyTop: 0x2f6fd0, skyMid: 0xe9b490, horizon: 0xffdca6, fog: 0xc0aeb8, fogDensity: .0034, sun: 0xffc98a, sunIntensity: 10, sunDir: [-20, 13, 20], skyLight: 0x86b2ff, groundLight: 0x8a8078, fill: 1.4, env: .6, exposure: 1.02, shafts: .8, night: .5, bloom: .18, reflect: .5, wet: .55, cool: [-.006, .004, .022], warm: [.018, .006, -.012], vivid: .42, deep: .03, snap: .55 }],
 	['grey', 'STORM ROLLING IN', { ...TIMES.day, skyTop: 0x66717e, skyMid: 0x98a2a8, horizon: 0xc2c4bd, fog: 0x99a3a8, fogDensity: .0055, sun: 0xdfe6ea, sunIntensity: 2.6, sunDir: [-14, 26, -9], skyLight: 0xb4c2cf, groundLight: 0x6c6a64, fill: 1.35, env: .65, exposure: 1.05, shafts: 0, night: .3, bloom: .16, reflect: .7, rain: true, wet: .9, cool: [-.008, .004, .02], warm: [.012, .004, -.008], vivid: .4, deep: .035, snap: .6 }],
+	['wet', 'RAINY NIGHT', { ...TIMES.night, skyTop: 0x0b0d33, skyMid: 0x43206e, horizon: 0xff5c7c, fog: 0x2a1640, fogDensity: .0036, sun: 0x8fc0ff, sunIntensity: 1.5, sunDir: [-16, 26, 14], skyLight: 0x6f8cff, groundLight: 0x3c2a5c, fill: 1.12, env: .55, exposure: 1.38, shafts: .04, night: 1, reflect: .95, rain: true, bloom: .28, wet: 1, cool: [-.012, .008, .03], warm: [.012, .003, -.008], vivid: .5, deep: .04, snap: .65 }],
 ];
 for (const [k, , t] of LOOKS) TIMES[k] = t;
 
@@ -643,7 +646,7 @@ function setLook(i) {
 	lookAt = Number.isInteger(i) ? THREE.MathUtils.euclideanModulo(i, LOOKS.length) : 0;
 	const [name, , t] = LOOKS[lookAt], n = t.night;
 	look.setTime(name);
-	shared.uWet.value = t.wet;
+	shared.uWet.value = t.wet; people.raining = !!t.rain;
 	if (look.mirror) look.mirror.visible = t.reflect > .2;
 	const lit = n > .2;
 	for (const k of Object.keys(kinds)) { const M = materials(k); M.head.emissiveIntensity = 0; M.tail.emissiveIntensity = lit ? .35 : 0; }
@@ -726,7 +729,7 @@ function clearCops() {
 function restart(keep) {
 	stopAudio();
 	dispatch.reset();
-	replays.exit(); replays.reel.reset();
+	replays.exit(); replays.reel.reset(); telly.reset();
 	reflections.reset();
 	if (!keep) { state.cash = 0; state.drops = 0; }
 	clearCops(); state.bag = 0;
@@ -744,15 +747,16 @@ events.addEventListener('vehicle.glass',()=>losses.panes++);
 events.addEventListener('vehicle.partLost',()=>losses.parts++);
 for(const name of ['building.breached','store.broken']) events.addEventListener(name,()=>losses.breaches++);
 function busted(reason) {
-	if(fade || replays.active) return;
+	if(fade || replays.active || telly.active) return;
 	const summary='GLASS BROKEN  '+losses.panes+'     PARTS LOST  '+losses.parts+'     FIXTURES SMASHED  '+losses.breaches;
-	replays.bust(()=>{
+	const end=()=>{
 		cutTo('BUSTED',reason,()=>restart(true));
 		$('damageReport').textContent=summary;
 		fade.hold=3.7;
-	}, 'BUSTED');
+	};
+	replays.bust(()=>heist?telly.busted(end):end(), 'BUSTED');
 }
-function cutTo(title, sub, fn) { $('damageReport').textContent=''; if (fade) return; fade = { t: 0, fn, done: false }; $('cardA').textContent = title; $('cardB').textContent = sub; $('fade').className = title === 'BUSTED' ? 'on bust' : 'on'; }
+function cutTo(title, sub, fn) { $('damageReport').textContent=''; if (fade) return; fade = { t: 0, fn, done: false }; $('cardA').textContent = title; $('cardB').textContent = sub; $('fade').className = title === 'BUSTED' ? 'on bust card' : 'on card'; }
 
 addEventListener('keydown', (e) => {
 	unlockAudio();
@@ -761,6 +765,7 @@ addEventListener('keydown', (e) => {
 		if (e.code==='KeyC' && !e.repeat) $('guide').open=!$('guide').open;
 		return;
 	}
+	if (telly.active) { if (!e.repeat) telly.skip(); e.preventDefault(); return; }
 	if (!fade && replays.key(e.code,e.repeat)) { e.preventDefault(); return; }
 	if (KEYS[e.code]) { input[KEYS[e.code]] = true; if (!e.repeat) input.last = KEYS[e.code]; e.preventDefault(); }
 	if (e.repeat || fade) return;
@@ -1109,7 +1114,8 @@ function job(dt, p) {
 			const extra = cargo?.value ?? 0; state.cash += Math.round(state.bag) + extra; state.drops++; state.bag += extra;
 			const next = (lookAt + 1) % LOOKS.length;
 			const left = people.crewOut.map((q) => NAMES[people.crew.indexOf(q)]);
-			replays.drop(()=>cutTo(`DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? `${left.length ? `${left.join(' AND ')} HAD TO GET THE BUS  •  ` : ''}${state.drops%4===0?"SPREE COMPLETE  •  ":""}NEXT  ${nextJob(state.drops).name}  •  HEAT ${heatFor(state.drops)}` : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); blast.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }), `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`);
+			const site = heist && nextJob(state.drops), told = heist && telly.before(site, state.drops), sum = `JOB ${(state.drops - 1) % 4 + 1} DONE  +$${Math.round(state.bag)}${state.drops%4===0?'  •  SPREE COMPLETE':''}  •  HEAT ${heatFor(state.drops)}${left.length ? `\n${left.join(' AND ')} HAD TO GET THE BUS` : ''}`;
+			replays.drop(()=>{ cutTo(heist ? told.title : `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`, heist ? told.line : `NEXT: ${LOOKS[next][1]}`, () => { cheer = 1; state.bag = 0; clearCops(); effects.clear(); blast.clear(); mist.clear(); replays.reel.reset(); mend(classic); people.reset(); heist?.reset(); goal('pickup'); fillSeats(); startFleetAway(); setLook(next); }); if (heist) { $('damageReport').textContent = sum; fade.hold = 2.5; } }, `DROP ${state.drops} MADE  +$${Math.round(state.bag)}`);
 			return;
 		}
 		const caught = cops.some((u) => u.on && !u.dead && u.car.group.position.distanceTo(p) < 7) && speed < 2.2 || speed < 2.2 && people.police.some((q) => q.out && q.mode === 'up' && q.pos.distanceTo(p) < 3.4);
@@ -1519,10 +1525,17 @@ function frame(real, elapsed = real) {
 	let pads = [];
 	try { pads = Array.from(navigator.getGamepads?.() ?? []); }
 	catch (error) { if (error.name !== 'SecurityError') throw error; }
+	if (telly.active) {
+		stopAudio();
+		for (const pad of pads) if (pad) { const old=controls.previous.get(pad.index)??[]; if (pad.buttons.some((b,i)=>b.pressed && !old[i])) telly.skip(); controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed)); }
+		if (telly.active) { camera.zoom = Math.max(.76, zoomFor(camera.aspect)); telly.draw(Math.min(real,.05)); }
+		if (!telly.active) { camera.zoom = zoomFor(camera.aspect); camera.updateProjectionMatrix(); }
+		return;
+	}
 	const watching=replays.active;
 	replays.pads(pads,!fade);
 	if (watching || replays.active) {
-		stopAudio();
+		stopAudio(); telly.quiet();
 		for (const pad of pads) if (pad) controls.previous.set(pad.index,pad.buttons.map(b=>b.pressed));
 		// An upright screen steps back to show the street, but not from a replay
 		camera.zoom = Math.max(.76, zoomFor(camera.aspect));
@@ -1551,7 +1564,10 @@ function frame(real, elapsed = real) {
 	// The street moves exactly as far as each frame lasts, so nothing stutters when the screen and the game disagree
 	const n = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < n && !replays.active && !freeze; i++) step(dt / n, i === n-1);
 	if (replays.active) return;
+	if (telly.active) return;
 	draw(dt, elapsed);
+	if (fade) telly.quiet(); else telly.update(dt, !!heist?.robbing);
+	telly.corner(!low);
 	if (!fade) replays.record(dt);
 	if(stages) { frames++; since += elapsed; intervals.add(elapsed); }
 	if (stages || card.open.length) card.read();
@@ -1568,26 +1584,31 @@ steadyShadowMaterials(scene);
 // Work out where everything is once a frame, not once for every camera; and never again for what can't move
 scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true);
 for (const o of K.stage.children) o.matrixAutoUpdate = false;
+// What no camera in a replay or on the kerb ought to see
+const filmless=[beam,roadArrows,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh];
+function film(target,dt) {
+	K.cull(target);
+	fleet.sync((x,y,z,r,d)=>d<90,target.x,target.z);
+	look.sky.position.copy(camera.position);
+	scene.updateMatrixWorld();
+	capture=reflections.next(dt,look.mirror?.visible,false);
+	streaks.render(renderer,look.mirror);
+	// Headlights pointing down the lens would bleach the wet road between here and there
+	const beam=car.headlight, was=beam.intensity, f=new V3(0,0,-1).applyQuaternion(car.group.quaternion), to=camera.position.clone().sub(car.group.position).normalize();
+	beam.intensity*=1-.93*THREE.MathUtils.smoothstep(f.dot(to),-.1,.6);
+	const glare=blast.light(effects.flash.position), lit=effects.flash.intensity;
+	effects.flash.intensity=glare;
+	look.render();
+	beam.intensity=was; effects.flash.intensity=lit;
+}
 const replays = replay({
 	clock:blast,units,extra:cargo?.nodes??[],dynamic:[...chaos.replayMeshes,...(cargo?[cargo.cord]:[]),...(walls?.tapes??[]),...streaks.tapes],people,car,cars:[car,...cops.map(u=>u.car)],props,fleet,store,scene,streaks,marks,
-	camera,controls,events,blocked,say,
-	hidden:[beam,roadArrows,...pointers,...Object.values(people.loose.lots).map(l=>l.mesh),mist.mesh,effects.wave,effects.batch,effects.chips.mesh,effects.puffs.mesh,effects.fire.mesh],
-	render(target,dt) {
-		K.cull(target);
-		fleet.sync((x,y,z,r,d)=>d<90,target.x,target.z);
-		look.sky.position.copy(camera.position);
-		scene.updateMatrixWorld();
-		capture=reflections.next(dt,look.mirror?.visible,false);
-		streaks.render(renderer,look.mirror);
-		// Headlights pointing down the lens would bleach the wet road between here and there
-		const beam=car.headlight, was=beam.intensity, f=new V3(0,0,-1).applyQuaternion(car.group.quaternion), to=camera.position.clone().sub(car.group.position).normalize();
-		beam.intensity*=1-.93*THREE.MathUtils.smoothstep(f.dot(to),-.1,.6);
-		const glare=blast.light(effects.flash.position), lit=effects.flash.intensity;
-		effects.flash.intensity=glare;
-		look.render();
-		beam.intensity=was; effects.flash.intensity=lit;
-	}
+	camera,controls,events,blocked,say,heat:yes=>telly.heat(yes),
+	hidden:filmless,
+	render:film
 });
+const telly = makeShow({ camera, renderer, scene, people, car, cops, units, look, copLight, traffic: () => fleetList, moved: showFleet, hidden: filmless, film, state, names: NAMES, job: () => heist?.site ?? jobs[0], drops: () => state.drops, phone });
+telly.on(events);
 restart(); setHigh(quality === 'high'); setLook(Number(params.get('look') ?? 0));
 // Keeps it smooth: if frames run late the picture is drawn slightly smaller, and sharpened again when there's room
 // P lists how long the graphics card spends on each part of the picture
@@ -1624,7 +1645,7 @@ if(phone) {
 	$('keys').innerHTML='Left thumb · Steer, or walk when you\'re out<br>GAS, BRAKE · Brake again to reverse<br>SLIDE · Handbrake. Lay your thumb across GAS and SLIDE to hold it<br>Pink button · Get out, grab, get in, rescue<br>Works upright or sideways';
 	$('clip').querySelector('small').textContent='TAP TO CARRY ON';
 	// While a highlight runs, a tap anywhere moves on
-	document.addEventListener('pointerup',(e)=>{ if(replays.active && !$('clip').hidden && !e.target.closest('button')) replays.key('Escape'); });
+	document.addEventListener('pointerup',(e)=>{ if(telly.active) { telly.skip(); return; } if(replays.active && !$('clip').hidden && !e.target.closest('button')) replays.key('Escape'); });
 }
 renderer.domElement.addEventListener('webglcontextlost',(e)=>{ e.preventDefault(); const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;z-index:20;display:grid;place-content:center;gap:18px;padding:24px;text-align:center;background:#100a26;font:700 18px system-ui'; m.innerHTML='<div>The picture stopped. The phone or computer ran short of graphics memory.</div><button style="font:inherit;padding:14px;border:0;background:#ff4f8c;color:#1b1038">Start again</button>'; m.querySelector('button').onclick=()=>location.reload(); document.body.append(m); });
 function pauseGame(guide=false) {
@@ -1661,7 +1682,7 @@ const faces = new Faces((...a)=>people.photos(...a),on=>{
 	window.game.paused=on || menu.open;
 	previous=undefined;
 });
-window.game = { streaks, walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
+window.game = { show: telly, streaks, walls, cargo, units, shops, banter, driveSound, callOut, garage, dispatch, replays, guidance, get freeze() { return freeze; }, heist, controls, events, faces, voices, tempo, megaCrash, throwCrew, seconds: () => mega, car, cops, effects, scene, camera, renderer, world, look, chase, state, input, people, props, traffic, parked, frame, step, draw, setLook, setHigh, rain, pace, birds, beam, mist, fleet, restart, reflectStreet, cutTo, get fading() { return !!fade; } };
 // A dress rehearsal behind the loading screen. Everything that only turns up mid-game (police, blood, rubble, hats, explosions) is drawn
 // once now, because the first time a thing is drawn the graphics card has to stop and work out how
 {
@@ -1672,4 +1693,4 @@ window.game = { streaks, walls, cargo, units, shops, banter, driveSound, callOut
 	for (const [o, visible, culled, count] of was) { o.visible = visible; o.frustumCulled = culled; if (o.isInstancedMesh) o.count = count; }
 	if (!n) streaks.clear();
 }
-$('loading').remove();
+$('loading').remove(); if (heist) telly.intro(heist.site);

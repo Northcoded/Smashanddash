@@ -460,7 +460,7 @@ export class People {
 	}
 
 	_stroller(p, dt, wet, you, tell = () => {}) {
-		const q = p.want, walls = this.street.walls, up = p.habit === 'brolly' && !p.gone && wet > .4 && p.mode === 'up';
+		const q = p.want, walls = this.street.walls, up = p.habit === 'brolly' && !p.gone && (this.raining ?? wet > .4) && p.mode === 'up';
 		q.brolly = up && !p.scared && !p.mood ? 1 : 0; if (p.habit === 'brolly') { const on = q.brolly > .5 && p.w.brolly > .5; if (on !== p.f.has.has('brolly')) { on ? p.f.has.add('brolly') : p.f.has.delete('brolly'); this.figures.wear(p.f); } }
 		q.panic = p.scared || p.mood === 'flee' ? 1 : 0; q.fist = p.mood === 'cross' ? 1 : 0; q.dizzy = p.mood === 'dizzy' ? 1 : 0;
 		q.carry = p.f.has.has('bag') || p.f.has.has('case') ? 1 - q.panic : 0; q.phone = p.f.has.has('phone') && !p.mood && !p.scared ? 1 : 0; q.pocket = p.habit === 'pocket' && !p.mood && !p.scared ? 1 : 0; q.dance = p.mascot && !p.mood && !p.scared ? 1 : 0;

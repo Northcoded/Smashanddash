@@ -143,6 +143,17 @@ Open the same page on a phone, upright or sideways. `phone.js` spots it (`?phone
 
 `units.js` builds the helicopter and the SWAT truck in code. `response.js` decides when they turn up. The helicopter stays ahead of the car, off to one side, so it never hangs between the camera and you.
 
+## The show
+
+The night is filmed like a ride-along police show. `show.js` only watches and films; it never decides anything in the game. `episode.js` has every word it says (clean enough for telly) and the clock.
+
+- **Cards**: black, before each job, with the time, the place and a witness.
+- **Captions**: bottom left. A bigger moment can replace a smaller one; small ones keep their distance.
+- **The kerb**: after the bust replay, `busted()` poses the crew and officers at one clear spot on the nearer avenue, films it for 6.4 s and puts every car back where it was. Any key or tap skips it.
+- **AIR 3**: the first stretch of a highlight, and the Overhead replay angle, are the helicopter's heat camera. At heat 4 it also gets a small screen in the corner for nine seconds (not on phones). `shared.uHeat` is 1 while it's looking.
+
+`ON PATROL` is the first look. The old rainy night is now the fifth.
+
 ## Inside the shops
 
 `fitout.js` is the kit: shelving, coolers, bottles, tills, busts, neon, the loot itself, and `Room`, which lights each shop from up to six lamps in the shader. `fitted.js` holds each shop's floor, walls, jokes and lamp colours. `store.js` (Quick Stop) and `premises.js` (the other three) still decide what's solid and what breaks, and `layout.js` is unchanged. Labels and posters are invented brands.

@@ -15,7 +15,7 @@ export function replay(options) {
 	const bar=$('timeline'), panel=$('replay');
 	const eye=new THREE.Vector3(), target=eye.clone(), end=eye.clone(), front=eye.clone();
 	const original=camera.clone(false), hole=new THREE.Vector4();
-	const previous=new Set();
+	const previous=new Set(), steady=matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let active=null, angle=0, speed=0, paused=false, time=0, start=0, stop=0;
 	let finish, visible, automatic=true, quiet=false, shown=0, post, was, held=0;
 	const aim=new THREE.Vector3(), path=[];
@@ -76,6 +76,7 @@ export function replay(options) {
 	}
 	function exit() {
 		if (!active) return;
+		options.heat?.(false);
 		active=null;
 		tape.show(live,live,0);
 		camera.copy(original,false);
@@ -144,7 +145,9 @@ export function replay(options) {
 		tape.show(a,b,k);
 		const beat=time-active.time;
 		const shot=angle || (active.time===undefined || beat<-3.4 || beat>5 ? 3 : shotAt(active.capture ? -1 : beat));
-		const close=shot===4;
+		const filmed=!angle && !active.capture && active.time!==undefined && beat<-1.65 && beat>=-3.4;
+		const aloft=filmed || shot===2, close=shot===4;
+		options.heat?.(aloft);
 		const actor=tape.subject(a,active.index,target,close);
 		if (actor && tape.subject(b,active.index,end,close)) target.lerp(end,k);
 		if (!actor) {
@@ -160,6 +163,7 @@ export function replay(options) {
 			}
 		}
 		front.set(0,0,-1).applyQuaternion(car.group.quaternion);
+		if (filmed) target.copy(car.group.position).setY(.8);
 		if (shot===2) eye.set(2,16,7);
 		if (shot===1) {
 			eye.set(8,2.2,5);
@@ -172,17 +176,21 @@ export function replay(options) {
 		}
 		if (shot==='wait') eye.copy(post).sub(target);
 		if (shot==='round') eye.copy(round(post,target,beat)).sub(target);
+		// The helicopter, going round slowly with a long lens
+		if (aloft) { const a=1.1+time*.09; eye.set(Math.sin(a)*13,34,Math.cos(a)*13); }
 		eye.add(target);
 		// A camera has weight. It follows what it's filming instead of being nailed to it, except across a cut
-		const cut=was!==shot || paused || Math.abs(time-held)>.25;
-		was=shot; held=time;
+		const now=aloft?'air':shot, cut=was!==now || paused || Math.abs(time-held)>.25;
+		was=now; held=time;
 		aim.lerp(target,cut ? 1 : 1-Math.exp(-dt*(shot==='wait'?9:7)));
 		target.copy(aim);
-		if (!cut && shot!=='wait') eye.lerpVectors(camera.position,eye,1-Math.exp(-dt*6));
-		if (shot!=='wait' && blocked(eye,target,eye.y,target.y,.1)) eye.set(target.x, target.y+13,target.z+1);
+		if (!cut && (aloft || shot!=='wait')) eye.lerpVectors(camera.position,eye,1-Math.exp(-dt*6));
+		if (!aloft && shot!=='wait' && blocked(eye,target,eye.y,target.y,.1)) eye.set(target.x, target.y+13,target.z+1);
 		camera.position.copy(eye);
-		camera.fov=shot==='wait' ? THREE.MathUtils.lerp(cut?lens(eye.distanceTo(target)):camera.fov, lens(eye.distanceTo(target)), 1-Math.exp(-dt*4)) : close?32:shot==='round'?46:48;
+		camera.fov=aloft ? 24 : shot==='wait' ? THREE.MathUtils.lerp(cut?lens(eye.distanceTo(target)):camera.fov, lens(eye.distanceTo(target)), 1-Math.exp(-dt*4)) : close?32:shot==='round'?46:48;
 		camera.lookAt(target);
+		// Somebody's holding it
+		if (!aloft && !steady) camera.rotateZ((Math.sin(shown*1.3)+.5*Math.sin(shown*3.1))*.009);
 		camera.updateProjectionMatrix();
 		camera.updateMatrixWorld();
 		shared.uHole.value.w=0;

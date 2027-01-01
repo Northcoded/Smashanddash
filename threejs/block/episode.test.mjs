@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { Captions, clock, corner, excuses, lines, picker, places, quotes } from './episode.js';
+import { jobs } from './spree.js';
+assert.equal(clock(0), '11:31 PM'); assert.equal(clock(7 * 29), '12:00 AM'); assert.equal(clock(7 * 89), '1:00 AM'); assert.equal(clock(0, 3), '12:13 AM');
+assert.equal(corner({ x: 38, z: 50 }), 'THIRD & PALM'); assert.equal(corner({ x: -38, z: -50 }), 'NINTH & HARBOUR');
+for (const j of jobs) for (const t of [places, quotes, lines.arrive, lines.run, excuses]) assert.ok(t[j.id]?.length, j.id + ' has its lines');
+const pick = picker(() => 0); assert.notEqual(pick('a', [1, 2]), pick('a', [1, 2])); assert.equal(pick('b', [5]), 5);
+const c = new Captions(5); assert.ok(c.ask('a', 'x')); assert.ok(!c.ask('b', 'y')); assert.ok(c.ask('c', 'z', 3)); assert.equal(c.update(.1).title, 'c');
+assert.equal(c.update(9), null); assert.ok(!c.ask('d', 'small')); assert.ok(c.ask('e', 'big', 2)); c.clear(); assert.ok(c.ask('f', 'small'));
+assert.ok(!/fuck|shit|damn|bastard/i.test(JSON.stringify([quotes, lines, excuses])), 'clean enough for television');

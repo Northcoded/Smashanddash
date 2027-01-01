@@ -5,6 +5,7 @@ import * as THREE from 'three';
 export const shared = {
 	uNight: { value: 0 },                      // 0 day, 1 night
 	uTime: { value: 0 },
+	uHeat: { value: 0 },                       // 1 when it's the helicopter's heat camera looking
 	uContact: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) },   // see ground.js
 	uGlow: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) },
 	uSkyTop: { value: new THREE.Color() }, uSkyMid: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() },
