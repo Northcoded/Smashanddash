@@ -753,7 +753,7 @@ function restart(keep) {
 	clearCops(); state.bag = 0;
 	if (store) car.place(AX - 5.1, -24, Math.PI);
 	else car.place(-AX - 5.1, -24, Math.PI);
-	controls.clear(); slow = mega = wedged = 0; chase.glance = null; chase.shopSeen=false;
+	controls.clear(); slow = mega = wedged = 0; chase.glance = null;
 	impactTime = recent.length = before.length = 0; marks.clear(); streaks.clear(); car.loose = car.turn = 0; flung = cool = 0; effects.clear(); blast.clear(); mist.clear(); mend();
 	chase.dir.copy(car.forward());
 	startFleetAway(); people.reset(); heist?.reset(); fillSeats();
@@ -822,10 +822,6 @@ car.assist = (c, f) => {
 	return -turn * 1.2 * (1 - THREE.MathUtils.smoothstep(Math.abs(turn), .09, .2));
 };
 const chase = new ChaseCamera(camera, car);
-function glanceAt(at,time,much) {
-	if(chase.glance || people.crewOut.length || car.horizontalSpeed()>21) return;
-	chase.glance={t:0,time,much,at:()=>at};
-}
 // Masonry goes up in dust. Everything else just goes up
 for (const name of ['building.breached', 'building.collapse']) events.addEventListener(name, ({ detail: d }) => {
 	const big = d.kind === 'brick' ? 1 : d.kind === 'sign' ? .7 : .35, n = Math.round(3 + big * 8);
@@ -835,10 +831,6 @@ events.addEventListener('street.blast',({detail:{position:p}})=>{
 	blast.boom({x:p.x,y:Math.max(.5,p.y),z:p.z});
 	effects.scorch(p,8,onWalk(p.x,p.z)?.15:0);
 	chase.shake(.9*Math.max(0,1-Math.hypot(p.x-car.group.position.x,p.z-car.group.position.z)/45));
-});
-for(const name of ['building.collapse','street.blast']) events.addEventListener(name,({detail})=>{
-	const at=new V3().copy(detail.position);
-	if(at.distanceTo(car.group.position)<14) glanceAt(at,1.15,.22);
 });
 
 // Is anything built between two points on the ground?
@@ -1411,8 +1403,8 @@ function tempo(real) {
 	const crawl = Math.min(1, (MEGA - mega) / .10) * Math.min(1, mega / .35);
 	return real * (1 - .7 * Math.min(1, slow / .25)) * (mega > 0 ? 1 - .87 * crawl : 1);
 }
-// Slow it down, lean in and look at whoever's in the air
-function marvel(who, force) { if (force < 9 || flair > 0) return; flair = 5; slow = Math.max(slow, .75); const at = new V3(); chase.glance = { t: 0, time: 1.5, much: .42, at: () => at.set(who.f.p[24], who.f.p[25], who.f.p[26]) }; }
+// Slow it down and lean in on somebody in the air. The camera never looks away from the road while you're driving
+function marvel(who, force) { if (force < 9 || flair > 0) return; flair = 5; slow = Math.max(slow, .75); }
 let felled = 0, felledAt = 0;
 function combo() {
 	const t = shared.uTime.value; felled = t - felledAt < 2.2 ? felled + 1 : 1; felledAt = t;
@@ -1488,7 +1480,9 @@ function draw(dt, elapsed = dt) {
 	// Rise over whatever is in the way, rather than staring at a roof
 	let rise = 1;
 	for (const l of [0, .35, .7]) { const b = 17.5 - 6 * l; if (!blocked({ x: p.x - chase.dir.x * b, z: p.z - chase.dir.z * b }, p, 12.2 + 11 * l, 1, .4)) { rise = l; break; } }
-	chase.lift = (chase.lift ?? 0) + (rise - (chase.lift ?? 0)) * (1 - Math.exp(-dt * (rise > (chase.lift ?? 0) ? 4.5 : 1.4)));
+	// Only for something that stays in the way. A corner you're just passing isn't worth a trip up and down
+	chase.hid = rise > .1 ? (chase.hid ?? 0) + dt : 0; if (chase.hid < .45 && rise > (chase.lift ?? 0)) rise = chase.lift ?? 0;
+	chase.lift = (chase.lift ?? 0) + (rise - (chase.lift ?? 0)) * (1 - Math.exp(-dt * (rise > (chase.lift ?? 0) ? 2.4 : 1.1)));
 	if (store) {
 		beam.visible = state.phase === 'run' || (state.phase === 'pickup' && (state.drops || guidance.stalled));
 		beam.children[1].visible = guidance.stalled && distance(p, state.at) > 7;
@@ -1515,14 +1509,6 @@ function draw(dt, elapsed = dt) {
 			chase.dir.x+=dz*.12;
 			chase.dir.z-=dx*.12;
 			chase.dir.normalize();
-		}
-	}
-	if(store && !open && state.phase==='pickup') {
-		const range=distance(p,heist.site.curb);
-		if(range>23) chase.shopSeen=false;
-		if(range<15 && !chase.shopSeen) {
-			chase.shopSeen=true;
-			glanceAt(active?new V3(active.site.x,2.4,active.site.z):new V3(24.6,2.4,MID),2.4,.33);
 		}
 	}
 	chase.update(dt, car, outside, open, open ? new V3(active?.site.dx??-1, 0, active?.site.dz??0) : null);

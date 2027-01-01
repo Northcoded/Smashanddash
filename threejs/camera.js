@@ -35,12 +35,14 @@ export class ChaseCamera {
 			const v = car.body.linvel(), s = Math.hypot(v.x, v.z), f = car.forward(), L = car.loose ?? 0, slid = THREE.MathUtils.clamp((L - .26) / .34, 0, 1);   // the tail hanging out a little under power isn't a slide
 			const spinning = L > .4 && Math.abs(car.turn) > 1.2 && s < 10 || car.burning;
 			this.calm = (this.calm ?? 0) + ((spinning ? 1 : 0) - (this.calm ?? 0)) * (1 - Math.exp(-dt * (spinning ? 9 : 2.2)));
-			if (s > 6 && slid) f.lerp(new THREE.Vector3(v.x / s, 0, v.z / s), slid);
+			// Sliding forwards, that is. Knocked backwards or thrown sideways isn't somewhere you chose to go, and the view stays put
+			if (s > 6 && slid) { const way = Math.atan2(f.z * v.x - f.x * v.z, f.x * v.x + f.z * v.z); if (Math.abs(way) < 1.9) f.applyAxisAngle(UP, THREE.MathUtils.clamp(way, -.9, .9) * slid); }
 			const off = Math.atan2(this.dir.z * f.x - this.dir.x * f.z, this.dir.x * f.x + this.dir.z * f.z);
 			// Turn along with the car, not after it. A camera that only chases the nose is still swinging long after you've let go, and you end up
 			// steering against the camera. In a slide the nose isn't where you're going, so there it only chases
 			const along = (car.turn ?? 0) * .72 * (1 - slid);
-			const rate = THREE.MathUtils.clamp(along + off * 4, -2.9, 2.9) * (1 - this.calm);
+			const most = 1.5 + 1.4 * slid;   // a shunt that turns the car brings the view round gently
+			const rate = THREE.MathUtils.clamp(along + THREE.MathUtils.clamp(off * 4, -most, most), -2.9, 2.9) * (1 - this.calm);
 			this.swing = (this.swing ?? 0) + (rate - (this.swing ?? 0)) * (1 - Math.exp(-15 * dt));
 			this.dir.applyAxisAngle(UP, this.swing * dt);
 		} else this.dir.lerp(face ?? car.forward(), face ? 1 - Math.exp(-3 * dt) : turn).setY(0);
